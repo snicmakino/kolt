@@ -6,11 +6,9 @@ import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.DownloadError
 import kolt.infra.copyFile
-import kolt.infra.downloadFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
-import kolt.infra.testfixture.LoopbackHttpServer
 import kolt.infra.writeFileAsString
 import kolt.selfupdate.testfixture.GithubReleasesFixture
 import kotlin.test.Test
@@ -37,19 +35,14 @@ class SelfUpdaterUpdateChecksumMismatchTest {
 
   private fun tempHome(): String = "/tmp/kolt_selfupdate_mismatch_home_${getpid()}"
 
-  private fun releasesClient(): GithubReleasesClient =
+  private fun releasesClient(json: String): GithubReleasesClient =
     GithubReleasesClient(
-      downloader = ::downloadFile,
+      downloader = GithubReleasesFixture.metadataDownloader(json),
       userAgent = "kolt/test",
       tempPathFactory = ::tempPath,
     )
 
-  private fun startOk(body: String): LoopbackHttpServer =
-    LoopbackHttpServer.start(LoopbackHttpServer.Response.ok(body)).getOrElse {
-      fail("LoopbackHttpServer.start failed: $it")
-    }
-
-  // Same on-disk asset transport as the happy path, but the served `.sha256`
+  // Same on-disk asset transport as the happy path, but the supplied `.sha256`
   // hex is overwritten with a value that does not match the tarball so the
   // verify step's mismatch branch is exercised end-to-end.
   private fun mismatchDownloader(
@@ -68,19 +61,15 @@ class SelfUpdaterUpdateChecksumMismatchTest {
     Ok(Unit)
   }
 
-  private fun updater(
-    server: LoopbackHttpServer,
-    home: String,
-    downloader: Downloader,
-  ): SelfUpdater =
+  private fun updater(home: String, downloader: Downloader, json: String): SelfUpdater =
     SelfUpdater(
-      releases = releasesClient(),
+      releases = releasesClient(json),
       home = home,
       currentVersion = "0.20.0",
       downloader = downloader,
       uname = { "Linux" to "x86_64" },
       out = {},
-      releasesUrl = "http://127.0.0.1:${server.port}/releases/latest",
+      releasesUrl = "https://example.test/releases/latest",
     )
 
   private fun installInstallerLayout(home: String, version: String) {
@@ -125,33 +114,31 @@ class SelfUpdaterUpdateChecksumMismatchTest {
         version = "0.21.0",
         assetBaseUrl = "https://example.test/dl",
       )
-    startOk(json).use { server ->
-      try {
-        installInstallerLayout(home, "0.20.0")
-        val originalTarget = readSymlink("$home/.local/bin/kolt")
+    try {
+      installInstallerLayout(home, "0.20.0")
+      val originalTarget = readSymlink("$home/.local/bin/kolt")
 
-        val result = updater(server, home, mismatchDownloader(release, bogusSha256Path)).update()
+      val result = updater(home, mismatchDownloader(release, bogusSha256Path), json).update()
 
-        val error =
-          result.getError()
-            ?: fail("update must fail on checksum mismatch, got Ok: ${result.getOrElse { null }}")
-        val asset = assertIs<SelfUpdateError.Asset>(error)
-        assertEquals(tarball, asset.name, "the Asset error must name the offending tarball")
+      val error =
+        result.getError()
+          ?: fail("update must fail on checksum mismatch, got Ok: ${result.getOrElse { null }}")
+      val asset = assertIs<SelfUpdateError.Asset>(error)
+      assertEquals(tarball, asset.name, "the Asset error must name the offending tarball")
 
-        assertFalse(
-          fileExists("$shareRoot/0.21.0"),
-          "no new version dir may be created when the checksum mismatches (Req 4.3)",
-        )
-        assertEquals(
-          originalTarget,
-          readSymlink("$home/.local/bin/kolt"),
-          "the bin symlink must still point at the old version on extract/verify failure (Req 7.3)",
-        )
-      } finally {
-        remove(tempPath())
-        removeDirectoryRecursive(home)
-        removeDirectoryRecursive(release.workDir)
-      }
+      assertFalse(
+        fileExists("$shareRoot/0.21.0"),
+        "no new version dir may be created when the checksum mismatches (Req 4.3)",
+      )
+      assertEquals(
+        originalTarget,
+        readSymlink("$home/.local/bin/kolt"),
+        "the bin symlink must still point at the old version on extract/verify failure (Req 7.3)",
+      )
+    } finally {
+      remove(tempPath())
+      removeDirectoryRecursive(home)
+      removeDirectoryRecursive(release.workDir)
     }
   }
 }

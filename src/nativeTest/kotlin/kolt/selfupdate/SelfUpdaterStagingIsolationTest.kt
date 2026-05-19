@@ -5,11 +5,9 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.DownloadError
 import kolt.infra.copyFile
-import kolt.infra.downloadFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
-import kolt.infra.testfixture.LoopbackHttpServer
 import kolt.infra.writeFileAsString
 import kolt.selfupdate.testfixture.GithubReleasesFixture
 import kotlin.test.Test
@@ -30,17 +28,12 @@ class SelfUpdaterStagingIsolationTest {
 
   private fun tempHome(): String = "/tmp/kolt_selfupdate_staging_home_${getpid()}"
 
-  private fun releasesClient(): GithubReleasesClient =
+  private fun releasesClient(json: String): GithubReleasesClient =
     GithubReleasesClient(
-      downloader = ::downloadFile,
+      downloader = GithubReleasesFixture.metadataDownloader(json),
       userAgent = "kolt/test",
       tempPathFactory = ::tempPath,
     )
-
-  private fun startOk(body: String): LoopbackHttpServer =
-    LoopbackHttpServer.start(LoopbackHttpServer.Response.ok(body)).getOrElse {
-      fail("LoopbackHttpServer.start failed: $it")
-    }
 
   private fun fixtureDownloader(release: GithubReleasesFixture.Release): Downloader =
     Downloader { url, destPath, _ ->
@@ -56,19 +49,15 @@ class SelfUpdaterStagingIsolationTest {
       Ok(Unit)
     }
 
-  private fun updater(
-    server: LoopbackHttpServer,
-    home: String,
-    downloader: Downloader,
-  ): SelfUpdater =
+  private fun updater(home: String, downloader: Downloader, json: String): SelfUpdater =
     SelfUpdater(
-      releases = releasesClient(),
+      releases = releasesClient(json),
       home = home,
       currentVersion = "0.20.0",
       downloader = downloader,
       uname = { "Linux" to "x86_64" },
       out = {},
-      releasesUrl = "http://127.0.0.1:${server.port}/releases/latest",
+      releasesUrl = "https://example.test/releases/latest",
     )
 
   private fun installInstallerLayout(home: String, version: String) {
@@ -115,40 +104,38 @@ class SelfUpdaterStagingIsolationTest {
     // recreates-then-removes.
     val deadPid = 99999
     val liveOtherPid = getppid()
-    startOk(json).use { server ->
-      try {
-        installInstallerLayout(home, "0.20.0")
-        seedStagingDir(shareRoot, deadPid)
-        seedStagingDir(shareRoot, liveOtherPid)
+    try {
+      installInstallerLayout(home, "0.20.0")
+      seedStagingDir(shareRoot, deadPid)
+      seedStagingDir(shareRoot, liveOtherPid)
 
-        val outcome =
-          updater(server, home, fixtureDownloader(release)).update().getOrElse {
-            fail("update should still succeed while sweeping dead-pid staging: $it")
-          }
+      val outcome =
+        updater(home, fixtureDownloader(release), json).update().getOrElse {
+          fail("update should still succeed while sweeping dead-pid staging: $it")
+        }
 
-        assertIs<UpdateOutcome.Switched>(outcome)
+      assertIs<UpdateOutcome.Switched>(outcome)
 
-        assertFalse(
-          fileExists("$shareRoot/.staging-$deadPid"),
-          "a dead pid's .staging dir must be best-effort swept on update",
-        )
-        assertTrue(
-          fileExists("$shareRoot/.staging-$liveOtherPid"),
-          "a live pid's .staging dir must never be touched by the sweep",
-        )
-        assertFalse(
-          fileExists("$shareRoot/.staging-${getpid()}"),
-          "the own pid staging dir must be removed after a successful update",
-        )
-        assertTrue(
-          fileExists("$shareRoot/0.21.0/bin/kolt"),
-          "the new version payload must still land despite the sweep",
-        )
-      } finally {
-        remove(tempPath())
-        removeDirectoryRecursive(home)
-        removeDirectoryRecursive(release.workDir)
-      }
+      assertFalse(
+        fileExists("$shareRoot/.staging-$deadPid"),
+        "a dead pid's .staging dir must be best-effort swept on update",
+      )
+      assertTrue(
+        fileExists("$shareRoot/.staging-$liveOtherPid"),
+        "a live pid's .staging dir must never be touched by the sweep",
+      )
+      assertFalse(
+        fileExists("$shareRoot/.staging-${getpid()}"),
+        "the own pid staging dir must be removed after a successful update",
+      )
+      assertTrue(
+        fileExists("$shareRoot/0.21.0/bin/kolt"),
+        "the new version payload must still land despite the sweep",
+      )
+    } finally {
+      remove(tempPath())
+      removeDirectoryRecursive(home)
+      removeDirectoryRecursive(release.workDir)
     }
   }
 }
