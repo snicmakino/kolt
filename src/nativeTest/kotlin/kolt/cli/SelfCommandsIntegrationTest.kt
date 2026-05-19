@@ -1,18 +1,15 @@
 package kolt.cli
 
-import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
-import kolt.infra.DownloadError
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.listFiles
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
 import kolt.selfupdate.CheckOutcome
-import kolt.selfupdate.Downloader
 import kolt.selfupdate.GithubReleasesClient
 import kolt.selfupdate.SelfUpdateError
 import kolt.selfupdate.SelfUpdater
@@ -62,18 +59,6 @@ class SelfCommandsIntegrationTest {
     if (symlink(realBin, link) != 0) fail("setup symlink failed")
   }
 
-  // In-memory metadata transport: writes the canned releases/latest JSON to the
-  // destination instead of doing an HTTP GET. tag_name == currentVersion, so
-  // SelfUpdater.update() takes the no-op branch before any asset download is
-  // attempted — this Downloader is therefore only ever asked for the metadata
-  // URL, and never touches the network or a server thread.
-  private fun metadataOnlyDownloader(json: String): Downloader = Downloader { _, destPath, _ ->
-    writeFileAsString(destPath, json).getOrElse {
-      return@Downloader Err(DownloadError.WriteFailed(destPath))
-    }
-    Ok(Unit)
-  }
-
   // Drive doSelf(["update"]) against a REAL SelfUpdater whose GithubReleases
   // client uses an in-memory fake Downloader serving canned JSON with
   // tag_name == the current version, so update() takes the no-op branch.
@@ -98,7 +83,7 @@ class SelfCommandsIntegrationTest {
 
       val client =
         GithubReleasesClient(
-          downloader = metadataOnlyDownloader(json),
+          downloader = GithubReleasesFixture.metadataDownloader(json),
           userAgent = "kolt/test",
           tempPathFactory = ::tempPath,
         )
@@ -170,7 +155,7 @@ class SelfCommandsIntegrationTest {
 
       val client =
         GithubReleasesClient(
-          downloader = metadataOnlyDownloader(json),
+          downloader = GithubReleasesFixture.metadataDownloader(json),
           userAgent = "kolt/test",
           tempPathFactory = { selfUpdateMetaTempPath(home) },
         )
