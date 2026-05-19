@@ -60,6 +60,14 @@ internal fun parseSelfArgs(args: List<String>): SelfInvocation {
   return SelfInvocation.Update(checkOnly)
 }
 
+// --check skips the layout gate, so the metadata fetch's temp file must land
+// somewhere that exists on a non-installer / source build. `$HOME` is always
+// resolvable by homeDirectory(); rooting the dotfile directly there (not under
+// ~/.local/share/kolt/, which only exists post-install) keeps it off /tmp and
+// predictable for the single metadata fetch.
+internal fun selfUpdateMetaTempPath(home: String): String =
+  "$home/.kolt-self-update-meta-${getpid()}.json"
+
 // Builds the production SelfUpdater. `$HOME` is resolved here (before the
 // updater exists) so a missing HOME is reported as a Home-domain failure
 // instead of crashing — every doSelf exit path keeps a message.
@@ -73,9 +81,7 @@ private fun productionRunner(): Result<SelfRunner, SelfUpdateError> {
     GithubReleasesClient(
       downloader = Downloader(::downloadFile),
       userAgent = "kolt/$KOLT_VERSION",
-      // --check needs a temp path but no staging dir; a HOME-rooted dotfile
-      // keeps it off /tmp while staying predictable for the single fetch.
-      tempPathFactory = { "$home/.local/share/kolt/.self-update-meta-${getpid()}.json" },
+      tempPathFactory = { selfUpdateMetaTempPath(home) },
     )
   return Ok(SelfUpdaterRunner(SelfUpdater(releases = client, home = home)))
 }

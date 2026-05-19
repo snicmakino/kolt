@@ -327,8 +327,12 @@ class SelfUpdater(
   }
 
   // Refuse before any network or extraction work if the user cannot write
-  // the share root (where the new version dir lands) or the bin symlink
-  // (which `rename(2)` swaps).
+  // the share root (where the new version dir lands) or the bin symlink's
+  // parent directory. The swap is `symlink()` + `rename(2)` *inside*
+  // ~/.local/bin/, so the permission that gates it is write/exec on that
+  // directory — never the symlink target's mode. `canWrite(layout.binSymlink)`
+  // would `access(2)` through the link to the resolved binary, which both
+  // wrongly refuses a 0555 target and wrongly passes a read-only ~/.local/bin/.
   internal fun verifyWritable(layout: Layout): Result<Unit, SelfUpdateError> {
     if (!canWrite(layout.shareRoot)) {
       return Err(
@@ -338,12 +342,10 @@ class SelfUpdater(
         )
       )
     }
-    if (!canWrite(layout.binSymlink)) {
+    val binDir = layout.binSymlink.substringBeforeLast("/")
+    if (!canWrite(binDir)) {
       return Err(
-        SelfUpdateError.Layout(
-          detectedPath = layout.binSymlink,
-          detail = "no write permission on ${layout.binSymlink}",
-        )
+        SelfUpdateError.Layout(detectedPath = binDir, detail = "no write permission on $binDir")
       )
     }
     return Ok(Unit)

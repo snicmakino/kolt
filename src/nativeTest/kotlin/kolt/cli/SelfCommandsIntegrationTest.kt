@@ -7,6 +7,8 @@ import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.DownloadError
 import kolt.infra.ensureDirectoryRecursive
+import kolt.infra.fileExists
+import kolt.infra.listFiles
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
 import kolt.selfupdate.CheckOutcome
@@ -18,7 +20,9 @@ import kolt.selfupdate.UpdateOutcome
 import kolt.selfupdate.testfixture.GithubReleasesFixture
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.posix.getpid
@@ -132,6 +136,85 @@ class SelfCommandsIntegrationTest {
       )
     } finally {
       remove(tempPath())
+      removeDirectoryRecursive(home)
+    }
+  }
+
+  // --check skips the layout gate (no detectLayout), so it must work on a
+  // non-installer install where ~/.local/share/kolt/ does not exist at all
+  // (e.g. a source build). The metadata temp path is built by the same
+  // production function the real runner uses; if it points under
+  // ~/.local/share/kolt/ the metadata write fails on a missing directory and
+  // --check dies with a Network/Metadata error instead of answering the
+  // version comparison. Transport is the in-memory fake Downloader (NOT
+  // libcurl / a loopback server) so no network or server thread is involved.
+  @Test
+  fun checkWorksWhenShareRootMissing() {
+    val home = tempHome()
+    removeDirectoryRecursive(home)
+    val captured = mutableListOf<String>()
+    val errSink = mutableListOf<String>()
+    val json =
+      GithubReleasesFixture.releasesLatestJson(
+        version = "0.21.0",
+        assetBaseUrl = "https://example.test/dl",
+      )
+    try {
+      ensureDirectoryRecursive(home).getOrElse { fail("mkdir home failed") }
+      // Intentionally do NOT create ~/.local/share/kolt — this is the
+      // non-installer / source-build shape the defect breaks on.
+      assertFalse(
+        fileExists("$home/.local/share/kolt"),
+        "precondition: the share root must be absent for this scenario",
+      )
+
+      val client =
+        GithubReleasesClient(
+          downloader = metadataOnlyDownloader(json),
+          userAgent = "kolt/test",
+          tempPathFactory = { selfUpdateMetaTempPath(home) },
+        )
+      val realUpdater =
+        SelfUpdater(
+          releases = client,
+          home = home,
+          currentVersion = "0.20.0",
+          uname = { "Linux" to "x86_64" },
+          out = { captured.add(it) },
+          releasesUrl = "https://example.test/releases/latest",
+        )
+      val realRunner: SelfRunner =
+        object : SelfRunner {
+          override fun check(): Result<CheckOutcome, SelfUpdateError> = realUpdater.check()
+
+          override fun update(): Result<UpdateOutcome, SelfUpdateError> = realUpdater.update()
+        }
+
+      val result =
+        doSelf(
+          listOf("update", "--check"),
+          out = { captured.add(it) },
+          err = { errSink.add(it) },
+          runnerFactory = { Ok(realRunner) },
+        )
+
+      assertNull(
+        result.getError(),
+        "--check must succeed without ~/.local/share/kolt; stderr was: $errSink",
+      )
+      assertTrue(
+        captured.any { it.contains("Update available: 0.20.0 → 0.21.0") },
+        "--check must answer the version comparison, got: $captured",
+      )
+
+      // No .self-update-meta / .kolt-self-update-meta residue may be left in
+      // HOME after the fetch (best-effort cleanup, success or failure).
+      val homeEntries = listFiles(home).getOrElse { emptyList() }
+      assertTrue(
+        homeEntries.none { it.contains("self-update-meta") },
+        "the metadata temp file must be cleaned up, found residue: $homeEntries",
+      )
+    } finally {
       removeDirectoryRecursive(home)
     }
   }

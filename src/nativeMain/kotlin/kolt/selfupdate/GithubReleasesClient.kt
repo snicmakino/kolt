@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.DownloadError
+import kolt.infra.deleteFile
 import kolt.infra.readFileAsString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -46,8 +47,12 @@ class GithubReleasesClient(
 
     val body =
       readFileAsString(tempPath).getOrElse {
+        deleteFile(tempPath)
         return Err(SelfUpdateError.Metadata("could not read downloaded releases metadata"))
       }
+    // The metadata file is a single-use scratch buffer; drop it so neither
+    // --check nor update leaves residue under HOME (success or parse failure).
+    deleteFile(tempPath)
 
     return try {
       Ok(lenientJson.decodeFromString<LatestRelease>(body))
