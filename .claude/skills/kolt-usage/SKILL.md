@@ -66,6 +66,9 @@ kolt fmt                    Format source files with ktfmt
 kolt fmt --check            Check formatting (CI mode)
 kolt clean                  Remove build artifacts
 
+kolt self update            Update kolt to the latest GitHub release (linuxX64)
+kolt self update --check    Report whether a newer release exists (no install)
+
 kolt toolchain install      Install kotlinc version defined in kolt.toml
 
 kolt daemon stop            Stop the compiler daemon for this project
