@@ -3,9 +3,9 @@ package kolt.selfupdate
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
-import kolt.infra.downloadFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.removeDirectoryRecursive
+import kolt.selfupdate.testfixture.GithubReleasesFixture
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -30,9 +30,12 @@ class SelfUpdaterLayoutTest {
     close(fd)
   }
 
+  // Layout / platform gates short-circuit before any fetch, so the metadata
+  // downloader is never invoked; an in-memory fake keeps the self-update suite
+  // entirely free of real libcurl / loopback state (#444).
   private fun releases(): GithubReleasesClient =
     GithubReleasesClient(
-      downloader = ::downloadFile,
+      downloader = GithubReleasesFixture.metadataDownloader(""),
       userAgent = "kolt/test",
       tempPathFactory = { "/tmp/kolt_selfupdate_layout_unused_${getpid()}" },
     )

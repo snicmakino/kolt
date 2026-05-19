@@ -94,6 +94,22 @@ jobs:
           "$BOOTSTRAP_KOLT" test -- --ktest_logger=SILENT
           echo "::endgroup::"
 
+      # The self-update suite is libcurl/loopback-free (#444); the one real
+      # libcurl GET+decode check lives in GithubReleasesClientWireIT,
+      # env-gated so the run above skips it. Run it here in its OWN process,
+      # selecting only that class via --ktest_filter so no forking test shares
+      # the process — libcurl/pthread state otherwise deadlocks a later fork
+      # (measured ~2h hang, #443). Invoke the built kexe directly: a second
+      # `kolt test` short-circuits via the up-to-date cache and never runs it.
+      - name: Run isolated self-update wire test
+        run: |
+          set -euo pipefail
+          echo "::group::self-update wire IT"
+          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
       # Early-detection guard: build the JVM daemon project standalone with
       # the bootstrap kolt and assert the thin jar materializes. self-host-
       # smoke job 2 covers the same surface end-to-end, but running it here

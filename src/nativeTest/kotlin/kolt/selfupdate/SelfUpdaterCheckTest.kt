@@ -2,11 +2,8 @@ package kolt.selfupdate
 
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
-import com.github.michaelbull.result.getOrElse
-import kolt.infra.downloadFile
 import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
-import kolt.infra.testfixture.LoopbackHttpServer
 import kolt.selfupdate.testfixture.GithubReleasesFixture
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,34 +21,27 @@ class SelfUpdaterCheckTest {
 
   private fun tempHome(): String = "/tmp/kolt_selfupdate_check_home_${getpid()}"
 
-  private fun releasesClient(): GithubReleasesClient =
+  private fun releasesClient(downloader: Downloader): GithubReleasesClient =
     GithubReleasesClient(
-      downloader = ::downloadFile,
+      downloader = downloader,
       userAgent = "kolt/test",
       tempPathFactory = ::tempPath,
     )
 
-  private fun startOk(body: String): LoopbackHttpServer =
-    LoopbackHttpServer.start(LoopbackHttpServer.Response.ok(body)).getOrElse {
-      fail("LoopbackHttpServer.start failed: $it")
-    }
-
   private fun updater(
-    server: LoopbackHttpServer?,
+    downloader: Downloader,
     home: String = tempHome(),
     currentVersion: String = "0.20.0",
     uname: () -> Pair<String, String> = { "Linux" to "x86_64" },
     out: (String) -> Unit = {},
   ): SelfUpdater =
     SelfUpdater(
-      releases = releasesClient(),
+      releases = releasesClient(downloader),
       home = home,
       currentVersion = currentVersion,
       uname = uname,
       out = out,
-      releasesUrl =
-        if (server != null) "http://127.0.0.1:${server.port}/releases/latest"
-        else GITHUB_RELEASES_LATEST_URL,
+      releasesUrl = "https://example.test/releases/latest",
     )
 
   // Req 2.3: latest > current resolves to UpdateAvailable carrying both the
@@ -64,17 +54,16 @@ class SelfUpdaterCheckTest {
         version = "0.21.0",
         assetBaseUrl = "https://example.test/dl",
       )
-    startOk(json).use { server ->
-      try {
-        val outcome =
-          updater(server, currentVersion = "0.20.0").check().get()
-            ?: fail("check should succeed when a newer release exists")
-        val available = assertIs<CheckOutcome.UpdateAvailable>(outcome)
-        assertEquals("0.20.0", available.current)
-        assertEquals("0.21.0", available.latest)
-      } finally {
-        remove(tempPath())
-      }
+    try {
+      val outcome =
+        updater(GithubReleasesFixture.metadataDownloader(json), currentVersion = "0.20.0")
+          .check()
+          .get() ?: fail("check should succeed when a newer release exists")
+      val available = assertIs<CheckOutcome.UpdateAvailable>(outcome)
+      assertEquals("0.20.0", available.current)
+      assertEquals("0.21.0", available.latest)
+    } finally {
+      remove(tempPath())
     }
   }
 
@@ -88,16 +77,15 @@ class SelfUpdaterCheckTest {
         version = "0.20.0",
         assetBaseUrl = "https://example.test/dl",
       )
-    startOk(json).use { server ->
-      try {
-        val outcome =
-          updater(server, currentVersion = "0.20.0").check().get()
-            ?: fail("check should succeed when current equals latest")
-        val latest = assertIs<CheckOutcome.AlreadyLatest>(outcome)
-        assertEquals("0.20.0", latest.current)
-      } finally {
-        remove(tempPath())
-      }
+    try {
+      val outcome =
+        updater(GithubReleasesFixture.metadataDownloader(json), currentVersion = "0.20.0")
+          .check()
+          .get() ?: fail("check should succeed when current equals latest")
+      val latest = assertIs<CheckOutcome.AlreadyLatest>(outcome)
+      assertEquals("0.20.0", latest.current)
+    } finally {
+      remove(tempPath())
     }
   }
 
@@ -112,50 +100,41 @@ class SelfUpdaterCheckTest {
         version = "0.20.0",
         assetBaseUrl = "https://example.test/dl",
       )
-    startOk(json).use { server ->
-      try {
-        val outcome =
-          updater(server, currentVersion = "0.21.0").check().get()
-            ?: fail("check should succeed when current is ahead of latest")
-        val latest = assertIs<CheckOutcome.AlreadyLatest>(outcome)
-        assertEquals("0.21.0", latest.current)
-      } finally {
-        remove(tempPath())
-      }
+    try {
+      val outcome =
+        updater(GithubReleasesFixture.metadataDownloader(json), currentVersion = "0.21.0")
+          .check()
+          .get() ?: fail("check should succeed when current is ahead of latest")
+      val latest = assertIs<CheckOutcome.AlreadyLatest>(outcome)
+      assertEquals("0.21.0", latest.current)
+    } finally {
+      remove(tempPath())
     }
   }
 
   // Req 6.1 / 6.2: a non-Linux platform short-circuits to Platform BEFORE any
-  // network access — the loopback server must observe zero requests.
+  // metadata fetch. fetchLatest's first action is the metadata downloader call,
+  // so a downloader that fails on invocation is a faithful, stronger probe than
+  // the old loopback access-log heuristic: the gate must reject before the
+  // downloader is ever touched.
   @Test
   fun nonLinuxPlatformShortCircuitsBeforeFetch() {
     remove(tempPath())
-    val json =
-      GithubReleasesFixture.releasesLatestJson(
-        version = "0.21.0",
-        assetBaseUrl = "https://example.test/dl",
-      )
-    startOk(json).use { server ->
-      try {
-        val error =
-          updater(server, uname = { "Darwin" to "arm64" }).check().getError()
-            ?: fail("check must fail on a non-Linux platform")
-        val platform = assertIs<SelfUpdateError.Platform>(error)
-        assertEquals("Darwin", platform.sysname)
-        assertEquals("arm64", platform.machine)
-
-        // The server never completes its single accept() because the platform
-        // gate rejected before any connection: a captured request would carry
-        // a real "GET ... HTTP/1.1" line, the sentinels never do.
-        val log = server.awaitAccessLog(timeoutMillis = 300)
-        assertFalse(
-          log.rawHeaderBlock.contains("HTTP/1.1") || log.headers.isNotEmpty(),
-          "platform gate must reject before fetchLatest touches the network, " +
-            "but the loopback server captured: ${log.rawHeaderBlock}",
-        )
-      } finally {
-        remove(tempPath())
-      }
+    try {
+      val error =
+        updater(
+            Downloader { _, _, _ ->
+              fail("platform gate must reject before fetchLatest touches the metadata downloader")
+            },
+            uname = { "Darwin" to "arm64" },
+          )
+          .check()
+          .getError() ?: fail("check must fail on a non-Linux platform")
+      val platform = assertIs<SelfUpdateError.Platform>(error)
+      assertEquals("Darwin", platform.sysname)
+      assertEquals("arm64", platform.machine)
+    } finally {
+      remove(tempPath())
     }
   }
 
@@ -171,16 +150,19 @@ class SelfUpdaterCheckTest {
         version = "0.21.0",
         assetBaseUrl = "https://example.test/dl",
       )
-    startOk(json).use { server ->
-      try {
-        val outcome =
-          updater(server, home = home, currentVersion = "0.20.0").check().get()
-            ?: fail("check must not depend on installer layout")
-        assertIs<CheckOutcome.UpdateAvailable>(outcome)
-      } finally {
-        remove(tempPath())
-        removeDirectoryRecursive(home)
-      }
+    try {
+      val outcome =
+        updater(
+            GithubReleasesFixture.metadataDownloader(json),
+            home = home,
+            currentVersion = "0.20.0",
+          )
+          .check()
+          .get() ?: fail("check must not depend on installer layout")
+      assertIs<CheckOutcome.UpdateAvailable>(outcome)
+    } finally {
+      remove(tempPath())
+      removeDirectoryRecursive(home)
     }
   }
 
@@ -198,30 +180,33 @@ class SelfUpdaterCheckTest {
         version = "0.21.0",
         assetBaseUrl = "https://example.test/dl",
       )
-    startOk(json).use { server ->
-      try {
-        updater(server, home = home, currentVersion = "0.20.0", out = { captured.add(it) })
-          .check()
-          .get() ?: fail("check should succeed")
+    try {
+      updater(
+          GithubReleasesFixture.metadataDownloader(json),
+          home = home,
+          currentVersion = "0.20.0",
+          out = { captured.add(it) },
+        )
+        .check()
+        .get() ?: fail("check should succeed")
 
-        assertFalse(fileExists("$home/.local/share/kolt"), "check must not create the share root")
-        assertFalse(
-          fileExists("$home/.local/bin/kolt"),
-          "check must not create or touch the bin symlink",
-        )
-        assertFalse(
-          fileExists("$home/.local/share/kolt/.staging-${getpid()}"),
-          "check must not create a staging dir",
-        )
-        assertEquals(
-          emptyList(),
-          captured,
-          "check itself must not print; formatting is the caller's job",
-        )
-      } finally {
-        remove(tempPath())
-        removeDirectoryRecursive(home)
-      }
+      assertFalse(fileExists("$home/.local/share/kolt"), "check must not create the share root")
+      assertFalse(
+        fileExists("$home/.local/bin/kolt"),
+        "check must not create or touch the bin symlink",
+      )
+      assertFalse(
+        fileExists("$home/.local/share/kolt/.staging-${getpid()}"),
+        "check must not create a staging dir",
+      )
+      assertEquals(
+        emptyList(),
+        captured,
+        "check itself must not print; formatting is the caller's job",
+      )
+    } finally {
+      remove(tempPath())
+      removeDirectoryRecursive(home)
     }
   }
 }

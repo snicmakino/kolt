@@ -1,11 +1,16 @@
 package kolt.selfupdate.testfixture
 
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import com.github.michaelbull.result.getOrElse
+import kolt.infra.DownloadError
 import kolt.infra.computeSha256
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.executeCommand
 import kolt.infra.writeFileAsString
+import kolt.selfupdate.Downloader
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -35,7 +40,8 @@ object GithubReleasesFixture {
 
   // Canned `releases/latest` JSON parametrized by version and asset base URL.
   // Carries `tag_name` plus the tarball and `.sha256` assets, each with `name`
-  // and `browser_download_url`, so it can be served via LoopbackHttpServer.
+  // and `browser_download_url`. Consumed in-memory by `metadataDownloader`
+  // (and, for the one isolated wire IT, served over a real loopback socket).
   fun releasesLatestJson(version: String, assetBaseUrl: String): String {
     val base = assetBaseUrl.trimEnd('/')
     val tarball = tarballName(version)
@@ -59,6 +65,19 @@ object GithubReleasesFixture {
       }
     """
       .trimIndent()
+  }
+
+  // In-memory metadata transport for the `GithubReleasesClient(downloader=…)`
+  // seam: writes the canned `releases/latest` body to the destination instead
+  // of doing a real libcurl GET, so the metadata path carries no libcurl /
+  // loopback-server state into a later forking test (#444 / #443). URL-agnostic
+  // because the client only ever fetches the one metadata URL; asset downloads
+  // go through the separate `SelfUpdater.downloader` seam.
+  fun metadataDownloader(json: String): Downloader = Downloader { _, destPath, _ ->
+    writeFileAsString(destPath, json).getOrElse {
+      return@Downloader Err(DownloadError.WriteFailed(destPath))
+    }
+    Ok(Unit)
   }
 
   // Builds `kolt-<ver>-linux-x64.tar.gz` (containing at least `bin/kolt`) and
