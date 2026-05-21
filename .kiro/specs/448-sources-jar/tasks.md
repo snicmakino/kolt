@@ -1,7 +1,7 @@
 # Implementation Plan
 
-- [ ] 1. Config: opt-in `sources` schema
-- [ ] 1.1 Add `sources` toggle to the publish config
+- [x] 1. Config: opt-in `sources` schema
+- [x] 1.1 Add `sources` toggle to the publish config
   - Add `sources: Boolean = false` to the raw publish section, the public `PublishSection`, and pass it through `liftPublishSection`.
   - Tests: `sources` omitted decodes to `false`; `sources = true` decodes to `true`; a non-boolean value (`sources = "yes"`, `sources = 1`) yields `ConfigError.ParseFailed` (pin the lenient-coercion behavior with real cases).
   - Observable: `LiftPublishSectionTest` (or the publish-section parse test) is green for default/true/non-boolean.

@@ -299,4 +299,31 @@ class LiftPublishSectionTest {
     val section = assertNotNull(liftPublishSection(raw, "kolt.toml").get())
     assertEquals(PomMetadata(), section.pom)
   }
+
+  // --- sources toggle (1.2) ---
+
+  @Test
+  fun sourcesDefaultsToFalse() {
+    val raw =
+      RawPublishSection(
+        group = "com.example",
+        repository = "https://r.example.com/repo",
+        token = bearer(),
+      )
+    val section = assertNotNull(liftPublishSection(raw, "kolt.toml").get())
+    assertFalse(section.sources, "omitted sources must lift to false")
+  }
+
+  @Test
+  fun sourcesTrueLiftsThrough() {
+    val raw =
+      RawPublishSection(
+        group = "com.example",
+        repository = "https://r.example.com/repo",
+        token = bearer(),
+        sources = true,
+      )
+    val section = assertNotNull(liftPublishSection(raw, "kolt.toml").get())
+    assertTrue(section.sources, "sources = true must lift to true")
+  }
 }

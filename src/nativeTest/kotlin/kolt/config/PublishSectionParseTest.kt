@@ -99,6 +99,79 @@ class PublishSectionParseTest {
   }
 
   @Test
+  fun sourcesOmittedDecodesToFalse() {
+    val toml =
+      base +
+        """
+
+        [publish]
+        group = "com.example"
+        repository = "https://r.example.com/repo"
+        token = { env = "PUBLISH_TOKEN" }
+      """
+          .trimIndent()
+    val config = assertNotNull(parseConfig(toml).get())
+    val publish = assertNotNull(config.publish)
+    assertEquals(false, publish.sources, "omitted sources must decode to false")
+  }
+
+  @Test
+  fun sourcesTrueDecodesToTrue() {
+    val toml =
+      base +
+        """
+
+        [publish]
+        group = "com.example"
+        repository = "https://r.example.com/repo"
+        token = { env = "PUBLISH_TOKEN" }
+        sources = true
+      """
+          .trimIndent()
+    val config = assertNotNull(parseConfig(toml).get())
+    val publish = assertNotNull(config.publish)
+    assertEquals(true, publish.sources, "sources = true must decode to true")
+  }
+
+  @Test
+  fun rejectsNonBooleanSourcesString() {
+    val toml =
+      base +
+        """
+
+        [publish]
+        group = "com.example"
+        repository = "https://r.example.com/repo"
+        token = { env = "PUBLISH_TOKEN" }
+        sources = "yes"
+      """
+          .trimIndent()
+    assertIs<ConfigError.ParseFailed>(
+      parseConfig(toml).getError(),
+      "non-boolean string sources value must yield ParseFailed",
+    )
+  }
+
+  @Test
+  fun rejectsNonBooleanSourcesInt() {
+    val toml =
+      base +
+        """
+
+        [publish]
+        group = "com.example"
+        repository = "https://r.example.com/repo"
+        token = { env = "PUBLISH_TOKEN" }
+        sources = 1
+      """
+          .trimIndent()
+    assertIs<ConfigError.ParseFailed>(
+      parseConfig(toml).getError(),
+      "non-boolean int sources value must yield ParseFailed",
+    )
+  }
+
+  @Test
   fun rejectsLiteralSecretThroughParseConfig() {
     val toml =
       base +

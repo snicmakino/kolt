@@ -122,6 +122,7 @@ data class PublishSection(
   val repository: String,
   val auth: PublishAuthSpec,
   val pom: PomMetadata,
+  val sources: Boolean = false,
 )
 
 sealed class PublishAuthSpec {
@@ -244,6 +245,7 @@ internal data class RawPublishSection(
   val licenses: List<RawPomLicense> = emptyList(),
   val developers: List<RawPomDeveloper> = emptyList(),
   val scm: RawPomScm? = null,
+  val sources: Boolean = false,
 )
 
 @Serializable
@@ -665,6 +667,7 @@ internal fun liftPublishSection(
           developers = raw.developers.map { PomDeveloper(it.name, it.email) },
           scm = raw.scm?.let { PomScm(it.url, it.connection) },
         ),
+      sources = raw.sources,
     )
   )
 }
