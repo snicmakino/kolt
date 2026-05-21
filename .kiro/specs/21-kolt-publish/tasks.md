@@ -7,7 +7,7 @@
   - _Requirements: 5.2_
   - _Boundary: build config (kolt.toml)_
 
-- [ ] 1.2 (P) ループバック HTTP テストサーバの PUT 対応
+- [x] 1.2 (P) ループバック HTTP テストサーバの PUT 対応
   - PUT リクエストの受信、Content-Length に基づく body 読み取り・保持、`Authorization` ヘッダの捕捉を追加する
   - パス別に応答ステータス (200 / 401 / 403 / 409 / 500) を設定できるようにする
   - フィクスチャ単体テストで PUT body とヘッダが記録され、設定したステータスが返ることを確認する
@@ -79,3 +79,9 @@
   - _Depends: 3.1_
   - _Requirements: 1.2, 1.3, 1.5, 3.4, 3.6, 3.7, 5.1, 5.2, 5.3, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
   - _Boundary: PublishCommands, LoopbackHttpServer_
+
+## Implementation Notes
+
+- 実 libcurl + `LoopbackHttpServer`（pthread worker）を default `kolt test` に入れると状態が漏れて後続 fork test を deadlock させる（#444、~2h hang）。対策パターン: 該当テストを `*WireIT.kt` として env-gate（例 `KOLT_PUBLISH_WIRE_IT=1`、未設定時は skip）し、CI は `--ktest_filter` で単独プロセス実行。default suite には fork するテストとの同居を持ち込まない。参照: `src/nativeTest/kotlin/kolt/selfupdate/GithubReleasesClientWireIT.kt`。
+  - 影響: task 2.5（Uploader 統合）と 4.1（E2E）の実 libcurl PUT × LoopbackHttpServer テストは gate/分離する。Publisher のロジック検証（2.6）は stub uploader で default suite に置く。
+  - task 1.2 の fixture 自己テストは libcurl を使わず raw socket で PUT を投げて検証し、default suite に libcurl fork-hang を持ち込まない。

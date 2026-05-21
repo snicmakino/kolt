@@ -58,9 +58,14 @@ import platform.posix.strerror
 // enough HTTP to drive a single libcurl GET: read request bytes until
 // the CRLFCRLF terminator, write a canned response, then exit.
 //
-// Single-shot: each instance accepts exactly one connection and then
-// stops; tests that need a redirect chain spin up two instances and
-// chain them via Response.Redirect.
+// `start()` is single-shot: the instance accepts exactly one connection
+// and then stops; tests that need a redirect chain spin up two instances
+// and chain them via Response.Redirect.
+//
+// `startRouted()` accepts up to `routes.size` connections, dispatching each
+// by request path to a per-path Response (so publish tests can simulate
+// 200/401/403/409/500 per file) and reading any request body via
+// Content-Length so the body can be asserted afterward.
 @OptIn(ExperimentalForeignApi::class)
 class LoopbackHttpServer
 private constructor(
@@ -100,6 +105,20 @@ private constructor(
     }
     return state.accessLog.value
       ?: AccessLog(rawHeaderBlock = "<no request received>", headers = emptyMap())
+  }
+
+  // Routed-mode accessor: blocks until a request for `path` has been served,
+  // returning that request's access log. Lets publish tests assert per-file
+  // method/body/Authorization independently of serving order.
+  fun awaitAccessLog(path: String, timeoutMillis: Long = 5_000): AccessLog? {
+    val deadline = currentMonoMillis() + timeoutMillis
+    while (true) {
+      val match = state.accessLogs.value.firstOrNull { it.path == path }
+      if (match != null) return match
+      if (state.completed.value != 0) return state.accessLogs.value.firstOrNull { it.path == path }
+      if (currentMonoMillis() > deadline) return null
+      sleepMillis(5)
+    }
   }
 
   // What the server should write back to the client. The test pins the
@@ -167,7 +186,13 @@ private constructor(
   // assert on header presence/absence with simple `contains` checks.
   // `headers` is a name -> value map (case-insensitive lookup helpers
   // below) for tests that want the exact value of a single header.
-  data class AccessLog(val rawHeaderBlock: String, val headers: Map<String, String>) {
+  data class AccessLog(
+    val rawHeaderBlock: String,
+    val headers: Map<String, String>,
+    val method: String = "",
+    val path: String = "",
+    val body: ByteArray? = null,
+  ) {
     fun authorization(): String? =
       headers.entries.firstOrNull { it.key.equals("Authorization", ignoreCase = true) }?.value
   }
@@ -177,9 +202,19 @@ private constructor(
   companion object {
     private const val BACKLOG = 1
 
-    fun start(response: Response): Result<LoopbackHttpServer, StartError> {
-      val responseBytes = response.render()
+    fun start(response: Response): Result<LoopbackHttpServer, StartError> =
+      spawn(response = response.render(), routes = emptyMap())
 
+    // Routed multi-connection mode for publish PUT tests: each entry maps a
+    // request path to the response the server returns for that path,
+    // letting one server simulate per-file outcomes (200/401/403/409/500).
+    fun startRouted(routes: Map<String, Response>): Result<LoopbackHttpServer, StartError> =
+      spawn(response = null, routes = routes.mapValues { it.value.render() })
+
+    private fun spawn(
+      response: ByteArray?,
+      routes: Map<String, ByteArray>,
+    ): Result<LoopbackHttpServer, StartError> {
       val fd = socket(AF_INET, SOCK_STREAM, 0)
       if (fd < 0) {
         val e = errno
@@ -204,10 +239,12 @@ private constructor(
       val workerState =
         WorkerState(
           listenFd = fd,
-          response = responseBytes,
+          response = response,
+          routes = routes,
           shutdown = AtomicInt(0),
           completed = AtomicInt(0),
           accessLog = AtomicReference<AccessLog?>(null),
+          accessLogs = AtomicReference<List<AccessLog>>(emptyList()),
         )
       val ref = StableRef.create(workerState)
 
@@ -310,10 +347,16 @@ private constructor(
 
 internal class WorkerState(
   val listenFd: Int,
-  val response: ByteArray,
+  // Single-shot mode: `response` is non-null and served for the one
+  // connection. Routed mode: `response` is null and `routes` maps a request
+  // path to its rendered response; the worker serves up to `routes.size`
+  // connections, one per expected upload.
+  val response: ByteArray?,
+  val routes: Map<String, ByteArray>,
   val shutdown: AtomicInt,
   val completed: AtomicInt,
   val accessLog: AtomicReference<LoopbackHttpServer.AccessLog?>,
+  val accessLogs: AtomicReference<List<LoopbackHttpServer.AccessLog>>,
 )
 
 @OptIn(ExperimentalForeignApi::class)
@@ -330,7 +373,11 @@ private fun loopbackWorkerMain(arg: COpaquePointer?): COpaquePointer? {
 
 @OptIn(ExperimentalForeignApi::class)
 private fun runAcceptOnce(state: WorkerState) {
-  while (true) {
+  // Single-shot mode serves one connection; routed mode serves up to one
+  // connection per declared route.
+  val maxConnections = if (state.response != null) 1 else state.routes.size
+  var served = 0
+  while (served < maxConnections) {
     if (state.shutdown.value != 0) return
     val clientFd = accept(state.listenFd, null, null)
     if (clientFd < 0) {
@@ -346,29 +393,59 @@ private fun runAcceptOnce(state: WorkerState) {
     }
     serveOne(clientFd, state)
     platform.posix.close(clientFd)
-    return
+    served += 1
   }
 }
 
 @OptIn(ExperimentalForeignApi::class)
 private fun serveOne(clientFd: Int, state: WorkerState) {
-  val headBlock = readRequestHead(clientFd) ?: return
-  val headers = parseHeaders(headBlock)
-  state.accessLog.value =
-    LoopbackHttpServer.AccessLog(rawHeaderBlock = headBlock, headers = headers)
-  writeAll(clientFd, state.response)
+  val request = readRequest(clientFd) ?: return
+  val headers = parseHeaders(request.headBlock)
+  val log =
+    LoopbackHttpServer.AccessLog(
+      rawHeaderBlock = request.headBlock,
+      headers = headers,
+      method = request.method,
+      path = request.path,
+      body = request.body,
+    )
+  state.accessLog.value = log
+  state.accessLogs.value = state.accessLogs.value + log
+
+  // Single-shot mode replies with its one canned response. Routed mode
+  // selects by path; an unrouted path gets a 404 so the test fails loudly
+  // rather than hanging on a never-served path.
+  val responseBytes =
+    state.response ?: state.routes[request.path] ?: notFoundResponseBytes(request.path)
+  writeAll(clientFd, responseBytes)
 }
 
-// Reads bytes from clientFd until the CRLFCRLF terminator that ends the
-// HTTP request head. Returns the head as a String (decoded UTF-8) or
-// null if the client closed early / a recv error occurred. We don't
-// read the body: GET requests don't have one, and libcurl on the
-// client side won't send body bytes for a plain GET.
 @OptIn(ExperimentalForeignApi::class)
-private fun readRequestHead(fd: Int): String? {
+private fun notFoundResponseBytes(path: String): ByteArray =
+  LoopbackHttpServer.Response.withStatus(404, "Not Found", "no route for $path").render()
+
+// Parsed request: the head block (request line + headers), the method and
+// path extracted from the request line, and the body bytes (read via
+// Content-Length, null when there is no body).
+private class ParsedRequest(
+  val headBlock: String,
+  val method: String,
+  val path: String,
+  val body: ByteArray?,
+)
+
+// Reads the HTTP request head (up to the CRLFCRLF terminator) and, when the
+// head declares a Content-Length, the body that follows. Returns null if
+// the client closed early / a recv error occurred. Any bytes that arrived in
+// the same recv() as the head terminator are retained as the start of the
+// body so a small PUT often completes in a single read.
+@OptIn(ExperimentalForeignApi::class)
+private fun readRequest(fd: Int): ParsedRequest? {
   val collected = mutableListOf<ByteArray>()
   val buf = ByteArray(4096)
   var totalLen = 0
+  var terminator = -1
+  var assembled = ByteArray(0)
   while (totalLen < MAX_REQUEST_HEAD_BYTES) {
     val n = buf.usePinned { pinned -> recv(fd, pinned.addressOf(0), buf.size.convert(), 0) }
     if (n == 0L) break
@@ -381,15 +458,65 @@ private fun readRequestHead(fd: Int): String? {
     val chunk = buf.copyOf(n.toInt())
     collected.add(chunk)
     totalLen += chunk.size
-    // Check terminator across the assembled prefix. CRLFCRLF can
-    // straddle chunk boundaries, so concatenate before scanning.
-    val assembled = concatAll(collected)
-    val terminator = indexOfCRLFCRLF(assembled)
-    if (terminator >= 0) {
-      return assembled.decodeToString(0, terminator)
-    }
+    // CRLFCRLF can straddle chunk boundaries, so concatenate before scanning.
+    assembled = concatAll(collected)
+    terminator = indexOfCRLFCRLF(assembled)
+    if (terminator >= 0) break
   }
-  return null
+  if (terminator < 0) return null
+
+  val headBlock = assembled.decodeToString(0, terminator)
+  val (method, path) = parseRequestLine(headBlock)
+  val headers = parseHeaders(headBlock)
+  val contentLength =
+    headers.entries
+      .firstOrNull { it.key.equals("Content-Length", ignoreCase = true) }
+      ?.value
+      ?.trim()
+      ?.toIntOrNull() ?: 0
+
+  if (contentLength <= 0) {
+    return ParsedRequest(headBlock = headBlock, method = method, path = path, body = null)
+  }
+
+  val bodyStart = terminator + CRLFCRLF_LEN
+  val body =
+    readBody(fd, assembled.copyOfRange(bodyStart, assembled.size), contentLength) ?: return null
+  return ParsedRequest(headBlock = headBlock, method = method, path = path, body = body)
+}
+
+// Drains the request body to exactly `contentLength` bytes, seeding with the
+// `prefix` already received alongside the head.
+@OptIn(ExperimentalForeignApi::class)
+private fun readBody(fd: Int, prefix: ByteArray, contentLength: Int): ByteArray? {
+  val out = ByteArray(contentLength)
+  var have = minOf(prefix.size, contentLength)
+  prefix.copyInto(out, 0, 0, have)
+  val buf = ByteArray(4096)
+  while (have < contentLength) {
+    val want = minOf(buf.size, contentLength - have)
+    val n = buf.usePinned { pinned -> recv(fd, pinned.addressOf(0), want.convert(), 0) }
+    if (n == 0L) break
+    if (n < 0L) {
+      val e = errno
+      if (e == EINTR) continue
+      logStderr("LoopbackHttpServer: recv body failed, errno=$e")
+      return null
+    }
+    buf.copyInto(out, have, 0, n.toInt())
+    have += n.toInt()
+  }
+  return if (have == contentLength) out else out.copyOf(have)
+}
+
+private const val CRLFCRLF_LEN = 4
+
+private fun parseRequestLine(headBlock: String): Pair<String, String> {
+  val requestLine = headBlock.substringBefore("\r\n")
+  val parts = requestLine.split(" ")
+  val method = parts.getOrNull(0) ?: ""
+  val path = parts.getOrNull(1) ?: ""
+  return method to path
 }
 
 private const val MAX_REQUEST_HEAD_BYTES = 64 * 1024
