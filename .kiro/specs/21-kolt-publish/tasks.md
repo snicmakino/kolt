@@ -45,7 +45,7 @@
   - _Requirements: 5.2_
   - _Boundary: Checksums_
 
-- [ ] 2.5 (P) 認証付き単一ファイル HTTP PUT
+- [x] 2.5 (P) 認証付き単一ファイル HTTP PUT
   - 任意ヘッダ付きで単一ファイルを HTTP PUT し、2xx を成功、非 2xx を status と response body 付きで、接続拒否・DNS・タイムアウト・中断をネットワーク失敗として返す関数を追加する
   - 固定 Content-Length 送信と Expect:100-continue 抑制を行う
   - 拡張フィクスチャに対する統合テストで、2xx 成功・非 2xx の status/body 取得・閉じたポートでのネットワーク失敗・`Authorization` ヘッダ送出を確認する
@@ -85,3 +85,4 @@
 - 実 libcurl + `LoopbackHttpServer`（pthread worker）を default `kolt test` に入れると状態が漏れて後続 fork test を deadlock させる（#444、~2h hang）。対策パターン: 該当テストを `*WireIT.kt` として env-gate（例 `KOLT_PUBLISH_WIRE_IT=1`、未設定時は skip）し、CI は `--ktest_filter` で単独プロセス実行。default suite には fork するテストとの同居を持ち込まない。参照: `src/nativeTest/kotlin/kolt/selfupdate/GithubReleasesClientWireIT.kt`。
   - 影響: task 2.5（Uploader 統合）と 4.1（E2E）の実 libcurl PUT × LoopbackHttpServer テストは gate/分離する。Publisher のロジック検証（2.6）は stub uploader で default suite に置く。
   - task 1.2 の fixture 自己テストは libcurl を使わず raw socket で PUT を投げて検証し、default suite に libcurl fork-hang を持ち込まない。
+- 新 WireIT は default `kolt test` で skip されるため、CI で実行されるには既存 `GithubReleasesClientWireIT` と同様に env (`KOLT_PUBLISH_WIRE_IT=1`) + `--ktest_filter` 単独実行ステップへ登録が必要。対象: `UploaderWireIT`（2.5）と publish E2E WireIT（4.1）。最終 validation 前に `.github/workflows/` を grep して配線する（memory: subagent smoke は CI yaml の hardcoded path/順序を見落とす）。
