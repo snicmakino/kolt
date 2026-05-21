@@ -563,6 +563,21 @@ internal fun liftPublishSection(
       )
     )
   }
+  // userinfo in the repository URL would smuggle a credential into kolt.toml and
+  // leak it into upload-failure diagnostics (PublishError.target). Reject it at
+  // parse time — same stance as [repositories.<name>] — so no secret can reach
+  // the model or the diagnostic surface.
+  val redactedRepository = redactUrlUserinfo(repository)
+  if (redactedRepository != repository) {
+    return Err(
+      ConfigError.ParseFailed(
+        message =
+          "[publish] repository contains userinfo (redacted: '$redactedRepository'); " +
+            "supply the secret via token = { env = \"VAR\" } or password = { env = \"VAR\" } instead",
+        path = sourceFile,
+      )
+    )
+  }
 
   // 3. auth required
   if (raw.token == null && raw.username == null && raw.password == null) {

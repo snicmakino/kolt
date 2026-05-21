@@ -87,6 +87,19 @@ class LiftPublishSectionTest {
     assertTrue("repository" in pf.message, "must name repository: ${pf.message}")
   }
 
+  @Test
+  fun rejectsRepositoryWithUserinfoWithoutEchoingSecret() {
+    val raw =
+      RawPublishSection(
+        group = "com.example",
+        repository = "https://alice:s3cret@r.example.com/repo",
+        token = bearer(),
+      )
+    val pf = assertIs<ConfigError.ParseFailed>(liftPublishSection(raw, "kolt.toml").getError())
+    assertTrue("userinfo" in pf.message, "must name userinfo: ${pf.message}")
+    assertTrue("s3cret" !in pf.message, "must not echo the embedded secret: ${pf.message}")
+  }
+
   // --- auth required (匿名公開非対応; design Issue-3) ---
 
   @Test
