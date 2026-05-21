@@ -34,4 +34,9 @@ sealed class PublishError {
     val message: String,
     val uploaded: List<String>,
   ) : PublishError()
+
+  // The sources jar is built and staged before any upload, so a build failure
+  // leaves the remote untouched — no `uploaded` list. The message names the
+  // cause (no .kt sources / read / write) and carries no secret.
+  data class SourcesJarFailed(val message: String) : PublishError()
 }

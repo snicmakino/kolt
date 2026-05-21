@@ -1,5 +1,6 @@
 package kolt.publish
 
+import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.PomMetadata
@@ -78,8 +79,24 @@ class PublishWireIT {
   // from the testConfig coordinates (my-app:0.1.0) and group com.example.
   private val jarName = "my-app-0.1.0.jar"
   private val pomName = "my-app-0.1.0.pom"
+  private val sourcesName = "my-app-0.1.0-sources.jar"
   private val orderedFileNames =
     listOf(jarName, "$jarName.md5", "$jarName.sha1", pomName, "$pomName.md5", "$pomName.sha1")
+
+  // The nine layout file names a sources-enabled publish must PUT, in order:
+  // the jar group, then the sources-jar group, then the POM group (POM last).
+  private val orderedFileNamesWithSources =
+    listOf(
+      jarName,
+      "$jarName.md5",
+      "$jarName.sha1",
+      sourcesName,
+      "$sourcesName.md5",
+      "$sourcesName.sha1",
+      pomName,
+      "$pomName.md5",
+      "$pomName.sha1",
+    )
 
   private fun layoutPath(fileName: String): String = "/com/example/my-app/0.1.0/$fileName"
 
@@ -102,6 +119,10 @@ class PublishWireIT {
   // Routes that accept (200) every file in the expected six-file set.
   private fun allOkRoutes(): Map<String, LoopbackHttpServer.Response> =
     orderedFileNames.associate { layoutPath(it) to LoopbackHttpServer.Response.ok("") }
+
+  // Routes that accept (200) every file in the nine-file sources-enabled set.
+  private fun allOkRoutesWithSources(): Map<String, LoopbackHttpServer.Response> =
+    orderedFileNamesWithSources.associate { layoutPath(it) to LoopbackHttpServer.Response.ok("") }
 
   // --- Happy path: full file set, ordering, layout, Bearer header, exit-0 report ---
 
@@ -165,6 +186,69 @@ class PublishWireIT {
           assertTrue(sha1.all { it in "0123456789abcdef" }, "sha1 must be lowercase hex: $sha1")
         }
     } finally {
+      cleanupJar()
+    }
+  }
+
+  // --- Sources path: the complete nine-file set over the real wire ---
+
+  // With sources=true the full ordered artifact set lands at its Maven-layout
+  // paths over the real socket: jar group, then sources-jar group, then POM
+  // group (POM strictly last). buildSources is faked to stage a small real file
+  // so checksumItems can hash it; this keeps the test on the upload WIRE +
+  // ordering + layout rather than the ZIP writer (covered by SourcesJarTest).
+  // (1.1, 3.3)
+  @Test
+  fun sourcesTrueUploadsFullNineFileSetInOrderWithPomLast() {
+    if (!enabled()) return
+    val jar = stageJar()
+    val sourcesStagePath = "/tmp/kolt_publish_wire_it_${getpid()}_sources.jar"
+    try {
+      LoopbackHttpServer.startRouted(allOkRoutesWithSources())
+        .getOrElse { fail("startRouted failed: $it") }
+        .use { server ->
+          val base = "http://127.0.0.1:${server.port}/"
+          val report =
+            publish(
+                jar,
+                testConfig(),
+                bearerSection(base).copy(sources = true),
+                RepositoryAuth.Bearer("tok-src"),
+                buildSources = { _, path ->
+                  writeFileAsString(path, "fake-sources-jar-bytes\n").getOrElse {
+                    fail("failed to stage fake sources jar: $it")
+                  }
+                  Ok(Unit)
+                },
+              )
+              .getOrElse { fail("expected Ok on an all-2xx sources publish, got $it") }
+
+          assertEquals("com.example:my-app:0.1.0", report.coordinates)
+          assertEquals(base, report.repository)
+          assertEquals(orderedFileNamesWithSources, report.files)
+
+          val seen = mutableListOf<String>()
+          for (fileName in orderedFileNamesWithSources) {
+            val log =
+              server.awaitAccessLog(layoutPath(fileName)) ?: fail("server never received $fileName")
+            assertEquals("PUT", log.method, "$fileName must be uploaded via HTTP PUT")
+            seen.add(fileName)
+          }
+          // The order the worker logged requests is the order they were PUT.
+          assertEquals(orderedFileNamesWithSources, seen)
+          // POM group is strictly last: the three POM files are the final three.
+          assertEquals(
+            listOf(pomName, "$pomName.md5", "$pomName.sha1"),
+            seen.takeLast(3),
+            "the POM group must arrive last so a consumer never resolves a POM without its jars",
+          )
+          assertFalse(
+            seen.any { it.contains("maven-metadata") },
+            "publish must not upload maven-metadata.xml",
+          )
+        }
+    } finally {
+      remove(sourcesStagePath)
       cleanupJar()
     }
   }

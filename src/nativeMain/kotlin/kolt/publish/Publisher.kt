@@ -59,6 +59,7 @@ fun publish(
   upload:
     (url: String, filePath: String, headers: Map<String, String>?) -> Result<Unit, UploadError> =
     ::uploadFile,
+  buildSources: (KoltConfig, String) -> Result<Unit, SourcesJarError> = ::buildSourcesJar,
 ): Result<PublishReport, PublishError> {
   val artifact = config.name
   val version = config.version
@@ -78,14 +79,38 @@ fun publish(
       checksumItems(builtJarPath, jarName, publish).getOrElse {
         return Err(it)
       }
+    stagedTemp += jarItems.drop(1).map { it.localPath }
+
+    // Build and stage the sources jar BEFORE any upload, so a build failure
+    // leaves the remote untouched. Its temp paths register in stagedTemp for
+    // the finally cleanup. Inserted between the jar group and the POM group so
+    // the upload order is jar -> sources -> pom; the POM stays last so a
+    // consumer never resolves a POM without the artifacts behind it.
+    val sourcesItems: List<UploadItem>
+    if (publish.sources) {
+      val sourcesName = sourcesJarFileName(artifact, version)
+      val sourcesPath = "/tmp/kolt_publish_${getpid()}_$sourcesName"
+      stagedTemp += sourcesPath
+      buildSources(config, sourcesPath).getOrElse {
+        return Err(PublishError.SourcesJarFailed(sourcesJarMessage(it)))
+      }
+      val staged =
+        checksumItems(sourcesPath, sourcesName, publish).getOrElse {
+          return Err(it)
+        }
+      stagedTemp += staged.drop(1).map { it.localPath }
+      sourcesItems = staged
+    } else {
+      sourcesItems = emptyList()
+    }
+
     val pomItems =
       checksumItems(pomPath, pomName, publish).getOrElse {
         return Err(it)
       }
-    stagedTemp += jarItems.drop(1).map { it.localPath }
     stagedTemp += pomItems.drop(1).map { it.localPath }
 
-    val items = jarItems + pomItems
+    val items = jarItems + sourcesItems + pomItems
     val headers = auth.toHeaders()
     val base = normalizeBase(publish.repository)
     val uploaded = mutableListOf<String>()
@@ -137,6 +162,13 @@ private fun checksumItems(
     )
   )
 }
+
+private fun sourcesJarMessage(error: SourcesJarError): String =
+  when (error) {
+    is SourcesJarError.NoSources -> "no .kt sources found to package (check [build] sources)"
+    is SourcesJarError.ReadFailed -> "failed to read source file ${error.path}"
+    is SourcesJarError.WriteFailed -> "failed to write sources jar ${error.path}"
+  }
 
 private fun normalizeBase(repository: String): String =
   if (repository.endsWith("/")) repository else "$repository/"

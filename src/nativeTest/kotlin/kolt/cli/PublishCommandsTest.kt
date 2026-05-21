@@ -133,6 +133,19 @@ class PublishDiagnosticTest {
     )
   }
 
+  @Test
+  fun sourcesJarFailed_names_the_cause_and_maps_to_publish_exit() {
+    val diag =
+      publishDiagnostic(
+        PublishError.SourcesJarFailed("no .kt sources found to package (check [build] sources)")
+      )
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    assertTrue(
+      allText(diag).contains("no .kt sources found to package (check [build] sources)"),
+      "SourcesJarFailed must name the cause from the message: ${allText(diag)}",
+    )
+  }
+
   private fun allText(diag: PublishDiagnostic): String =
     (listOf(diag.diagnostic.headline) +
         diag.diagnostic.context +

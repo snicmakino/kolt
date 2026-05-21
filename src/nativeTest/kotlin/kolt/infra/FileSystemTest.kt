@@ -11,9 +11,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.posix.EINTR
 import platform.posix._exit
@@ -56,6 +58,30 @@ class FileSystemTest {
   @Test
   fun readNonExistentFileReturnsErr() {
     val result = readFileAsString("/tmp/kolt_nonexistent_file.txt")
+
+    assertNull(result.get())
+    assertIs<OpenFailed>(result.getError())
+  }
+
+  @Test
+  fun readFileBytesPreservesNonUtf8BytesExactly() {
+    val path = "/tmp/kolt_test_read_bytes_${platform.posix.getpid()}.bin"
+    val raw =
+      byteArrayOf(0x00, 0xFF.toByte(), 0x80.toByte(), 0xC3.toByte(), 0x28, 0x7F, 0xFE.toByte())
+    writeTestBytes(path, raw)
+    try {
+      val result = readFileBytes(path)
+
+      val bytes = assertNotNull(result.get())
+      assertEquals(raw.toList(), bytes.toList())
+    } finally {
+      remove(path)
+    }
+  }
+
+  @Test
+  fun readFileBytesReturnsErrForNonExistentFile() {
+    val result = readFileBytes("/tmp/kolt_nonexistent_bytes_${platform.posix.getpid()}.bin")
 
     assertNull(result.get())
     assertIs<OpenFailed>(result.getError())
@@ -729,6 +755,16 @@ class FileSystemTest {
       platform.posix.rmdir(realDir)
       platform.posix.rmdir(base)
     }
+  }
+
+  private fun writeTestBytes(path: String, bytes: ByteArray) {
+    val fp = platform.posix.fopen(path, "wb") ?: error("could not create test file: $path")
+    if (bytes.isNotEmpty()) {
+      bytes.usePinned { pinned ->
+        platform.posix.fwrite(pinned.addressOf(0), 1u, bytes.size.toULong(), fp)
+      }
+    }
+    platform.posix.fclose(fp)
   }
 
   private fun writeTestFile(path: String, content: String) {

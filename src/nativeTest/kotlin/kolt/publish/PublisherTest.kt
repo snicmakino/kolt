@@ -24,13 +24,18 @@ import platform.posix.unsetenv
 
 private const val JAR_NAME = "my-app-0.1.0.jar"
 private const val POM_NAME = "my-app-0.1.0.pom"
+private const val SOURCES_NAME = "my-app-0.1.0-sources.jar"
 
-private fun section(repository: String = "https://repo.example.com/maven") =
+private fun section(
+  repository: String = "https://repo.example.com/maven",
+  sources: Boolean = false,
+) =
   PublishSection(
     group = "com.example",
     repository = repository,
     auth = PublishAuthSpec.Bearer("PUBLISH_TOKEN"),
     pom = kolt.config.PomMetadata(),
+    sources = sources,
   )
 
 // Records every uploadFile call and replays a scripted Result per call so the
@@ -201,6 +206,100 @@ class PublisherTest {
       ),
       report.files,
     )
+  }
+
+  // ---- publish: sources jar integration ----
+
+  @Test
+  fun sourcesTrueUploadsJarThenSourcesThenPomWithPomLast() {
+    writeJar()
+    val stub = StubUploader(List(9) { Ok(Unit) })
+    val report =
+      publish(
+          jarPath,
+          testConfig(),
+          section(sources = true),
+          RepositoryAuth.Bearer("tok"),
+          stub::upload,
+          buildSources = { _, path ->
+            assertNotNull(writeFileAsString(path, "sources-jar-bytes").get())
+            Ok(Unit)
+          },
+        )
+        .get()
+    assertNotNull(report)
+
+    val fileNames = stub.calls.map { it.url.substringAfterLast('/') }
+    assertEquals(
+      listOf(
+        JAR_NAME,
+        "$JAR_NAME.md5",
+        "$JAR_NAME.sha1",
+        SOURCES_NAME,
+        "$SOURCES_NAME.md5",
+        "$SOURCES_NAME.sha1",
+        POM_NAME,
+        "$POM_NAME.md5",
+        "$POM_NAME.sha1",
+      ),
+      fileNames,
+    )
+    assertTrue(report.files.contains(SOURCES_NAME))
+    assertTrue(report.files.contains("$SOURCES_NAME.md5"))
+    assertTrue(report.files.contains("$SOURCES_NAME.sha1"))
+  }
+
+  @Test
+  fun sourcesJarBuildFailureReturnsSourcesJarFailedBeforeAnyUpload() {
+    writeJar()
+    val stub = StubUploader(emptyList())
+    val err =
+      publish(
+          jarPath,
+          testConfig(),
+          section(sources = true),
+          RepositoryAuth.Bearer("tok"),
+          stub::upload,
+          buildSources = { _, _ -> Err(SourcesJarError.NoSources) },
+        )
+        .getError()
+    assertIs<PublishError.SourcesJarFailed>(assertNotNull(err))
+    assertEquals(0, stub.calls.size)
+  }
+
+  @Test
+  fun sourcesFalseStagesNoSourcesAndUploadsJarThenPomOnly() {
+    writeJar()
+    val stub = StubUploader.allOk()
+    var buildSourcesCalled = false
+    val report =
+      publish(
+          jarPath,
+          testConfig(),
+          section(sources = false),
+          RepositoryAuth.Bearer("tok"),
+          stub::upload,
+          buildSources = { _, _ ->
+            buildSourcesCalled = true
+            Ok(Unit)
+          },
+        )
+        .get()
+    assertNotNull(report)
+    assertTrue(!buildSourcesCalled, "buildSources must not run when sources=false")
+    val fileNames = stub.calls.map { it.url.substringAfterLast('/') }
+    assertEquals(
+      listOf(
+        JAR_NAME,
+        "$JAR_NAME.md5",
+        "$JAR_NAME.sha1",
+        POM_NAME,
+        "$POM_NAME.md5",
+        "$POM_NAME.sha1",
+      ),
+      fileNames,
+    )
+    assertTrue(fileNames.none { it.contains("sources") })
   }
 
   // ---- publish: status classification ----

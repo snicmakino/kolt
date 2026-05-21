@@ -10,3 +10,5 @@ fun repoFilePath(group: String, artifact: String, version: String, fileName: Str
 fun jarFileName(artifact: String, version: String): String = "$artifact-$version.jar"
 
 fun pomFileName(artifact: String, version: String): String = "$artifact-$version.pom"
+
+fun sourcesJarFileName(artifact: String, version: String): String = "$artifact-$version-sources.jar"

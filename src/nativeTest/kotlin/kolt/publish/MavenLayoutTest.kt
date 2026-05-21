@@ -39,6 +39,11 @@ class MavenLayoutTest {
   }
 
   @Test
+  fun sourcesJarFileName_combines_artifact_and_version() {
+    assertEquals("mylib-1.0.0-sources.jar", sourcesJarFileName("mylib", "1.0.0"))
+  }
+
+  @Test
   fun repoFilePath_composes_with_derived_filenames() {
     val artifact = "foo"
     val version = "1.2.0"
