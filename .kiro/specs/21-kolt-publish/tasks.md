@@ -23,7 +23,7 @@
   - _Requirements: 2.1, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.5_
   - _Boundary: Config_
 
-- [ ] 2.2 (P) プロジェクトメタデータからの POM 生成
+- [x] 2.2 (P) プロジェクトメタデータからの POM 生成
   - modelVersion 4.0.0 / groupId / artifactId / version / packaging jar を含む最小 POM を純関数で生成する
   - 通常依存を compile、テスト依存を test scope の依存要素として展開し、内部構造 (classpath bundle / cinterop / tool) は出さない
   - 任意メタデータ (description / url / license / developers / scm) は存在時のみ要素化し、特殊文字を XML エスケープする
