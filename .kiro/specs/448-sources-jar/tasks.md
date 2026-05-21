@@ -9,7 +9,7 @@
   - _Boundary: Config_
 
 - [ ] 2. (P) infra primitives
-- [ ] 2.1 (P) CRC-32 computation
+- [x] 2.1 (P) CRC-32 computation
   - Implement an IEEE 802.3 (table-based) CRC-32 over a byte array as a pure function (no exceptions; return the value).
   - Test against known vectors: empty input = `0x00000000`, `"123456789"` = `0xCBF43926`.
   - Observable: `Crc32Test` green on the known vectors.
