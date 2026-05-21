@@ -8,7 +8,7 @@
   - _Requirements: 1.2, 1.4_
   - _Boundary: Config_
 
-- [ ] 2. (P) infra primitives
+- [x] 2. (P) infra primitives
 - [x] 2.1 (P) CRC-32 computation
   - Implement an IEEE 802.3 (table-based) CRC-32 over a byte array as a pure function (no exceptions; return the value).
   - Test against known vectors: empty input = `0x00000000`, `"123456789"` = `0xCBF43926`.
@@ -16,7 +16,7 @@
   - _Requirements: 2.4_
   - _Boundary: Crc32_
 
-- [ ] 2.2 (P) Binary file read helper
+- [x] 2.2 (P) Binary file read helper
   - Add a binary read that returns raw bytes (the existing string read is lossy and unusable for archive content).
   - Test: round-trip a file containing non-UTF-8 / arbitrary bytes and assert the bytes are returned unmodified.
   - Observable: helper test green; bytes preserved exactly.
@@ -80,3 +80,6 @@
   - Observable: full suite passes; the wire test under its env gate uploads the full artifact set in the correct order.
   - _Requirements: 1.1, 3.3_
   - _Depends: 5.2_
+
+## Implementation Notes
+- Run `kolt fmt` before reporting READY_FOR_REVIEW: a pre-commit `fmt` hook rejects unformatted files (caught task 2.1 Crc32.kt at commit time).

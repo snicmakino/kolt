@@ -31,6 +31,25 @@ fun readFileAsString(path: String): Result<String, OpenFailed> {
 }
 
 @OptIn(ExperimentalForeignApi::class)
+fun readFileBytes(path: String): Result<ByteArray, OpenFailed> {
+  val fp = fopen(path, "rb") ?: return Err(OpenFailed(path))
+  try {
+    val chunks = mutableListOf<ByteArray>()
+    memScoped {
+      val buffer = allocArray<ByteVar>(4096)
+      while (true) {
+        val bytesRead = fread(buffer, 1u, 4096u, fp)
+        if (bytesRead == 0uL) break
+        chunks.add(buffer.readBytes(bytesRead.toInt()))
+      }
+    }
+    return Ok(chunks.flatMap { it.asList() }.toByteArray())
+  } finally {
+    fclose(fp)
+  }
+}
+
+@OptIn(ExperimentalForeignApi::class)
 fun fileExists(path: String): Boolean {
   return access(path, F_OK) == 0
 }
