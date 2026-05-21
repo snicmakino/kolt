@@ -55,8 +55,8 @@
   - _Depends: 4.2, 3.1, 2.2_
   - _Boundary: SourcesJar_
 
-- [ ] 5. Publisher and CLI integration
-- [ ] 5.1 Integrate sources into the publish flow
+- [x] 5. Publisher and CLI integration
+- [x] 5.1 Integrate sources into the publish flow
   - Add a `SourcesJarFailed` publish-error variant. When `publish.sources` is set, build the sources jar (through an injectable builder for test isolation), compute its `.md5`/`.sha1`, and stage it under the existing `/tmp` convention with cleanup.
   - Insert the sources items between the main-jar items and the POM items so the POM still uploads last (consumer never sees a resolvable POM without artifacts behind it); no separate POM or metadata entry for sources.
   - A generation failure returns `SourcesJarFailed` before any upload occurs; an upload failure flows through the existing classification with the partial-upload list. The success report includes the sources jar and its checksums. When `sources` is false, behavior is unchanged.
@@ -65,7 +65,7 @@
   - _Depends: 4.1, 4.3, 1.1_
   - _Boundary: Publisher, PublishError_
 
-- [ ] 5.2 CLI diagnostic and kind-agnostic confirmation
+- [x] 5.2 CLI diagnostic and kind-agnostic confirmation
   - Map `SourcesJarFailed` to a stderr diagnostic that names the cause (no `.kt` found / read / write) and the publish exit code; the message carries no secret.
   - Confirm no `kind` gate is added — `sources=true` is honored for both lib and app projects, consistent with publish itself being kind-agnostic.
   - Observable: `PublishCommandsTest` green — `SourcesJarFailed` maps to the publish exit code with cause-naming wording.
@@ -83,3 +83,4 @@
 
 ## Implementation Notes
 - Run `kolt fmt` before reporting READY_FOR_REVIEW: a pre-commit `fmt` hook rejects unformatted files (caught task 2.1 Crc32.kt at commit time).
+- Tasks 5.1 and 5.2 are coupled by sealed-class exhaustiveness: adding `PublishError.SourcesJarFailed` breaks the exhaustive `when` in `cli/PublishCommands.kt` (5.2's boundary), so they cannot build independently and were implemented together in one dispatch.

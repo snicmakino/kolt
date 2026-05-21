@@ -115,6 +115,12 @@ internal fun publishDiagnostic(error: PublishError): PublishDiagnostic {
           headline = "network error uploading ${error.file} to ${error.target}: ${error.message}",
           context = partialUploadContext(error.uploaded),
         )
+      // Fails before any upload, so there is no partial-upload context.
+      is PublishError.SourcesJarFailed ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "failed to build sources jar: ${error.message}",
+        )
     }
   return PublishDiagnostic(diagnostic, EXIT_PUBLISH_ERROR)
 }
