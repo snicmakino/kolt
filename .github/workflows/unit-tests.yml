@@ -110,6 +110,21 @@ jobs:
             --ktest_logger=SILENT
           echo "::endgroup::"
 
+      # The publish suite's real libcurl PUT checks (UploaderWireIT and the
+      # end-to-end PublishWireIT, #21) are env-gated (KOLT_PUBLISH_WIRE_IT) so
+      # the main run above skips them. Run them isolated in their OWN process
+      # via --ktest_filter — same #444/#443 rationale as the self-update wire
+      # test: libcurl/pthread state must not share a process with a forking
+      # test. Neither selected class forks.
+      - name: Run isolated publish wire tests
+        run: |
+          set -euo pipefail
+          echo "::group::publish wire IT"
+          KOLT_PUBLISH_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
       # Early-detection guard: build the JVM daemon project standalone with
       # the bootstrap kolt and assert the thin jar materializes. self-host-
       # smoke job 2 covers the same surface end-to-end, but running it here
