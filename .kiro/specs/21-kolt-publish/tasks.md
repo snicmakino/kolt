@@ -31,7 +31,7 @@
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 2.6_
   - _Boundary: Pom_
 
-- [ ] 2.3 (P) Maven レイアウトパス計算
+- [x] 2.3 (P) Maven レイアウトパス計算
   - group のドットをスラッシュへ変換し、artifact / version / ファイル名から既定レイアウトの配置パスを組み立てる純関数を追加する
   - jar / pom のファイル名 (`<artifact>-<version>.jar` / `.pom`) を導出する
   - 単体テストで group 変換とファイル名・パス構成を確認する
