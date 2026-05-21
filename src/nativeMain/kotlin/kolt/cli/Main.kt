@@ -94,6 +94,7 @@ fun main(args: Array<String>) {
     "add" -> doAdd(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
     "remove" -> doRemove(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
     "fetch" -> doFetch().getOrElse { exitProcess(it) }
+    "publish" -> doPublish(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
     "update" -> doUpdate().getOrElse { exitProcess(it) }
     "tree" -> doTree().getOrElse { exitProcess(it) }
     "outdated" -> doOutdated(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
@@ -138,6 +139,7 @@ internal val KNOWN_SUBCOMMANDS_SORTED: List<String> =
       "init",
       "new",
       "outdated",
+      "publish",
       "remove",
       "run",
       "self",
@@ -250,6 +252,7 @@ internal fun usageLines(): List<String> =
     "  add        Add a dependency to kolt.toml",
     "  remove     Remove a dependency from kolt.toml",
     "  fetch      Resolve dependencies and download JARs",
+    "  publish    Build and publish the library to a Maven repository",
     "  update     Re-resolve dependencies and update kolt.lock",
     "  tree       Show dependency tree",
     "  outdated   Show dependencies with newer versions on Maven Central",

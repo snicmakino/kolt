@@ -8,4 +8,5 @@ const val EXIT_TEST_ERROR = 4
 const val EXIT_FORMAT_ERROR = 5
 const val EXIT_LOCK_TIMEOUT = 6
 const val EXIT_TOOL_ERROR = 7
+const val EXIT_PUBLISH_ERROR = 8
 const val EXIT_COMMAND_NOT_FOUND = 127

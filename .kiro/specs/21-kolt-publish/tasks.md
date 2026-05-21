@@ -63,7 +63,7 @@
   - _Boundary: Publisher, PublishError_
 
 - [ ] 3. Integration: コマンド配線
-- [ ] 3.1 publish サブコマンド配線と終了コード対応
+- [x] 3.1 publish サブコマンド配線と終了コード対応
   - `publish` をサブコマンド一覧と dispatch に追加し、`EXIT_PUBLISH_ERROR` を導入する
   - 設定解析 → `[publish]` 不在なら失敗 → env 認証解決 (ビルド前) → release ビルド → 公開、の順で実行し、事前 build の有無に依存しない
   - 成功時は座標と公開先を stdout に出して終了 0、失敗時は stderr に人間可読の診断を出して非ゼロ、ビルド失敗時はアップロードせずビルドの終了コードを返す
