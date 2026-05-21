@@ -3,12 +3,18 @@ package kolt.publish
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kolt.infra.ensureDirectoryRecursive
+import kolt.infra.extractArchive
+import kolt.infra.fileExists
+import kolt.infra.listKotlinFiles
+import kolt.infra.readFileBytes
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -86,6 +92,66 @@ class SourcesJarTest {
       val names = entries?.map { it.name }
       assertEquals(listOf("Mid.kt", "alpha/A.kt", "zeta/Z.kt"), names)
       assertEquals(names?.sorted(), names, "entries must be stably sorted by in-jar name")
+    }
+  }
+
+  @Test
+  fun buildSourcesJarRoundTripsToExpectedEntryTree() {
+    withTempProject { root ->
+      write("$root/src/Top.kt", "package top\n")
+      write("$root/src/com/foo/Bar.kt", "package com.foo\nclass Bar")
+      write("$root/src/com/foo/Baz.kt", "package com.foo\nclass Baz")
+
+      val jarPath = "$root/sources.jar"
+      val result = buildSourcesJar(testConfig(sources = listOf("src")), jarPath)
+      assertNull(result.getError(), "buildSourcesJar should succeed")
+      assertTrue(fileExists(jarPath), "jar file must exist")
+
+      val destDir = "$root/extracted"
+      ensureDirectoryRecursive(destDir).getError()?.let { fail("mkdir extracted failed: $it") }
+      extractArchive(jarPath, destDir).getError()?.let { fail("extractArchive failed: $it") }
+
+      val extracted = listKotlinFiles(destDir).get()?.map { it.removePrefix("$destDir/") }?.sorted()
+      assertEquals(listOf("Top.kt", "com/foo/Bar.kt", "com/foo/Baz.kt"), extracted)
+
+      assertEquals("package top\n", readFileBytes("$destDir/Top.kt").get()?.decodeToString())
+      assertEquals(
+        "package com.foo\nclass Bar",
+        readFileBytes("$destDir/com/foo/Bar.kt").get()?.decodeToString(),
+      )
+      assertEquals(
+        "package com.foo\nclass Baz",
+        readFileBytes("$destDir/com/foo/Baz.kt").get()?.decodeToString(),
+      )
+    }
+  }
+
+  @Test
+  fun buildSourcesJarIsByteDeterministic() {
+    withTempProject { root ->
+      write("$root/src/Top.kt", "package top\n")
+      write("$root/src/com/foo/Bar.kt", "package com.foo\nclass Bar")
+
+      val first = "$root/first.jar"
+      val second = "$root/second.jar"
+      assertNull(buildSourcesJar(testConfig(sources = listOf("src")), first).getError())
+      assertNull(buildSourcesJar(testConfig(sources = listOf("src")), second).getError())
+
+      val a = readFileBytes(first).get() ?: fail("read first jar failed")
+      val b = readFileBytes(second).get() ?: fail("read second jar failed")
+      assertTrue(a.contentEquals(b), "identical input must yield byte-identical jars")
+    }
+  }
+
+  @Test
+  fun buildSourcesJarNoSourcesWritesNoFile() {
+    withTempProject { root ->
+      write("$root/src/notes.txt", "no kotlin here")
+
+      val jarPath = "$root/sources.jar"
+      val err = buildSourcesJar(testConfig(sources = listOf("src")), jarPath).getError()
+      assertEquals(SourcesJarError.NoSources, err)
+      assertFalse(fileExists(jarPath), "no jar should be written when there are no sources")
     }
   }
 

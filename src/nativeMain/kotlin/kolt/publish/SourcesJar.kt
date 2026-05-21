@@ -5,9 +5,12 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltConfig
+import kolt.infra.ZipEntry
 import kolt.infra.isDirectory
 import kolt.infra.isRegularFile
 import kolt.infra.listKotlinFiles
+import kolt.infra.readFileBytes
+import kolt.infra.writeStoredZip
 
 sealed class SourcesJarError {
   object NoSources : SourcesJarError()
@@ -52,4 +55,25 @@ internal fun collectSourceEntries(config: KoltConfig): Result<List<SourceEntry>,
 
   if (entries.isEmpty()) return Err(SourcesJarError.NoSources)
   return Ok(entries)
+}
+
+fun buildSourcesJar(config: KoltConfig, outputPath: String): Result<Unit, SourcesJarError> {
+  val sources =
+    collectSourceEntries(config).getOrElse {
+      return Err(it)
+    }
+
+  val zipEntries =
+    sources.map { entry ->
+      val content =
+        readFileBytes(entry.sourcePath).getOrElse {
+          return Err(SourcesJarError.ReadFailed(entry.sourcePath))
+        }
+      ZipEntry(name = entry.name, content = content)
+    }
+
+  writeStoredZip(outputPath, zipEntries).getOrElse {
+    return Err(SourcesJarError.WriteFailed(outputPath))
+  }
+  return Ok(Unit)
 }

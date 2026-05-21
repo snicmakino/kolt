@@ -33,7 +33,7 @@
   - _Depends: 2.1_
   - _Boundary: ZipWriter_
 
-- [ ] 4. SourcesJar: collection and assembly
+- [x] 4. SourcesJar: collection and assembly
 - [x] 4.1 (P) Sources JAR file name
   - Add the layout helper producing `<artifactId>-<version>-sources.jar`.
   - Observable: a unit assertion on the produced name; consistent with the existing `jarFileName`/`pomFileName` helpers.
@@ -48,7 +48,7 @@
   - _Requirements: 2.2, 2.3, 2.5, 2.6_
   - _Boundary: SourcesJar_
 
-- [ ] 4.3 Assemble the sources JAR
+- [x] 4.3 Assemble the sources JAR
   - Read each collected entry's bytes (via 2.2) and write the archive through the STORE-only writer (3.1), producing the sources jar at a given output path.
   - Observable: `buildSourcesJar` produces a jar whose `extractArchive` round-trip yields the expected package-relative entry tree; identical project input produces byte-identical jars.
   - _Requirements: 2.5_
