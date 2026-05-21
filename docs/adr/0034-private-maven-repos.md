@@ -91,6 +91,10 @@ Credentials authenticate the *fetch* from a private mirror, not the artifact. SH
 
 Per #415's `mergeRepositories`: a `[repositories.<name>]` entry in `kolt.local.toml` for a name not in `kolt.toml` is rejected with `ConfigError.ParseFailed` naming `kolt.local.toml`. The overlay can only override fields on repositories the shared file already names. This keeps the public set of repository identities visible in the shared `kolt.toml`; a developer cannot silently introduce a private repository for themselves.
 
+### §7 Publish-side auth deliberately inverts §1/§3 (#21)
+
+`kolt publish` (#21) takes the opposite credential stance from the fetch side: the publish secret (`[publish].token` / `[publish].password`) **must** be an `{ env = "VAR" }` reference and a literal value is rejected, whereas fetch (§1/§3) requires a literal in `kolt.local.toml` and defers `env` to v1.1+. Rationale: publishing runs in CI where the secret is injected as an env var, so the §3 "write a transient `kolt.local.toml`" wrapper (see Negative) would be pure friction. The non-secret Basic `username` may stay literal in `kolt.toml`; the model holds only the env-var name, never the value. This is a publish-only divergence and does not relax the fetch-side rule.
+
 ## Consequences
 
 ### Positive
@@ -122,3 +126,4 @@ Per #415's `mergeRepositories`: a `[repositories.<name>]` entry in `kolt.local.t
 - #416 — Auth field shapes (the work this ADR enables).
 - #417 — `kolt init` `.gitignore` auto-append (ensures `kolt.local.toml` is gitignored by default).
 - #436 — `validateBundleReferences` source-file attribution (prerequisite for clean overlay-attributed credential errors).
+- #21 — `kolt publish` (the publish-side auth model that §7 records as a deliberate inversion of this ADR's fetch-side rule).
