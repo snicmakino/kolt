@@ -1,7 +1,7 @@
 # Implementation Plan
 
 - [ ] 1. Foundation: 依存とテスト基盤
-- [ ] 1.1 MD5 / SHA-1 ハッシュ依存の追加
+- [x] 1.1 MD5 / SHA-1 ハッシュ依存の追加
   - `org.kotlincrypto.hash:md5` と `:sha1` を既存 `sha2-256` と同一版 (0.2.7) で追加する
   - 追加後に build / test が両 artifact を linuxX64 で解決し、classpath に乗ることを確認する
   - _Requirements: 5.2_

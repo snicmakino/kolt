@@ -16,6 +16,8 @@ test_sources = ["src/nativeTest/kotlin"]
 [dependencies]
 "org.jetbrains.kotlinx:kotlinx-serialization-json" = "1.7.3"
 "com.michael-bull.kotlin-result:kotlin-result" = "2.3.1"
+"org.kotlincrypto.hash:md5" = "0.2.7"
+"org.kotlincrypto.hash:sha1" = "0.2.7"
 "org.kotlincrypto.hash:sha2-256" = "0.2.7"
 "com.akuleshov7:ktoml-core" = "0.7.1"
 
