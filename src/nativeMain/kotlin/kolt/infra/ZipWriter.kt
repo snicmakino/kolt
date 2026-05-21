@@ -29,6 +29,14 @@ private const val METHOD_STORED: Int = 0
 private const val DOS_TIME: Int = 0x0000
 private const val DOS_DATE: Int = 0x0021
 
+// Entry names are written as UTF-8. Bit 11 (language encoding flag) tells the
+// reader the name is UTF-8 rather than the historical CP437; set it whenever a
+// name carries a non-ASCII byte so such names extract without mojibake.
+private const val UTF8_NAME_FLAG: Int = 0x0800
+
+private fun generalPurposeFlag(nameBytes: ByteArray): Int =
+  if (nameBytes.any { (it.toInt() and 0x80) != 0 }) UTF8_NAME_FLAG else 0
+
 private class ByteSink {
   private val buffer = mutableListOf<Byte>()
 
@@ -56,6 +64,7 @@ private class ByteSink {
 
 private class StagedEntry(
   val nameBytes: ByteArray,
+  val flag: Int,
   val crc: UInt,
   val size: UInt,
   val localHeaderOffset: UInt,
@@ -68,13 +77,14 @@ fun writeStoredZip(outputPath: String, entries: List<ZipEntry>): Result<Unit, Zi
 
   for (entry in entries) {
     val nameBytes = entry.name.encodeToByteArray()
+    val flag = generalPurposeFlag(nameBytes)
     val crc = crc32(entry.content)
     val size = entry.content.size.toUInt()
     val offset = sink.size.toUInt()
 
     sink.u32(LOCAL_FILE_HEADER_SIG)
     sink.u16(20) // version needed to extract (2.0)
-    sink.u16(0) // general purpose bit flag
+    sink.u16(flag) // general purpose bit flag
     sink.u16(METHOD_STORED)
     sink.u16(DOS_TIME)
     sink.u16(DOS_DATE)
@@ -86,7 +96,7 @@ fun writeStoredZip(outputPath: String, entries: List<ZipEntry>): Result<Unit, Zi
     sink.bytes(nameBytes)
     sink.bytes(entry.content)
 
-    staged.add(StagedEntry(nameBytes, crc, size, offset))
+    staged.add(StagedEntry(nameBytes, flag, crc, size, offset))
   }
 
   val centralDirOffset = sink.size.toUInt()
@@ -94,7 +104,7 @@ fun writeStoredZip(outputPath: String, entries: List<ZipEntry>): Result<Unit, Zi
     sink.u32(CENTRAL_DIR_SIG)
     sink.u16(20) // version made by
     sink.u16(20) // version needed to extract
-    sink.u16(0) // general purpose bit flag
+    sink.u16(e.flag) // general purpose bit flag
     sink.u16(METHOD_STORED)
     sink.u16(DOS_TIME)
     sink.u16(DOS_DATE)

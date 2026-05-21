@@ -84,3 +84,4 @@
 ## Implementation Notes
 - Run `kolt fmt` before reporting READY_FOR_REVIEW: a pre-commit `fmt` hook rejects unformatted files (caught task 2.1 Crc32.kt at commit time).
 - Tasks 5.1 and 5.2 are coupled by sealed-class exhaustiveness: adding `PublishError.SourcesJarFailed` breaks the exhaustive `when` in `cli/PublishCommands.kt` (5.2's boundary), so they cannot build independently and were implemented together in one dispatch.
+- ZipWriter sets ZIP general-purpose bit 11 (UTF-8) for non-ASCII entry names (review #450). libarchive `extractArchive` cannot read UTF-8-flagged names under a non-UTF-8 (C) locale, so the flag is verified by inspecting the produced header bytes, not via an extractArchive round-trip. This is fine: kolt never extracts sources jars; only UTF-8-locale consumers read them.

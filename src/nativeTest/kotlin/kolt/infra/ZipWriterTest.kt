@@ -53,6 +53,38 @@ class ZipWriterTest {
     }
   }
 
+  // The general purpose bit flag lives at offset 6 of the local file header
+  // (little-endian u16). Bit 11 (0x0800) flags the name as UTF-8 so readers in
+  // a UTF-8 locale decode non-ASCII names correctly. (libarchive cannot read
+  // such names back under a non-UTF-8 locale, so this asserts the produced
+  // bytes directly rather than via an extractArchive round-trip.)
+  private fun localHeaderFlag(zipBytes: ByteArray): Int =
+    (zipBytes[6].toInt() and 0xFF) or ((zipBytes[7].toInt() and 0xFF) shl 8)
+
+  @Test
+  fun setsUtf8FlagOnlyForNonAsciiEntryNames() {
+    val tempDir = createTempDir("kolt_zipwriter_utf8flag_")
+    try {
+      val asciiPath = "$tempDir/ascii.zip"
+      val utf8Path = "$tempDir/utf8.zip"
+      assertNull(
+        writeStoredZip(asciiPath, listOf(ZipEntry("com/foo/Bar.kt", "x".encodeToByteArray())))
+          .getError()
+      )
+      assertNull(
+        writeStoredZip(utf8Path, listOf(ZipEntry("com/foo/日本語.kt", "x".encodeToByteArray())))
+          .getError()
+      )
+
+      val asciiBytes = readFileBytes(asciiPath).get() ?: error("readFileBytes failed for ascii.zip")
+      val utf8Bytes = readFileBytes(utf8Path).get() ?: error("readFileBytes failed for utf8.zip")
+      assertEquals(0x0000, localHeaderFlag(asciiBytes), "ASCII name must not set the UTF-8 flag")
+      assertEquals(0x0800, localHeaderFlag(utf8Bytes), "non-ASCII name must set bit 11 (UTF-8)")
+    } finally {
+      removeDirectoryRecursive(tempDir)
+    }
+  }
+
   @Test
   fun producesByteIdenticalOutputForIdenticalEntries() {
     val tempDir = createTempDir("kolt_zipwriter_determinism_")

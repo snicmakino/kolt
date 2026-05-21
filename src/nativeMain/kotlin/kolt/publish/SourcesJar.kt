@@ -24,9 +24,10 @@ internal data class SourceEntry(val name: String, val sourcePath: String)
 
 // Maps each `config.build.sources` root to in-jar entries. A directory root
 // contributes its `.kt` files recursively with names relative to that root; a
-// single `.kt` file root contributes its basename. A non-existent root yields
-// `listKotlinFiles` Err, treated as "no files from this root" rather than a
-// hard failure — overall emptiness is the only failure (NoSources).
+// single `.kt` file root contributes its basename. A non-existent root matches
+// neither branch and contributes nothing. Overall emptiness is the only failure
+// (NoSources); a directory whose listing fails for a real IO reason (e.g.
+// permissions) is silently skipped, so a partial-loss case is not surfaced.
 internal fun collectSourceEntries(config: KoltConfig): Result<List<SourceEntry>, SourcesJarError> {
   val collected = mutableListOf<SourceEntry>()
   for (root in config.build.sources) {
