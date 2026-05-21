@@ -113,6 +113,38 @@ data class Repository(
   @Transient val auth: RepositoryAuth? = null,
 )
 
+// Publish-side coordinates + auth + optional POM metadata, lifted from
+// [publish]. Anonymous publishing is unsupported, so `auth` is non-null.
+// The auth spec carries only env-var names, never secret values — this is the
+// type-level redaction invariant (see liftPublishSection).
+data class PublishSection(
+  val group: String,
+  val repository: String,
+  val auth: PublishAuthSpec,
+  val pom: PomMetadata,
+)
+
+sealed class PublishAuthSpec {
+  data class Bearer(val tokenEnv: String) : PublishAuthSpec()
+
+  data class Basic(val username: String, val passwordEnv: String) : PublishAuthSpec()
+}
+
+data class PomMetadata(
+  val description: String? = null,
+  // Project homepage. Distinct from PublishSection.repository (upload target).
+  val url: String? = null,
+  val licenses: List<PomLicense> = emptyList(),
+  val developers: List<PomDeveloper> = emptyList(),
+  val scm: PomScm? = null,
+)
+
+data class PomLicense(val name: String, val url: String? = null)
+
+data class PomDeveloper(val name: String, val email: String? = null)
+
+data class PomScm(val url: String? = null, val connection: String? = null)
+
 @Serializable
 data class KoltConfig(
   val name: String,
@@ -141,6 +173,10 @@ data class KoltConfig(
   @Transient val tools: Map<String, ToolEntry> = emptyMap(),
   @SerialName("test") val testSection: TestSection = TestSection(),
   @SerialName("run") val runSection: RunSection = RunSection(),
+  // De-sugared from RawPublishSection by liftPublishSection. @Transient because
+  // PublishSection / PublishAuthSpec are not @Serializable (and must not be —
+  // the auth spec deliberately holds no secret value to serialize).
+  @Transient val publish: PublishSection? = null,
 )
 
 // Strict-unknown-keys lets a typo in a top-level section (`[koltn]` for
@@ -185,6 +221,31 @@ internal data class RawRepository(
   val password: RawCredentialField? = null,
 )
 
+@Serializable internal data class RawPomLicense(val name: String, val url: String? = null)
+
+@Serializable internal data class RawPomDeveloper(val name: String, val email: String? = null)
+
+@Serializable
+internal data class RawPomScm(val url: String? = null, val connection: String? = null)
+
+// ktoml-decoded [publish]: all-optional, with secret fields (`token`/`password`)
+// typed as RawCredentialField so the `{ env = "VAR" }` vs literal distinction is
+// preserved for liftPublishSection to validate. `username` stays a plain String
+// (non-secret literal). POM metadata mirrors the design TOML shape.
+@Serializable
+internal data class RawPublishSection(
+  val group: String? = null,
+  val repository: String? = null,
+  val token: RawCredentialField? = null,
+  val username: String? = null,
+  val password: RawCredentialField? = null,
+  val description: String? = null,
+  val url: String? = null,
+  val licenses: List<RawPomLicense> = emptyList(),
+  val developers: List<RawPomDeveloper> = emptyList(),
+  val scm: RawPomScm? = null,
+)
+
 @Serializable
 internal data class RawKoltConfig(
   val name: String,
@@ -202,6 +263,7 @@ internal data class RawKoltConfig(
   val tools: Map<String, RawToolEntry>? = null,
   val test: RawTestSection? = null,
   val run: RawRunSection? = null,
+  val publish: RawPublishSection? = null,
 )
 
 private fun validateKind(kind: String): Result<Unit, ConfigError> {
@@ -425,6 +487,171 @@ internal fun liftRepositoriesMap(
     out[name] = Repository(name = name, url = url.trimEnd('/'), auth = auth)
   }
   return Ok(out)
+}
+
+private val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "::1")
+
+// Extracts the host of an absolute http(s) URL (no userinfo expected here:
+// liftPublishSection only calls this after the scheme check). Strips port and
+// any bracketed IPv6 form so loopback comparison works for `[::1]:8080`.
+private fun hostOf(url: String): String {
+  val afterScheme = url.substringAfter("://", "")
+  val authority = afterScheme.substringBefore('/').substringBefore('?')
+  val withoutUserinfo = authority.substringAfterLast('@')
+  return if (withoutUserinfo.startsWith("[")) {
+    // [IPv6]:port — keep the inside of the brackets.
+    withoutUserinfo.substringAfter('[').substringBefore(']')
+  } else {
+    withoutUserinfo.substringBefore(':')
+  }
+}
+
+// Lifts the ktoml-decoded [publish] table into the public PublishSection,
+// validating coordinates and auth. Absent [publish] is valid (a non-publishing
+// project) and lifts to null. The secret env-var name is the only thing stored
+// in PublishAuthSpec — secret values never enter the model (redaction by
+// construction; see PublishSection doc). Anonymous publishing is unsupported
+// (design Issue-3), so auth is required.
+//
+// Validation order (fail-fast, first failure wins), mirroring
+// liftRepositoriesMap:
+//   1. group non-empty / non-whitespace (2.3)
+//   2. repository non-empty + absolute http(s) URL (2.4)
+//   3. auth required — at least one of token / username / password (匿名公開非対応)
+//   4. mutex: token must not coexist with username / password (3.2)
+//   5. pair: username iff password (3.2)
+//   6. secret (token / password) must be { env }, not literal — no value echoed (3.3)
+//   7. secret over non-HTTPS to a non-loopback host is rejected (3.5; auth is
+//      required, so a secret is always present)
+//
+// Error messages name the offending field and the source file and never echo a
+// secret value.
+internal fun liftPublishSection(
+  raw: RawPublishSection?,
+  sourceFile: String,
+): Result<PublishSection?, ConfigError> {
+  if (raw == null) return Ok(null)
+
+  // 1. group
+  val group = raw.group
+  if (group.isNullOrEmpty() || group.all { it.isWhitespace() }) {
+    return Err(
+      ConfigError.ParseFailed(
+        message = "[publish] group is missing, empty, or whitespace-only",
+        path = sourceFile,
+      )
+    )
+  }
+
+  // 2. repository
+  val repository = raw.repository
+  if (repository.isNullOrEmpty()) {
+    return Err(
+      ConfigError.ParseFailed(
+        message = "[publish] repository is missing or empty",
+        path = sourceFile,
+      )
+    )
+  }
+  val isHttp = repository.startsWith("http://")
+  val isHttps = repository.startsWith("https://")
+  if (!isHttp && !isHttps) {
+    return Err(
+      ConfigError.ParseFailed(
+        message = "[publish] repository must be an absolute http(s) URL, got '$repository'",
+        path = sourceFile,
+      )
+    )
+  }
+
+  // 3. auth required
+  if (raw.token == null && raw.username == null && raw.password == null) {
+    return Err(
+      ConfigError.ParseFailed(
+        message =
+          "[publish] auth is required (anonymous publishing is unsupported); declare " +
+            "either token = { env = \"VAR\" } (Bearer) or username + password = { env = \"VAR\" } (Basic)",
+        path = sourceFile,
+      )
+    )
+  }
+
+  // 4. mutex
+  if (raw.token != null && (raw.username != null || raw.password != null)) {
+    val other = if (raw.username != null) "username" else "password"
+    return Err(
+      ConfigError.ParseFailed(
+        message =
+          "[publish] token is mutually exclusive with $other; " +
+            "use either token (Bearer) or username + password (Basic), not both",
+        path = sourceFile,
+      )
+    )
+  }
+
+  // 5. pair completeness (Basic path; only reachable when token is absent)
+  if (raw.token == null && (raw.username != null) != (raw.password != null)) {
+    val missing = if (raw.username == null) "username" else "password"
+    val present = if (raw.username == null) "password" else "username"
+    return Err(
+      ConfigError.ParseFailed(
+        message =
+          "[publish] $present is set without $missing; " +
+            "username and password must be declared together",
+        path = sourceFile,
+      )
+    )
+  }
+
+  // 6. secret must be { env }, not literal (no value echoed)
+  for ((fieldName, field) in listOf("token" to raw.token, "password" to raw.password)) {
+    if (field is RawCredentialField.Literal) {
+      return Err(
+        ConfigError.ParseFailed(
+          message =
+            "[publish] $fieldName must be an environment-variable reference " +
+              "({ env = \"VAR\" }), not a literal value",
+          path = sourceFile,
+        )
+      )
+    }
+  }
+
+  val auth =
+    when {
+      raw.token is RawCredentialField.Env -> PublishAuthSpec.Bearer(raw.token.varName)
+      raw.password is RawCredentialField.Env ->
+        PublishAuthSpec.Basic(raw.username!!, raw.password.varName)
+      else -> error("unreachable: auth required and secret env-form checks passed")
+    }
+
+  // 7. secret over non-HTTPS to a non-loopback host (auth is required → secret present)
+  if (isHttp && hostOf(repository) !in LOOPBACK_HOSTS) {
+    return Err(
+      ConfigError.ParseFailed(
+        message =
+          "[publish] repository uses non-HTTPS scheme to a non-loopback host while a publish " +
+            "secret is configured (credential-exposure risk); use https or a loopback host",
+        path = sourceFile,
+      )
+    )
+  }
+
+  return Ok(
+    PublishSection(
+      group = group,
+      repository = repository,
+      auth = auth,
+      pom =
+        PomMetadata(
+          description = raw.description,
+          url = raw.url,
+          licenses = raw.licenses.map { PomLicense(it.name, it.url) },
+          developers = raw.developers.map { PomDeveloper(it.name, it.email) },
+          scm = raw.scm?.let { PomScm(it.url, it.connection) },
+        ),
+    )
+  )
 }
 
 // Validates a project-root-relative path string. Rejects: empty string,
@@ -831,6 +1058,10 @@ fun parseConfig(
       parseToolSection(raw.tools).getOrElse {
         return Err(ConfigError.ParseFailed(formatToolSectionParseError(it)))
       }
+    val publishSection =
+      liftPublishSection(raw.publish, path ?: "kolt.toml").getOrElse {
+        return Err(it)
+      }
     Ok(
       KoltConfig(
         name = raw.name,
@@ -857,6 +1088,7 @@ fun parseConfig(
         tools = cleanedTools,
         testSection = TestSection(testSysProps),
         runSection = RunSection(runSysProps),
+        publish = publishSection,
       )
     )
   } catch (e: SerializationException) {

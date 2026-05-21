@@ -15,7 +15,7 @@
   - _Boundary: LoopbackHttpServer (testfixture)_
 
 - [ ] 2. Core: publish の構成要素
-- [ ] 2.1 (P) publish 設定スキーマと検証
+- [x] 2.1 (P) publish 設定スキーマと検証
   - `[publish]` を group / repository (base URL) / auth (必須) / 任意 POM メタデータとして受理する型と検証を追加する
   - group 空欠如、repository 空欠如・非絶対 http(s)、auth 不在、token と user/password の相互排他および対整合、機密の literal 指定、機密設定時の非HTTPS非loopback を、フィールドと source file を名指しして拒否する（値は出力しない）
   - 機密はモデルに値を持たず env 変数名のみを保持する
