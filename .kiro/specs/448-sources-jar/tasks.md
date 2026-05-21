@@ -23,8 +23,8 @@
   - _Requirements: 2.2, 2.3_
   - _Boundary: FileSystem_
 
-- [ ] 3. ZipWriter: STORE-only ZIP writer
-- [ ] 3.1 Write uncompressed (STORED) ZIP archives
+- [x] 3. ZipWriter: STORE-only ZIP writer
+- [x] 3.1 Write uncompressed (STORED) ZIP archives
   - Implement a writer that emits local file headers, per-entry data, the central directory, and the end-of-central-directory record using compression method 0; populate CRC-32 (via 2.1) and sizes; write bytes directly to disk.
   - Determinism: fixed entry timestamp and caller-provided entry order, so identical inputs produce byte-identical output.
   - Validate the produced archive with the existing internal `extractArchive` (libarchive read) as the real-reader oracle — round-trip extraction must recover every entry name and content; no new archive API is added.
