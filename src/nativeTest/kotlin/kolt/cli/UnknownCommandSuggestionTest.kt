@@ -31,6 +31,7 @@ class UnknownCommandSuggestionTest {
         "init",
         "new",
         "outdated",
+        "publish",
         "remove",
         "run",
         "self",
