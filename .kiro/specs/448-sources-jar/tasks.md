@@ -40,7 +40,7 @@
   - _Requirements: 2.1_
   - _Boundary: MavenLayout_
 
-- [ ] 4.2 Collect source entries from `build.sources`
+- [x] 4.2 Collect source entries from `build.sources`
   - For each configured source entry: if it is a directory, collect its `.kt` files recursively and use the path relative to that directory as the in-jar entry name; if it is a single file, use its basename. Collect `.kt` files only.
   - Empty collection (no `.kt` found, including a non-existent root) yields a `NoSources` error rather than an empty jar.
   - Deterministic: entries are stably sorted by in-jar name; a duplicate in-jar name resolves first-wins.
