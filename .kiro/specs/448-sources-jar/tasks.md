@@ -34,7 +34,7 @@
   - _Boundary: ZipWriter_
 
 - [ ] 4. SourcesJar: collection and assembly
-- [ ] 4.1 (P) Sources JAR file name
+- [x] 4.1 (P) Sources JAR file name
   - Add the layout helper producing `<artifactId>-<version>-sources.jar`.
   - Observable: a unit assertion on the produced name; consistent with the existing `jarFileName`/`pomFileName` helpers.
   - _Requirements: 2.1_
