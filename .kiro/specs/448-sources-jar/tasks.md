@@ -73,8 +73,8 @@
   - _Depends: 5.1_
   - _Boundary: PublishCommands_
 
-- [ ] 6. Validation
-- [ ] 6.1 Full-suite and end-to-end check
+- [x] 6. Validation
+- [x] 6.1 Full-suite and end-to-end check
   - Run the full `kolt test` suite green on this branch.
   - Extend the gated publish wire integration test with one `sources=true` case verifying the complete ordered artifact set (main jar + checksums, sources jar + checksums, POM + checksums) lands at the expected layout paths.
   - Observable: full suite passes; the wire test under its env gate uploads the full artifact set in the correct order.
