@@ -130,15 +130,77 @@ private fun portal(result: Result<String, PublishError>): PortalClient {
       override fun postBody(
         url: String,
         headers: Map<String, String>?,
-      ): Result<HttpResponse, HttpPostError> = fail("status poll not part of task 3.1")
+      ): Result<HttpResponse, HttpPostError> = fail("status poll not part of this scenario")
     }
   return PortalClient(AUTH, transport, baseUrl = "https://central.sonatype.com")
+}
+
+private fun stateJson(state: String, errors: List<String> = emptyList()): String {
+  val errs = errors.joinToString(",") { "\"$it\"" }
+  return "{\"deploymentState\":\"$state\",\"errors\":[$errs]}"
+}
+
+// Drives the real PortalClient through a scripted sequence of status responses:
+// uploadBundle yields `deploymentId`, then each fetchStatus consumes the next
+// JSON body. The last entry repeats once the script is exhausted (used by the
+// timeout case, where the state never reaches a terminal value).
+private fun scriptedPortal(deploymentId: String, statusJsons: List<String>): PortalClient {
+  var index = 0
+  val transport =
+    object : HttpTransport {
+      override fun postMultipart(
+        url: String,
+        fieldName: String,
+        filePath: String,
+        headers: Map<String, String>?,
+      ): Result<HttpResponse, HttpPostError> = Ok(HttpResponse(200, deploymentId))
+
+      override fun postBody(
+        url: String,
+        headers: Map<String, String>?,
+      ): Result<HttpResponse, HttpPostError> {
+        val body = statusJsons[minOf(index, statusJsons.size - 1)]
+        index++
+        return Ok(HttpResponse(200, body))
+      }
+    }
+  return PortalClient(AUTH, transport, baseUrl = "https://central.sonatype.com")
+}
+
+// Records progress callbacks so tests can assert id is announced before polling
+// and that ticks are emitted.
+private class RecordingProgressSink : PublishProgressSink {
+  val submitted = mutableListOf<Pair<String, PublishingMode>>()
+  val ticks = mutableListOf<Pair<DeploymentState, Long>>()
+
+  override fun onDeploymentSubmitted(deploymentId: String, mode: PublishingMode) {
+    submitted += deploymentId to mode
+  }
+
+  override fun onPollTick(state: DeploymentState, elapsedSeconds: Long) {
+    ticks += state to elapsedSeconds
+  }
+}
+
+// A monotonic clock the test advances by `pollIntervalSeconds` on every sleep,
+// so the loop runs instantly while elapsed time still progresses deterministically.
+private class FakeClock {
+  var seconds: Long = 0L
+
+  fun now(): Long = seconds
+
+  fun advance(by: Long) {
+    seconds += by
+  }
 }
 
 private fun centralPublisher(
   publish: PublishSection = publishSection(),
   signer: Signer = signer(publish.central!!),
   portal: PortalClient = portal(Ok("the-deployment-id")),
+  pollIntervalSeconds: Long = DEFAULT_POLL_INTERVAL,
+  pollTimeoutSeconds: Long = DEFAULT_POLL_TIMEOUT,
+  clock: FakeClock = FakeClock(),
 ): CentralPublisher =
   CentralPublisher(
     config = testConfig(name = "my-lib"),
@@ -147,7 +209,15 @@ private fun centralPublisher(
     auth = AUTH,
     signer = signer,
     portal = portal,
+    pollIntervalSeconds = pollIntervalSeconds,
+    pollTimeoutSeconds = pollTimeoutSeconds,
+    // No-op sleep that only advances the fake clock — the loop never really blocks.
+    sleep = { clock.advance(it) },
+    nowSeconds = { clock.now() },
   )
+
+private fun centralPublishSection(mode: PublishingMode): PublishSection =
+  publishSection().copy(central = CentralPublishSpec(publishingMode = mode))
 
 private fun stagedFakeJar(): String {
   val path = "/tmp/kolt_publisher_test_input_${platform.posix.getpid()}.jar"
@@ -230,6 +300,113 @@ class CentralPublisherTest {
     val jar = stagedFakeJar()
 
     val error = cp.assembleAndUpload(jar).getError()
+
+    assertTrue(error is PublishError.AuthRejected, "got $error")
+    kolt.infra.deleteFile(jar)
+  }
+
+  @Test
+  fun publishCentralUserManagedSucceedsAtValidated() {
+    val publish = centralPublishSection(PublishingMode.UserManaged)
+    val portal = scriptedPortal("dep-1", listOf(stateJson("VALIDATING"), stateJson("VALIDATED")))
+    val sink = RecordingProgressSink()
+    val cp = centralPublisher(publish = publish, portal = portal)
+    val jar = stagedFakeJar()
+
+    val report = cp.publishCentral(jar, sink).getOrElse { fail("expected Ok, got $it") }
+
+    assertEquals(DeploymentState.Validated, report.state)
+    assertEquals("dep-1", report.deploymentId)
+    assertEquals("com.example:my-lib:0.1.0", report.coordinates)
+    assertEquals(PublishingMode.UserManaged, report.mode)
+    assertEquals(listOf("dep-1" to PublishingMode.UserManaged), sink.submitted)
+    assertTrue(sink.ticks.isNotEmpty(), "poll ticks must be emitted")
+    kolt.infra.deleteFile(jar)
+  }
+
+  @Test
+  fun publishCentralUserManagedSucceedsAtPublished() {
+    val publish = centralPublishSection(PublishingMode.UserManaged)
+    val portal = scriptedPortal("dep-2", listOf(stateJson("VALIDATING"), stateJson("PUBLISHED")))
+    val cp = centralPublisher(publish = publish, portal = portal)
+    val jar = stagedFakeJar()
+
+    val report = cp.publishCentral(jar).getOrElse { fail("expected Ok, got $it") }
+
+    assertEquals(DeploymentState.Published, report.state)
+    kolt.infra.deleteFile(jar)
+  }
+
+  @Test
+  fun publishCentralAutomaticKeepsPollingPastValidated() {
+    val publish = centralPublishSection(PublishingMode.Automatic)
+    val portal =
+      scriptedPortal(
+        "dep-3",
+        listOf(
+          stateJson("VALIDATING"),
+          stateJson("VALIDATED"),
+          stateJson("PUBLISHING"),
+          stateJson("PUBLISHED"),
+        ),
+      )
+    val cp = centralPublisher(publish = publish, portal = portal)
+    val jar = stagedFakeJar()
+
+    val report = cp.publishCentral(jar).getOrElse { fail("expected Ok, got $it") }
+
+    assertEquals(DeploymentState.Published, report.state)
+    assertEquals(PublishingMode.Automatic, report.mode)
+    kolt.infra.deleteFile(jar)
+  }
+
+  @Test
+  fun publishCentralFailedReturnsValidationErrors() {
+    val publish = centralPublishSection(PublishingMode.UserManaged)
+    val portal =
+      scriptedPortal(
+        "dep-4",
+        listOf(stateJson("VALIDATING"), stateJson("FAILED", listOf("bad pom", "missing sig"))),
+      )
+    val cp = centralPublisher(publish = publish, portal = portal)
+    val jar = stagedFakeJar()
+
+    val error = cp.publishCentral(jar).getError()
+
+    assertTrue(error is PublishError.CentralValidationFailed, "got $error")
+    assertEquals("dep-4", error.deploymentId)
+    assertEquals(listOf("bad pom", "missing sig"), error.errors)
+    kolt.infra.deleteFile(jar)
+  }
+
+  @Test
+  fun publishCentralTimesOutReportingLastState() {
+    val publish = centralPublishSection(PublishingMode.UserManaged)
+    // State never leaves Validating, so only the timeout can end the loop.
+    val portal = scriptedPortal("dep-5", listOf(stateJson("VALIDATING")))
+    val cp =
+      centralPublisher(
+        publish = publish,
+        portal = portal,
+        pollIntervalSeconds = 10L,
+        pollTimeoutSeconds = 30L,
+      )
+    val jar = stagedFakeJar()
+
+    val error = cp.publishCentral(jar).getError()
+
+    assertTrue(error is PublishError.CentralPollTimeout, "got $error")
+    assertEquals("dep-5", error.deploymentId)
+    assertEquals(DeploymentState.Validating, error.lastState)
+    kolt.infra.deleteFile(jar)
+  }
+
+  @Test
+  fun publishCentralPropagatesAssembleUploadFailure() {
+    val cp = centralPublisher(portal = portal(Err(PublishError.AuthRejected("x", emptyList()))))
+    val jar = stagedFakeJar()
+
+    val error = cp.publishCentral(jar).getError()
 
     assertTrue(error is PublishError.AuthRejected, "got $error")
     kolt.infra.deleteFile(jar)

@@ -116,7 +116,7 @@
   - _Boundary: CentralPublisher_
   - _Depends: 2.1, 2.2, 2.3, 2.4, 2.7_
 
-- [ ] 3.2 deployment status の poll ループと終端判定・進捗を実装する
+- [x] 3.2 deployment status の poll ループと終端判定・進捗を実装する
   - `publishCentral()` の後半: deploymentId を先出し（進捗 sink）→ CentralPublisher がループを所有して
     `pollIntervalSeconds` 間隔で `portal.fetchStatus` を呼びつつ tick を進捗表示 → terminal か
     `pollTimeoutSeconds` 経過まで継続
