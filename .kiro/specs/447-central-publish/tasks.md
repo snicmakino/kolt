@@ -75,7 +75,7 @@
   - _Requirements: 6.7_
   - _Boundary: HttpPost_
 
-- [ ] 2.6 (P) poll 進捗表示の sink を実装する
+- [x] 2.6 (P) poll 進捗表示の sink を実装する
   - `PublishProgressSink`（interface + NoOp + stderr 実装）を追加: `onDeploymentSubmitted` で deployment
     id を先出しし「検証/公開に時間がかかる」「中断しても Portal 側で進行しこの id で後から確認・公開可」を
     案内、`onPollTick` で現在状態と経過時間を更新表示する
