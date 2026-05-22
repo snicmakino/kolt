@@ -48,6 +48,17 @@ class PomTest {
     assertEquals("jar", pom.elementBody("packaging"))
   }
 
+  // 3.1: a project <name> is emitted, sourced from config.name (the artifactId).
+  // It is the first <name> in the document (project-level, before any
+  // license/developer name).
+  @Test
+  fun emitsProjectNameFromConfigName() {
+    val config = testConfig(name = "my-lib")
+    val pom = generatePom(config, publishSection(group = "com.example.app"))
+
+    assertEquals("my-lib", pom.elementBody("name"))
+  }
+
   // artifactId/version derive from the top-level config, not from PublishSection (2.6).
   @Test
   fun artifactIdAndVersionComeFromTopLevelConfig() {

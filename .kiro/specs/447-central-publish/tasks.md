@@ -25,7 +25,7 @@
 
 ## 2. Core: 独立コンポーネント
 
-- [ ] 2.1 (P) POM に `<name>` を出力し、Central 必須項目の完全性検証を実装する
+- [x] 2.1 (P) POM に `<name>` を出力し、Central 必須項目の完全性検証を実装する
   - `generatePom` に `<name>`（= `config.name`、非空保証）を additive に出力する
   - `enforceCentralPom` を純関数で実装: description / url / licenses(各 name+url) / developers(各 name) /
     scm(url+connection) の欠落を空白込みで判定し、欠落フィールド名を列挙して `IncompletePom`、全充足で `Ok`
