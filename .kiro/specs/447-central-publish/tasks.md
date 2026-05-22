@@ -44,7 +44,7 @@
   - _Requirements: 4.2_
   - _Boundary: JavadocJar_
 
-- [ ] 2.3 (P) GPG detached 署名と preflight を実装する
+- [x] 2.3 (P) GPG detached 署名と preflight を実装する
   - 注入可能な runner 越しに `gpg` を呼ぶ `Signer` を実装: `preflight` で gpg 存在（`gpg --version`）と
     署名鍵存在（`gpg --list-secret-keys [keyId]`、passphrase 非検証）を確認、`signDetached` で
     `gpg --detach-sign --armor [--local-user keyId] --output <f>.asc <f>` を実行し `.asc` パスを返す
