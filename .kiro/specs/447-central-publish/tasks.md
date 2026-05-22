@@ -153,7 +153,7 @@
   - _Boundary: LoopbackHttpServer (test fixture)_
   - _Depends: 3.2_
 
-- [ ] 4.2 実 libcurl × Loopback で Central 経路の gated wire 統合テストを追加する
+- [x] 4.2 実 libcurl × Loopback で Central 経路の gated wire 統合テストを追加する
   - `KOLT_PUBLISH_WIRE_IT` gate（#21 と同運用、full suite の fork-hang 回避）で、実 libcurl による
     multipart upload（Bearer base64 ヘッダ検証）と status poll 遷移を通し、user_managed/automatic の成功と
     FAILED/network の失敗を CentralPublisher 経由で検証する
