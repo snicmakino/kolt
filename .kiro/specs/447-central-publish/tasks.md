@@ -85,7 +85,7 @@
   - _Boundary: PublishProgressSink_
   - _Depends: 1.2_
 
-- [ ] 2.7 Central Portal クライアント（アップロード + status）を実装する
+- [x] 2.7 Central Portal クライアント（アップロード + status）を実装する
   - `PortalClient(auth: RepositoryAuth.Basic, transport, baseUrl)` を実装: `uploadBundle` が
     `bundle` part を `POST /api/v1/publisher/upload?publishingType=...` し deploymentId(UUID) を返す、
     `fetchStatus` が `POST /api/v1/publisher/status?id=...` の JSON を `DeploymentStatus` に decode する
