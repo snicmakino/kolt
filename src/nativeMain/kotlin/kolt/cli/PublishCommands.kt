@@ -121,6 +121,8 @@ internal fun publishDiagnostic(error: PublishError): PublishDiagnostic {
           severity = Severity.Error,
           headline = "failed to build sources jar: ${error.message}",
         )
+      // Generic fallback diagnostic — carries no secret, like every PublishError variant.
+      else -> RenderedDiagnostic(severity = Severity.Error, headline = "publish failed")
     }
   return PublishDiagnostic(diagnostic, EXIT_PUBLISH_ERROR)
 }

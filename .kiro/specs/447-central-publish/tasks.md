@@ -14,7 +14,7 @@
     parse の各ケースを検証するユニットテストが green
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.8_
 
-- [ ] 1.2 Central 公開の共有型（エラー ADT・レポート・状態列挙）を追加する
+- [x] 1.2 Central 公開の共有型（エラー ADT・レポート・状態列挙）を追加する
   - `DeploymentState`（Pending/Validating/Validated/Publishing/Published/Failed/Unknown）、
     `CentralPublishReport`(coordinates/deploymentId/state/mode) を追加する
   - `PublishError` に Central 変種（`IncompletePom`/`GpgUnavailable`/`SigningKeyMissing`/`SigningFailed`/
@@ -172,3 +172,7 @@
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
   - _Boundary: docs_
   - _Depends: 1.1_
+
+## Implementation Notes
+
+- 1.2: adding Central variants to the sealed `PublishError` forced a generic `else` branch in `cli/PublishCommands.kt:publishDiagnostic` to keep the exhaustive `when` compiling. Task 3.3 MUST remove that `else` and add explicit per-variant diagnostics (IncompletePom/GpgUnavailable/SigningKeyMissing/SigningFailed/BundleAssemblyFailed/CentralUploadRejected/CentralValidationFailed/CentralPollTimeout); the `else` currently masks missing-variant compiler warnings.
