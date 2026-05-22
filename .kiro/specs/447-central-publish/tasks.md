@@ -163,7 +163,7 @@
   - _Boundary: PortalClient, CentralPublisher, LoopbackHttpServer (test fixture)_
   - _Depends: 4.1, 3.2_
 
-- [ ] 4.3 Maven Central 公開の一度きりの手動準備ドキュメントを書く
+- [x] 4.3 Maven Central 公開の一度きりの手動準備ドキュメントを書く
   - 注: 本タスクは tasks-generation §8「code-only / docs 除外」を**意図的に上書き**する。R8(8.1–8.5) が
     検証可能な成果物を持つ契約要件であり、カバレッジ上タスク化が必須のため
   - namespace 登録・認証、GPG 鍵生成と公開鍵の keyserver 登録、Portal token 発行と env 経由の供給、
