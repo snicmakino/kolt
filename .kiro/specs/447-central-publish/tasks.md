@@ -144,7 +144,7 @@
 
 ## 4. Validation: wire 統合とドキュメント
 
-- [ ] 4.1 テスト用 LoopbackHttpServer を multipart upload + status POST に対応させる
+- [x] 4.1 テスト用 LoopbackHttpServer を multipart upload + status POST に対応させる
   - `bundle` part を受信して deploymentId を返し、`?id=` に対し状態遷移列（VALIDATING→VALIDATED /
     →PUBLISHED / →FAILED）を返し、`Authorization` ヘッダをキャプチャできるようにする
   - 観測可能な完了条件: 拡張サーバ単体が multipart 受信と status 遷移応答を返すことをフィクスチャ
