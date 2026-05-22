@@ -22,6 +22,12 @@ import kotlinx.serialization.Transient
 
 const val MAVEN_CENTRAL_BASE = "https://repo1.maven.org/maven2"
 
+// Sonatype Central Portal upload base. Fixed (not user-chosen): selecting the
+// Central path fills PublishSection.repository with this so the field stays a
+// non-null String for #21's Publisher consumers, even though the Central path
+// uses PortalClient's own endpoint rather than a generic PUT to this URL.
+const val CENTRAL_PORTAL_BASE = "https://central.sonatype.com"
+
 // Kotlin/Native target identifiers, matching `KonanTarget.<n>.name`. Gradle
 // Module Metadata uses snake_case variants of these (`linux_x64` etc.); the
 // schema-to-metadata mapping lives inside NativeResolver.
@@ -123,6 +129,20 @@ data class PublishSection(
   val auth: PublishAuthSpec,
   val pom: PomMetadata,
   val sources: Boolean = false,
+  // Non-null selects the Sonatype Central Portal path; null leaves the generic
+  // Maven repository PUT path (#21) selected.
+  val central: CentralPublishSpec? = null,
+)
+
+enum class PublishingMode {
+  UserManaged,
+  Automatic,
+}
+
+data class CentralPublishSpec(
+  val publishingMode: PublishingMode,
+  // gpg --local-user selector; null lets gpg pick its default signing key.
+  val signingKeyId: String? = null,
 )
 
 sealed class PublishAuthSpec {
@@ -229,6 +249,13 @@ internal data class RawRepository(
 @Serializable
 internal data class RawPomScm(val url: String? = null, val connection: String? = null)
 
+// ktoml-decoded [publish.central]: its presence selects the Central path.
+@Serializable
+internal data class RawCentralSection(
+  val publishing: String? = null,
+  @SerialName("signing_key") val signingKey: String? = null,
+)
+
 // ktoml-decoded [publish]: all-optional, with secret fields (`token`/`password`)
 // typed as RawCredentialField so the `{ env = "VAR" }` vs literal distinction is
 // preserved for liftPublishSection to validate. `username` stays a plain String
@@ -246,6 +273,7 @@ internal data class RawPublishSection(
   val developers: List<RawPomDeveloper> = emptyList(),
   val scm: RawPomScm? = null,
   val sources: Boolean = false,
+  val central: RawCentralSection? = null,
 )
 
 @Serializable
@@ -545,8 +573,23 @@ internal fun liftPublishSection(
     )
   }
 
-  // 2. repository
-  val repository = raw.repository
+  // 2. repository — Central fixes the upload target, so when [publish.central]
+  // is present a user-supplied repository is a conflict (2.8), and the field is
+  // back-filled with CENTRAL_PORTAL_BASE to keep PublishSection.repository
+  // non-null for #21's consumers. The generic path requires an absolute http(s)
+  // URL (validated below).
+  val isCentral = raw.central != null
+  if (isCentral && raw.repository != null) {
+    return Err(
+      ConfigError.ParseFailed(
+        message =
+          "[publish] repository must not be set together with [publish.central]; the Central " +
+            "upload target is fixed and is not a user-chosen repository URL",
+        path = sourceFile,
+      )
+    )
+  }
+  val repository = if (isCentral) CENTRAL_PORTAL_BASE else raw.repository
   if (repository.isNullOrEmpty()) {
     return Err(
       ConfigError.ParseFailed(
@@ -588,6 +631,20 @@ internal fun liftPublishSection(
         message =
           "[publish] auth is required (anonymous publishing is unsupported); declare " +
             "either token = { env = \"VAR\" } (Bearer) or username + password = { env = \"VAR\" } (Basic)",
+        path = sourceFile,
+      )
+    )
+  }
+
+  // 3b. Central auth must be Basic-shaped (username + password = { env }); the
+  // Portal token is a user:pass pair, so a token-only (Bearer) auth is rejected
+  // (2.4). literal-secret rejection is handled by the shared step 6 below.
+  if (isCentral && raw.token != null) {
+    return Err(
+      ConfigError.ParseFailed(
+        message =
+          "[publish] [publish.central] requires Basic auth (username + password = { env = \"VAR\" }); " +
+            "the Portal token is a username/password pair, so token (Bearer) is not accepted",
         path = sourceFile,
       )
     )
@@ -654,6 +711,28 @@ internal fun liftPublishSection(
     )
   }
 
+  // 8. Central spec — parse the publishing mode (default user-managed) and lift
+  // the optional signing key. Unknown modes are rejected (no throw, 2.2).
+  val central =
+    if (raw.central == null) {
+      null
+    } else {
+      val mode =
+        when (raw.central.publishing) {
+          null,
+          "user_managed" -> PublishingMode.UserManaged
+          "automatic" -> PublishingMode.Automatic
+          else ->
+            return Err(
+              ConfigError.ParseFailed(
+                message = "[publish.central] publishing must be \"user_managed\" or \"automatic\"",
+                path = sourceFile,
+              )
+            )
+        }
+      CentralPublishSpec(publishingMode = mode, signingKeyId = raw.central.signingKey)
+    }
+
   return Ok(
     PublishSection(
       group = group,
@@ -668,6 +747,7 @@ internal fun liftPublishSection(
           scm = raw.scm?.let { PomScm(it.url, it.connection) },
         ),
       sources = raw.sources,
+      central = central,
     )
   )
 }
