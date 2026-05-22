@@ -64,7 +64,7 @@
   - _Requirements: 4.3, 4.4, 6.1_
   - _Boundary: BundleAssembler_
 
-- [ ] 2.5 (P) multipart / bodyless POST の HTTP プリミティブを infra に追加する
+- [x] 2.5 (P) multipart / bodyless POST の HTTP プリミティブを infra に追加する
   - libcurl で `postMultipartFile`（`curl_mime_*` + `CURLOPT_MIMEPOST`、単一ファイル part）と
     `postForBody`（`CURLOPT_POST` + サイズ0）を実装し、いずれも `HttpResponse(status, body)` を返す。
     response 捕捉パターンは `HttpPost` 内に**再実装**する（`Uploader.kt` は #21 の Out-of-Boundary なので
