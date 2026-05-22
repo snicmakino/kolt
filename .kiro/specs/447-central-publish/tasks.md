@@ -102,7 +102,7 @@
 
 ## 3. Integration: Central 公開の集約と CLI 配線
 
-- [ ] 3.1 Central 成果物パイプライン（precheck → 署名 → bundle → upload）を実装する
+- [x] 3.1 Central 成果物パイプライン（precheck → 署名 → bundle → upload）を実装する
   - `CentralPublisher`（config / publish / 非null `CentralPublishSpec` / `RepositoryAuth.Basic` / 注入
     signer・portal / poll 間隔・timeout 既定）の骨格と単一所有の `Signer`（precheck と実署名で同一）を作る
   - `precheck()`: `signer.preflight()` と `enforceCentralPom` を実行（build 前ゲート）
