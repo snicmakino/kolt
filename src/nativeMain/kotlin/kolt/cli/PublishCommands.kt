@@ -6,10 +6,18 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.build.Profile
 import kolt.build.outputJarPath
+import kolt.config.CentralPublishSpec
+import kolt.config.KoltConfig
+import kolt.config.PublishSection
+import kolt.config.PublishingMode
+import kolt.config.RepositoryAuth
 import kolt.infra.output.RenderedDiagnostic
 import kolt.infra.output.Severity
 import kolt.infra.output.eprintDiagnostic
+import kolt.publish.CentralPublisher
+import kolt.publish.DeploymentState
 import kolt.publish.PublishError
+import kolt.publish.StderrPublishProgressSink
 import kolt.publish.publish
 import kolt.publish.resolvePublishAuth
 
@@ -37,6 +45,11 @@ internal fun doPublish(@Suppress("UNUSED_PARAMETER") args: List<String>): Result
       return Err(EXIT_PUBLISH_ERROR)
     }
 
+  val central = publishSection.central
+  if (central != null) {
+    return doPublishCentral(config, publishSection, central, auth)
+  }
+
   // Build failure aborts publish with no upload (1.2). The release profile is
   // the single source of truth for the published artifact (ADR 0030): JVM
   // --release is a no-op but the jar still lands under build/release/.
@@ -52,6 +65,63 @@ internal fun doPublish(@Suppress("UNUSED_PARAMETER") args: List<String>): Result
       return Err(EXIT_PUBLISH_ERROR)
     }
   println("published ${report.coordinates} to ${report.repository}")
+  return Ok(Unit)
+}
+
+// Central path. The CLI is a thin orchestration layer: it narrows auth to Basic
+// (config rejects Bearer for Central at parse time, so a non-Basic value here is
+// a config-invariant violation rather than a user error), runs the pre-build
+// gate (gpg + POM completeness) so a missing key or field fails without spending
+// a compile, then builds and uploads. The deployment-state classification is
+// owned by CentralPublisher, not here.
+private fun doPublishCentral(
+  config: KoltConfig,
+  publishSection: PublishSection,
+  central: CentralPublishSpec,
+  auth: RepositoryAuth,
+): Result<Unit, Int> {
+  val basicAuth =
+    auth as? RepositoryAuth.Basic
+      ?: run {
+        eprintDiagnostic(
+          RenderedDiagnostic(
+            severity = Severity.Error,
+            headline = "Central publishing requires username/password auth",
+          )
+        )
+        return Err(EXIT_PUBLISH_ERROR)
+      }
+
+  val publisher = CentralPublisher(config, publishSection, central, basicAuth)
+
+  publisher.precheck().getOrElse { error ->
+    renderPublishError(error)
+    return Err(EXIT_PUBLISH_ERROR)
+  }
+
+  doBuild(profile = Profile.Release).getOrElse {
+    return Err(it)
+  }
+
+  val jarPath = outputJarPath(config, Profile.Release)
+
+  val report =
+    publisher.publishCentral(jarPath, progress = StderrPublishProgressSink()).getOrElse { error ->
+      renderPublishError(error)
+      return Err(EXIT_PUBLISH_ERROR)
+    }
+
+  println("published ${report.coordinates} (deployment ${report.deploymentId})")
+  println("deployment status: ${report.state.name.lowercase()}")
+  when (report.mode) {
+    PublishingMode.UserManaged ->
+      if (report.state == DeploymentState.Validated) {
+        println("validation passed; release it from the Central Portal to publish to Maven Central")
+      } else {
+        println("published to Maven Central")
+      }
+    PublishingMode.Automatic -> println("published to Maven Central")
+  }
   return Ok(Unit)
 }
 
@@ -121,8 +191,64 @@ internal fun publishDiagnostic(error: PublishError): PublishDiagnostic {
           severity = Severity.Error,
           headline = "failed to build sources jar: ${error.message}",
         )
-      // Generic fallback diagnostic — carries no secret, like every PublishError variant.
-      else -> RenderedDiagnostic(severity = Severity.Error, headline = "publish failed")
+      is PublishError.IncompletePom ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "POM is missing Central-required fields: ${error.missing.joinToString(", ")}",
+          hint = "add the missing fields to the [publish.pom] table in kolt.toml",
+        )
+      is PublishError.GpgUnavailable ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "gpg was not found on PATH",
+          hint = "install gpg and ensure it is on PATH to sign the Central artifacts",
+        )
+      is PublishError.SigningKeyMissing ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline =
+            error.keyId?.let { "no gpg signing key found for '$it'" }
+              ?: "no gpg signing key available",
+          hint = "generate or import a signing key, or set `signing_key` in [publish.central]",
+        )
+      is PublishError.SigningFailed ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "gpg failed to sign ${error.file} (exit code ${error.exitCode})",
+          hint =
+            "for interactive signing export GPG_TTY=\$(tty); in CI configure gpg loopback " +
+              "with a preset passphrase. see docs/maven-central.md for the setup recipe",
+        )
+      is PublishError.BundleAssemblyFailed ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "failed to assemble the Central bundle: ${error.message}",
+        )
+      is PublishError.CentralUploadRejected ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "Central Portal rejected the upload with HTTP ${error.status}",
+          context = error.body?.let { listOf("server response: $it") } ?: emptyList(),
+        )
+      is PublishError.CentralValidationFailed ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "Central validation failed for deployment ${error.deploymentId}",
+          context = error.errors,
+        )
+      // No terminal state was reached before the timeout. Naming the last state
+      // and id lets the user check or release the deployment later in the Portal.
+      is PublishError.CentralPollTimeout ->
+        RenderedDiagnostic(
+          severity = Severity.Error,
+          headline = "timed out waiting for Central deployment ${error.deploymentId}",
+          context =
+            listOf(
+              "last observed state: ${error.lastState.name.lowercase()}",
+              "the deployment may still be processing; check it later by its id " +
+                "(${error.deploymentId}) in the Portal",
+            ),
+        )
     }
   return PublishDiagnostic(diagnostic, EXIT_PUBLISH_ERROR)
 }

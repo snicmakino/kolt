@@ -128,7 +128,7 @@
   - _Boundary: CentralPublisher_
   - _Depends: 2.6, 3.1_
 
-- [ ] 3.3 `kolt publish` の経路振り分けと診断・進捗を配線する
+- [x] 3.3 `kolt publish` の経路振り分けと診断・進捗を配線する
   - `doPublish` で `publish.central != null` のとき Central 経路へ: `resolvePublishAuth`→`RepositoryAuth.Basic`
     へ narrow（env 未設定は build 前失敗）、`CentralPublisher(... publish.central ...)` 構築→`precheck()`
     （gpg/POM ゲート、build 前失敗）→`doBuild(Release)`→`outputJarPath`→`publishCentral`（stderr 進捗 sink）。
