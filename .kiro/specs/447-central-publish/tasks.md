@@ -56,7 +56,7 @@
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
   - _Boundary: Signer_
 
-- [ ] 2.4 (P) Maven レイアウトの bundle zip 組成を実装する
+- [x] 2.4 (P) Maven レイアウトの bundle zip 組成を実装する
   - 各成果物（jar/pom/sources/javadoc）について本体・md5・sha1・asc を Maven レイアウトの entry 名で
     `ZipEntry` 化し、単一 STORED zip に書く。md5/sha1 は既存 checksum util、entry 順は決定的
   - 観測可能な完了条件: 生成 zip を実 `extractArchive` で展開し、全成果物の本体/md5/sha1/asc が正しい
