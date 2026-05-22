@@ -37,7 +37,7 @@
   - _Boundary: Pom, PomCompleteness_
   - _Depends: 1.2_
 
-- [ ] 2.2 (P) stub javadoc JAR の生成を実装する
+- [x] 2.2 (P) stub javadoc JAR の生成を実装する
   - 既存 STORED ZIP writer を使い、placeholder entry を1つ持つ valid な空 stub javadoc jar を出力する
   - 観測可能な完了条件: 実 `extractArchive` round-trip で valid jar として読めることを確認するユニット
     テストが green
