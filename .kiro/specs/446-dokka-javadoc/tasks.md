@@ -19,7 +19,7 @@
   - _Boundary: DokkaToolchain_
 
 - [ ] 3. Dokka-backed javadoc producer
-- [ ] 3.1 JavadocJarProducer contract + DokkaJavadocJarProducer happy path
+- [x] 3.1 JavadocJarProducer contract + DokkaJavadocJarProducer happy path
   - Define JavadocJarProducer.build(outputPath): Result<Unit, PublishError>
   - DokkaJavadocJarProducer: resolve toolchain, emit dokka-config.json with the verified nested shape (sourceSetID {scopeId,sourceSetName}; sourceRoots from config.build.sources handling both directory and .kt-file entries; empty analysis classpath; pluginsClasspath; pluginsConfiguration carrying a double-JSON-encoded footerMessage), run java -jar cliJar config.json via an injected process seam, then package the output dir via buildJarFromDirectory
   - Done: with a fake toolchain and fake process seam, the emitted config JSON contains sourceRoots from config.build.sources, the pluginsClasspath, and the nested footerMessage; on success a jar exists at outputPath
