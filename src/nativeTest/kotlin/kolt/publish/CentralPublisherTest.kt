@@ -20,6 +20,7 @@ import kolt.infra.HttpResponse
 import kolt.infra.ProcessError
 import kolt.infra.writeFileAsString
 import kolt.testConfig
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -219,13 +220,20 @@ private fun centralPublisher(
 private fun centralPublishSection(mode: PublishingMode): PublishSection =
   publishSection().copy(central = CentralPublishSpec(publishingMode = mode))
 
+private fun stagedFakeJarPath(): String =
+  "/tmp/kolt_publisher_test_input_${platform.posix.getpid()}.jar"
+
 private fun stagedFakeJar(): String {
-  val path = "/tmp/kolt_publisher_test_input_${platform.posix.getpid()}.jar"
+  val path = stagedFakeJarPath()
   writeFileAsString(path, "PK fake jar bytes").getOrElse { fail("could not stage fake jar") }
   return path
 }
 
 class CentralPublisherTest {
+  // The fake input jar lives at a fixed per-pid path; remove it after every test
+  // (even on assertion failure) so a failing test never leaks it into /tmp.
+  @AfterTest fun cleanupStagedJar() = kolt.infra.deleteFile(stagedFakeJarPath())
+
   @Test
   fun precheckFailsWhenGpgUnavailable() {
     val publish = publishSection()
@@ -276,7 +284,6 @@ class CentralPublisherTest {
 
     assertEquals("the-deployment-id", id)
     assertEquals(before, stagedTempCount(), "all staged kolt_publish_* temps must be removed")
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -291,7 +298,6 @@ class CentralPublisherTest {
     assertTrue(error is PublishError.SigningFailed, "got $error")
     assertEquals(2, error.exitCode)
     assertEquals(before, stagedTempCount(), "temps must be cleaned even on signing failure")
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -302,7 +308,6 @@ class CentralPublisherTest {
     val error = cp.assembleAndUpload(jar).getError()
 
     assertTrue(error is PublishError.AuthRejected, "got $error")
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -321,7 +326,6 @@ class CentralPublisherTest {
     assertEquals(PublishingMode.UserManaged, report.mode)
     assertEquals(listOf("dep-1" to PublishingMode.UserManaged), sink.submitted)
     assertTrue(sink.ticks.isNotEmpty(), "poll ticks must be emitted")
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -334,7 +338,6 @@ class CentralPublisherTest {
     val report = cp.publishCentral(jar).getOrElse { fail("expected Ok, got $it") }
 
     assertEquals(DeploymentState.Published, report.state)
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -357,7 +360,6 @@ class CentralPublisherTest {
 
     assertEquals(DeploymentState.Published, report.state)
     assertEquals(PublishingMode.Automatic, report.mode)
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -376,7 +378,6 @@ class CentralPublisherTest {
     assertTrue(error is PublishError.CentralValidationFailed, "got $error")
     assertEquals("dep-4", error.deploymentId)
     assertEquals(listOf("bad pom", "missing sig"), error.errors)
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -398,7 +399,6 @@ class CentralPublisherTest {
     assertTrue(error is PublishError.CentralPollTimeout, "got $error")
     assertEquals("dep-5", error.deploymentId)
     assertEquals(DeploymentState.Validating, error.lastState)
-    kolt.infra.deleteFile(jar)
   }
 
   @Test
@@ -409,6 +409,5 @@ class CentralPublisherTest {
     val error = cp.publishCentral(jar).getError()
 
     assertTrue(error is PublishError.AuthRejected, "got $error")
-    kolt.infra.deleteFile(jar)
   }
 }

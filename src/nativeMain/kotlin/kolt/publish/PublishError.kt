@@ -58,10 +58,11 @@ sealed class PublishError {
     val uploaded: List<String>,
   ) : PublishError()
 
-  // The sources jar is built and staged before any upload, so a build failure
-  // leaves the remote untouched — no `uploaded` list. The message names the
-  // cause (no .kt sources / read / write) and carries no secret.
-  data class SourcesJarFailed(val message: String) : PublishError()
+  // An artifact (sources jar or stub javadoc jar) is built and staged before any
+  // upload, so a build failure leaves the remote untouched — no `uploaded` list.
+  // The message names the cause (no .kt sources / read / write, or the artifact
+  // kind) and carries no secret.
+  data class ArtifactBuildFailed(val message: String) : PublishError()
 
   // Central variants. POM completeness is enforced before signing, so missing
   // required fields are collected and surfaced together rather than one at a time.

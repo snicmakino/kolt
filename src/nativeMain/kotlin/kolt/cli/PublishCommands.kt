@@ -185,11 +185,12 @@ internal fun publishDiagnostic(error: PublishError): PublishDiagnostic {
           headline = "network error uploading ${error.file} to ${error.target}: ${error.message}",
           context = partialUploadContext(error.uploaded),
         )
-      // Fails before any upload, so there is no partial-upload context.
-      is PublishError.SourcesJarFailed ->
+      // Fails before any upload, so there is no partial-upload context. The
+      // message names the specific artifact (sources / javadoc) and cause.
+      is PublishError.ArtifactBuildFailed ->
         RenderedDiagnostic(
           severity = Severity.Error,
-          headline = "failed to build sources jar: ${error.message}",
+          headline = "failed to build publish artifact: ${error.message}",
         )
       is PublishError.IncompletePom ->
         RenderedDiagnostic(

@@ -250,7 +250,7 @@ class PublisherTest {
   }
 
   @Test
-  fun sourcesJarBuildFailureReturnsSourcesJarFailedBeforeAnyUpload() {
+  fun sourcesJarBuildFailureReturnsArtifactBuildFailedBeforeAnyUpload() {
     writeJar()
     val stub = StubUploader(emptyList())
     val err =
@@ -263,7 +263,7 @@ class PublisherTest {
           buildSources = { _, _ -> Err(SourcesJarError.NoSources) },
         )
         .getError()
-    assertIs<PublishError.SourcesJarFailed>(assertNotNull(err))
+    assertIs<PublishError.ArtifactBuildFailed>(assertNotNull(err))
     assertEquals(0, stub.calls.size)
   }
 

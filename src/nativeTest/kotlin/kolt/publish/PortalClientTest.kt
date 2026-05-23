@@ -175,6 +175,20 @@ class PortalClientTest {
   }
 
   @Test
+  fun uploadBundleRefusesMalformedBaseUrlWithoutSendingCredential() {
+    // A baseUrl with no scheme separator is neither https nor a recognized
+    // loopback host, so the guard must fail safe: refuse without invoking the
+    // transport (no credential leaves the machine).
+    val transport = FakeTransport()
+    val client = PortalClient(AUTH, transport, baseUrl = "not-a-valid-url")
+
+    val result = client.uploadBundle("/tmp/bundle.zip", PublishingMode.UserManaged)
+
+    assertTrue(result.getError() != null, "expected failure for malformed base url")
+    assertTrue(!transport.multipartCalled, "transport must not be invoked for a malformed base url")
+  }
+
+  @Test
   fun uploadBundleAllowsPlaintextLoopback() {
     val transport = FakeTransport(multipartResult = Ok(HttpResponse(200, "id")))
     val client = PortalClient(AUTH, transport, baseUrl = "http://127.0.0.1:8080")

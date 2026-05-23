@@ -78,13 +78,13 @@ class CentralPublisher(
       val sourcesPath = tempPath(sourcesName)
       stagedTemp += sourcesPath
       buildSourcesJar(config, sourcesPath).getOrElse {
-        return Err(PublishError.SourcesJarFailed(sourcesJarFailureMessage(it)))
+        return Err(PublishError.ArtifactBuildFailed(sourcesJarFailureMessage(it)))
       }
 
       val javadocPath = tempPath(javadocName)
       stagedTemp += javadocPath
       buildStubJavadocJar(javadocPath).getOrElse {
-        return Err(PublishError.SourcesJarFailed(sourcesJarFailureMessage(it)))
+        return Err(PublishError.ArtifactBuildFailed(javadocJarFailureMessage(it)))
       }
 
       val toSign =
@@ -206,7 +206,17 @@ private fun sourcesJarFailureMessage(error: SourcesJarError): String =
   when (error) {
     is SourcesJarError.NoSources -> "no .kt sources found to package (check [build] sources)"
     is SourcesJarError.ReadFailed -> "failed to read source file ${error.path}"
-    is SourcesJarError.WriteFailed -> "failed to write jar ${error.path}"
+    is SourcesJarError.WriteFailed -> "failed to write sources jar ${error.path}"
+  }
+
+// The stub javadoc jar has a fixed single entry and reads no project sources, so
+// the only reachable failure is a write error; keep the wording javadoc-specific
+// so the diagnostic never misattributes it to the sources jar.
+private fun javadocJarFailureMessage(error: SourcesJarError): String =
+  when (error) {
+    is SourcesJarError.WriteFailed -> "failed to write javadoc jar ${error.path}"
+    is SourcesJarError.NoSources -> "failed to build javadoc jar"
+    is SourcesJarError.ReadFailed -> "failed to build javadoc jar: ${error.path}"
   }
 
 private fun mapSignError(error: SignError): PublishError =
