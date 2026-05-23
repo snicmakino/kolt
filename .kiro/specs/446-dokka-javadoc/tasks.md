@@ -9,7 +9,7 @@
   - _Boundary: buildJarFromDirectory_
 
 - [ ] 2. (P) Dokka toolchain resolution via the transitive resolver
-- [ ] 2.1 (P) DokkaToolchain: resolve the Dokka jar closure from Maven Central
+- [x] 2.1 (P) DokkaToolchain: resolve the Dokka jar closure from Maven Central
   - Pin DOKKA_VERSION=2.2.0 and root coords (dokka-cli runner; dokka-base, javadoc-plugin, kotlin-as-java-plugin, analysis-kotlin-descriptors plugin seeds)
   - Force Central by overriding repositories to a central-only map and build.target="jvm"; call resolveTransitive directly (bypass native routing); fetch dokka-cli via resolveSingleArtifact
   - Assemble DokkaToolchainJars(cliJar, pluginsClasspath); resolver Err maps to a single String cause
