@@ -62,10 +62,17 @@ import platform.posix.strerror
 // and then stops; tests that need a redirect chain spin up two instances
 // and chain them via Response.Redirect.
 //
-// `startRouted()` accepts up to `routes.size` connections, dispatching each
-// by request path to a per-path Response (so publish tests can simulate
-// 200/401/403/409/500 per file) and reading any request body via
-// Content-Length so the body can be asserted afterward.
+// `startRouted()` dispatches each connection by request path to a per-path
+// Response (so publish tests can simulate 200/401/403/409/500 per file) and
+// reads any request body via Content-Length so the body can be asserted
+// afterward.
+//
+// `startScripted()` generalizes routed mode: each path maps to an ordered
+// list of Responses served one-per-request, with the last entry repeating
+// once the list is exhausted. This lets a single path return a state
+// sequence (e.g. Central status polling: VALIDATING then VALIDATED). Route
+// matching strips the query string so a query-bearing request matches a
+// bare-path key.
 @OptIn(ExperimentalForeignApi::class)
 class LoopbackHttpServer
 private constructor(
@@ -109,17 +116,27 @@ private constructor(
 
   // Routed-mode accessor: blocks until a request for `path` has been served,
   // returning that request's access log. Lets publish tests assert per-file
-  // method/body/Authorization independently of serving order.
+  // method/body/Authorization independently of serving order. `path` is the
+  // route key (no query string); the recorded request path may carry a query,
+  // so match on the part before '?' so callers key by the base path.
   fun awaitAccessLog(path: String, timeoutMillis: Long = 5_000): AccessLog? {
     val deadline = currentMonoMillis() + timeoutMillis
     while (true) {
-      val match = state.accessLogs.value.firstOrNull { it.path == path }
+      val match = state.accessLogs.value.firstOrNull { stripQuery(it.path) == path }
       if (match != null) return match
-      if (state.completed.value != 0) return state.accessLogs.value.firstOrNull { it.path == path }
+      if (state.completed.value != 0) {
+        return state.accessLogs.value.firstOrNull { stripQuery(it.path) == path }
+      }
       if (currentMonoMillis() > deadline) return null
       sleepMillis(5)
     }
   }
+
+  // All requests served for `path` (query stripped), in serving order. Status
+  // polling hits the same path repeatedly, so callers assert the ordered
+  // sequence of captured requests rather than a single one.
+  fun accessLogsFor(path: String): List<AccessLog> =
+    state.accessLogs.value.filter { stripQuery(it.path) == path }
 
   // What the server should write back to the client. The test pins the
   // exact shape (200 with a small body or 302 with a Location to another
@@ -208,12 +225,24 @@ private constructor(
     // Routed multi-connection mode for publish PUT tests: each entry maps a
     // request path to the response the server returns for that path,
     // letting one server simulate per-file outcomes (200/401/403/409/500).
+    // One connection is served per route. Path matching strips the query
+    // string, so a query-bearing request matches a bare-path route key.
     fun startRouted(routes: Map<String, Response>): Result<LoopbackHttpServer, StartError> =
-      spawn(response = null, routes = routes.mapValues { it.value.render() })
+      startScripted(routes.mapValues { listOf(it.value) })
+
+    // Scripted multi-connection mode for Central status polling: each entry
+    // maps a request path to an ordered list of responses, served one per
+    // request to that path. When the sequence is exhausted the last entry
+    // repeats, so a poller can keep hitting the same path past the terminal
+    // response. The server accepts a connection for each scripted response
+    // across all paths. As with startRouted, route matching strips the query
+    // string (PortalClient appends `?publishingType=` / `?id=`).
+    fun startScripted(routes: Map<String, List<Response>>): Result<LoopbackHttpServer, StartError> =
+      spawn(response = null, routes = routes.mapValues { entry -> entry.value.map { it.render() } })
 
     private fun spawn(
       response: ByteArray?,
-      routes: Map<String, ByteArray>,
+      routes: Map<String, List<ByteArray>>,
     ): Result<LoopbackHttpServer, StartError> {
       val fd = socket(AF_INET, SOCK_STREAM, 0)
       if (fd < 0) {
@@ -245,6 +274,7 @@ private constructor(
           completed = AtomicInt(0),
           accessLog = AtomicReference<AccessLog?>(null),
           accessLogs = AtomicReference<List<AccessLog>>(emptyList()),
+          served = AtomicReference<Map<String, Int>>(emptyMap()),
         )
       val ref = StableRef.create(workerState)
 
@@ -348,15 +378,20 @@ private constructor(
 internal class WorkerState(
   val listenFd: Int,
   // Single-shot mode: `response` is non-null and served for the one
-  // connection. Routed mode: `response` is null and `routes` maps a request
-  // path to its rendered response; the worker serves up to `routes.size`
-  // connections, one per expected upload.
+  // connection. Scripted mode: `response` is null and `routes` maps a request
+  // path (query stripped) to an ordered list of rendered responses; the worker
+  // serves one connection per scripted response across all paths, returning the
+  // next response in a path's list each time that path is hit (last entry
+  // repeats once the list is exhausted).
   val response: ByteArray?,
-  val routes: Map<String, ByteArray>,
+  val routes: Map<String, List<ByteArray>>,
   val shutdown: AtomicInt,
   val completed: AtomicInt,
   val accessLog: AtomicReference<LoopbackHttpServer.AccessLog?>,
   val accessLogs: AtomicReference<List<LoopbackHttpServer.AccessLog>>,
+  // Per-path count of responses already served, advancing the scripted
+  // sequence. Mutated only by the single worker thread, so no CAS needed.
+  val served: AtomicReference<Map<String, Int>>,
 )
 
 @OptIn(ExperimentalForeignApi::class)
@@ -373,9 +408,9 @@ private fun loopbackWorkerMain(arg: COpaquePointer?): COpaquePointer? {
 
 @OptIn(ExperimentalForeignApi::class)
 private fun runAcceptOnce(state: WorkerState) {
-  // Single-shot mode serves one connection; routed mode serves up to one
-  // connection per declared route.
-  val maxConnections = if (state.response != null) 1 else state.routes.size
+  // Single-shot mode serves one connection; scripted mode serves one
+  // connection per scripted response across all paths.
+  val maxConnections = if (state.response != null) 1 else state.routes.values.sumOf { it.size }
   var served = 0
   while (served < maxConnections) {
     if (state.shutdown.value != 0) return
@@ -412,12 +447,22 @@ private fun serveOne(clientFd: Int, state: WorkerState) {
   state.accessLog.value = log
   state.accessLogs.value = state.accessLogs.value + log
 
-  // Single-shot mode replies with its one canned response. Routed mode
-  // selects by path; an unrouted path gets a 404 so the test fails loudly
-  // rather than hanging on a never-served path.
-  val responseBytes =
-    state.response ?: state.routes[request.path] ?: notFoundResponseBytes(request.path)
+  // Single-shot mode replies with its one canned response. Scripted mode
+  // selects by path (query stripped) and advances the per-path sequence,
+  // repeating the last entry once exhausted; an unrouted path gets a 404 so
+  // the test fails loudly rather than hanging on a never-served path.
+  val responseBytes = state.response ?: selectScriptedResponse(state, stripQuery(request.path))
   writeAll(clientFd, responseBytes)
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun selectScriptedResponse(state: WorkerState, path: String): ByteArray {
+  val sequence = state.routes[path] ?: return notFoundResponseBytes(path)
+  if (sequence.isEmpty()) return notFoundResponseBytes(path)
+  val alreadyServed = state.served.value[path] ?: 0
+  val index = minOf(alreadyServed, sequence.size - 1)
+  state.served.value = state.served.value + (path to alreadyServed + 1)
+  return sequence[index]
 }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -518,6 +563,11 @@ private fun parseRequestLine(headBlock: String): Pair<String, String> {
   val path = parts.getOrNull(1) ?: ""
   return method to path
 }
+
+// Route keys are bare paths; the wire path may carry a query string
+// (PortalClient sends `?publishingType=` / `?id=`). Match on the part before
+// the first '?'.
+private fun stripQuery(path: String): String = path.substringBefore("?")
 
 private const val MAX_REQUEST_HEAD_BYTES = 64 * 1024
 

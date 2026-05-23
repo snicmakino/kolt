@@ -92,7 +92,7 @@ fun publish(
       val sourcesPath = "/tmp/kolt_publish_${getpid()}_$sourcesName"
       stagedTemp += sourcesPath
       buildSources(config, sourcesPath).getOrElse {
-        return Err(PublishError.SourcesJarFailed(sourcesJarMessage(it)))
+        return Err(PublishError.ArtifactBuildFailed(sourcesJarMessage(it)))
       }
       val staged =
         checksumItems(sourcesPath, sourcesName, publish).getOrElse {

@@ -5,6 +5,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
+import kolt.publish.DeploymentState
 import kolt.publish.PublishError
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -134,15 +135,115 @@ class PublishDiagnosticTest {
   }
 
   @Test
-  fun sourcesJarFailed_names_the_cause_and_maps_to_publish_exit() {
+  fun artifactBuildFailed_names_the_cause_and_maps_to_publish_exit() {
     val diag =
       publishDiagnostic(
-        PublishError.SourcesJarFailed("no .kt sources found to package (check [build] sources)")
+        PublishError.ArtifactBuildFailed("no .kt sources found to package (check [build] sources)")
       )
     assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
     assertTrue(
       allText(diag).contains("no .kt sources found to package (check [build] sources)"),
-      "SourcesJarFailed must name the cause from the message: ${allText(diag)}",
+      "ArtifactBuildFailed must name the cause from the message: ${allText(diag)}",
+    )
+  }
+
+  @Test
+  fun incompletePom_names_every_missing_field() {
+    val diag = publishDiagnostic(PublishError.IncompletePom(listOf("description", "scm.url")))
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    val text = allText(diag)
+    assertTrue(text.contains("description"), "IncompletePom must name 'description': $text")
+    assertTrue(text.contains("scm.url"), "IncompletePom must name 'scm.url': $text")
+  }
+
+  @Test
+  fun gpgUnavailable_mentions_gpg_and_path() {
+    val diag = publishDiagnostic(PublishError.GpgUnavailable)
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    val text = allText(diag)
+    assertTrue(text.contains("gpg", ignoreCase = true), "must mention gpg: $text")
+    assertTrue(text.contains("PATH"), "must mention PATH: $text")
+  }
+
+  @Test
+  fun signingKeyMissing_names_the_key_when_present() {
+    val diag = publishDiagnostic(PublishError.SigningKeyMissing("ABCD1234"))
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    val text = allText(diag)
+    assertTrue(text.contains("ABCD1234"), "must name the keyId when present: $text")
+    assertTrue(text.contains("signing key", ignoreCase = true), "must mention signing key: $text")
+  }
+
+  @Test
+  fun signingKeyMissing_without_key_still_mentions_signing_key() {
+    val diag = publishDiagnostic(PublishError.SigningKeyMissing(null))
+    val text = allText(diag)
+    assertTrue(text.contains("signing key", ignoreCase = true), "must mention signing key: $text")
+  }
+
+  @Test
+  fun signingFailed_names_file_exitCode_and_hints_gpg_tty_ci_docs() {
+    val diag = publishDiagnostic(PublishError.SigningFailed("lib-1.0.0.jar", 2))
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    val text = allText(diag)
+    assertTrue(text.contains("lib-1.0.0.jar"), "must name the file: $text")
+    assertTrue(text.contains("2"), "must include the exit code: $text")
+    assertTrue(text.contains("GPG_TTY"), "hint must mention GPG_TTY: $text")
+    assertTrue(
+      text.contains("CI", ignoreCase = false) || text.contains("loopback", ignoreCase = true),
+      "hint must mention CI loopback/preset passphrase setup: $text",
+    )
+    assertTrue(
+      text.contains("maven-central") || text.contains("docs", ignoreCase = true),
+      "hint must point to the prerequisites docs: $text",
+    )
+  }
+
+  @Test
+  fun bundleAssemblyFailed_surfaces_the_message() {
+    val diag = publishDiagnostic(PublishError.BundleAssemblyFailed("failed to stage generated POM"))
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    assertTrue(
+      allText(diag).contains("failed to stage generated POM"),
+      "BundleAssemblyFailed must surface its message: ${allText(diag)}",
+    )
+  }
+
+  @Test
+  fun centralUploadRejected_includes_status_and_body() {
+    val diag = publishDiagnostic(PublishError.CentralUploadRejected(503, "service unavailable"))
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    val text = allText(diag)
+    assertTrue(text.contains("503"), "must include the HTTP status: $text")
+    assertTrue(text.contains("service unavailable"), "must include the body: $text")
+  }
+
+  @Test
+  fun centralValidationFailed_lists_errors_and_deployment_id() {
+    val diag =
+      publishDiagnostic(
+        PublishError.CentralValidationFailed(
+          "dep-123",
+          listOf("missing signature for lib.jar", "invalid pom"),
+        )
+      )
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    val text = allText(diag)
+    assertTrue(text.contains("dep-123"), "must name the deployment id: $text")
+    assertTrue(text.contains("missing signature for lib.jar"), "must list the errors: $text")
+    assertTrue(text.contains("invalid pom"), "must list every error: $text")
+  }
+
+  @Test
+  fun centralPollTimeout_names_last_state_and_deployment_id() {
+    val diag =
+      publishDiagnostic(PublishError.CentralPollTimeout("dep-456", DeploymentState.Validating))
+    assertEquals(EXIT_PUBLISH_ERROR, diag.exitCode)
+    val text = allText(diag)
+    assertTrue(text.contains("dep-456"), "must name the deployment id so the user can check later")
+    assertTrue(
+      text.contains("validating", ignoreCase = true),
+      "must name the last observed state: $text",
     )
   }
 

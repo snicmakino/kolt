@@ -24,6 +24,7 @@ fun generatePom(config: KoltConfig, publish: PublishSection): String = buildStri
   appendLine("  <artifactId>${escapeXml(config.name)}</artifactId>")
   appendLine("  <version>${escapeXml(config.version)}</version>")
   appendLine("  <packaging>jar</packaging>")
+  appendLine("  <name>${escapeXml(config.name)}</name>")
 
   appendMetadata(publish.pom)
   appendDependencies(config)
