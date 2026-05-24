@@ -52,17 +52,16 @@
   - _Boundary: PublishCommands_
   - _Depends: 3.1, 4.1_
 
-- [ ] 6. Gated end-to-end Dokka wire test
-- [ ] 6.1 Real resolve + real Dokka run behind an env gate with fork-hang isolation
+- [x] 6. Gated end-to-end Dokka wire test
+- [x] 6.1 Real resolve + real Dokka run behind an env gate with fork-hang isolation
   - Behind KOLT_DOKKA_WIRE_IT, run real DokkaToolchain.resolve + real Dokka over a fixture with one directory source root containing a public declaration; assert the produced jar contains HTML documenting that declaration
   - Header comment documents the libcurl-download + fork() constraint; add a CI step that runs only this test class in its own process via a quoted --ktest_filter=<FQN>.*
   - Done: with the gate set the test produces a jar containing the declaration's HTML; with the gate unset it is skipped; CI runs it isolated in its own process
   - _Requirements: 1.1, 1.2, 1.4, 2.1_
   - _Boundary: DokkaJavadocWireTest_
   - _Depends: 2.1, 3.1_
-  - _Blocked: gated wire test committed (skips by default, green); the end-to-end run fails because the resolver cannot resolve the Dokka closure — jackson versions come from parent/import-scope-BOM properties the resolver does not inherit. CI step deferred (would 404). Unblocks when #452 lands; then add the isolated CI step and confirm the e2e passes._
 
 ## Implementation Notes
 - Commit hook runs `kolt fmt` (format check); run `kolt fmt` before committing or the commit aborts.
 - Full `kolt test` can flaky-HANG (libcurl tests + forking tests in one process deadlock) and may also report "tests are up to date" from cache. For trustworthy evidence, build then run the changed class in isolation: `./build/debug/kolt-test.kexe --ktest_filter='kolt.publish.<Class>.*'` (single positive filter; multiple `-` exclusion segments crash the runner with exit 134).
-- The real Dokka e2e (6.1) exposed a resolver gap: the Dokka closure pulls jackson versions from parent/import-scope-BOM properties that the resolver does not inherit, so the closure 404s. Tracked as #452. #446 e2e is blocked on it; the unit-level work (1.1-5.1) is complete and the gated wire test is parked (skips). The libcurl-then-fork combo in the wire test did NOT deadlock when run in isolation (47s), validating the isolation recipe.
+- The real Dokka e2e (6.1) exposed a resolver gap: the Dokka closure pulls jackson versions from parent/import-scope-BOM properties the resolver did not inherit, so the closure 404'd. Fixed in #452 (merged to main, then rebased here). With #452 in place the gated wire test passes end-to-end (~28s: real closure download + real Dokka run + HTML assertion). The libcurl-then-fork combo did NOT deadlock in isolation, validating the isolation recipe.
