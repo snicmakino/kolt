@@ -11,12 +11,13 @@ import kolt.config.KoltConfig
 import kolt.config.PublishSection
 import kolt.config.PublishingMode
 import kolt.config.RepositoryAuth
+import kolt.config.resolveKoltPaths
 import kolt.infra.output.RenderedDiagnostic
 import kolt.infra.output.Severity
 import kolt.infra.output.eprintDiagnostic
 import kolt.publish.CentralPublisher
 import kolt.publish.DeploymentState
-import kolt.publish.JavadocJarProducer
+import kolt.publish.DokkaJavadocJarProducer
 import kolt.publish.PublishError
 import kolt.publish.StderrPublishProgressSink
 import kolt.publish.publish
@@ -93,13 +94,22 @@ private fun doPublishCentral(
         return Err(EXIT_PUBLISH_ERROR)
       }
 
-  // Placeholder producer until task 5.1 wires the real DokkaJavadocJarProducer
-  // (needs the JDK java path + cache base, which this function does not yet hold).
-  val javadocProducer =
-    object : JavadocJarProducer {
-      override fun build(outputPath: String): Result<Unit, PublishError> =
-        Err(PublishError.ArtifactBuildFailed("javadoc producer not yet wired"))
+  // The javadoc producer needs the managed cache base and the build's `java`.
+  // ensureJdkBinsFromConfig defaults to the bootstrap JDK when `[build] jdk` is
+  // unset (ADR 0017) so the producer never re-derives that fallback.
+  val paths =
+    resolveKoltPaths().getOrElse {
+      eprintDiagnostic(RenderedDiagnostic(severity = Severity.Error, headline = it))
+      return Err(EXIT_PUBLISH_ERROR)
     }
+
+  val jdkBins =
+    ensureJdkBinsFromConfig(config, paths).getOrElse {
+      return Err(it)
+    }
+
+  val javadocProducer =
+    DokkaJavadocJarProducer(config = config, javaPath = jdkBins.java, cacheBase = paths.cacheBase)
 
   val publisher = CentralPublisher(config, publishSection, central, basicAuth, javadocProducer)
 

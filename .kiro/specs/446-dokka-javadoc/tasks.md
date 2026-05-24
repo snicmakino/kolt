@@ -45,7 +45,7 @@
   - _Depends: 3.1_
 
 - [ ] 5. Construct the real producer in the publish command
-- [ ] 5.1 Build and inject DokkaJavadocJarProducer in doPublishCentral
+- [x] 5.1 Build and inject DokkaJavadocJarProducer in doPublishCentral
   - In doPublishCentral, obtain KoltPaths via resolveKoltPaths() and the java path via ensureJdkBinsFromConfig(config, paths) (defaults to bootstrap JDK when [build] jdk unset); construct DokkaJavadocJarProducer(config, javaPath, cacheBase) and pass it to CentralPublisher; map both resolution Errs to the publish exit path
   - Done: a Central publish constructs the real producer; the generic (non-central) publish path constructs no producer and triggers no Dokka provisioning
   - _Requirements: 5.1, 5.2_
