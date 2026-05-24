@@ -26,7 +26,7 @@
   - _Requirements: 1.1, 1.2, 1.4, 4.2_
   - _Boundary: JavadocJarProducer, DokkaJavadocJarProducer_
   - _Depends: 1.1, 2.1_
-- [ ] 3.2 Failure mapping and temp lifecycle (no stub fallback)
+- [x] 3.2 Failure mapping and temp lifecycle (no stub fallback)
   - Map provisioning Err, Dokka non-zero exit, empty output, and packaging Err to PublishError.ArtifactBuildFailed with stage-specific messages; never throw; never write a stub
   - Own an intermediate temp dir + config json under a /tmp/kolt_dokka_<pid>/ prefix (NOT kolt_publish_), cleaned via removeDirectoryRecursive on every path
   - Done: with a fake process returning non-zero, build returns ArtifactBuildFailed and no jar is written; provisioning Err yields ArtifactBuildFailed; the intermediate temp dir is gone after both success and failure
@@ -60,3 +60,7 @@
   - _Requirements: 1.1, 1.2, 1.4, 2.1_
   - _Boundary: DokkaJavadocWireTest_
   - _Depends: 2.1, 3.1_
+
+## Implementation Notes
+- Commit hook runs `kolt fmt` (format check); run `kolt fmt` before committing or the commit aborts.
+- Full `kolt test` can flaky-HANG (libcurl tests + forking tests in one process deadlock) and may also report "tests are up to date" from cache. For trustworthy evidence, build then run the changed class in isolation: `./build/debug/kolt-test.kexe --ktest_filter='kolt.publish.<Class>.*'` (single positive filter; multiple `-` exclusion segments crash the runner with exit 134).

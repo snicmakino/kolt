@@ -1,5 +1,6 @@
 package kolt.publish
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
@@ -13,6 +14,7 @@ import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -25,6 +27,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import platform.posix.getpid
 import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
@@ -151,6 +154,124 @@ class DokkaJavadocJarProducerTest {
       assertEquals(listOf("/usr/bin/java", "-jar", fakeToolchain.cliJar, argv[3]), argv)
       // argv[3] is the config json path the producer wrote and the fake read.
       assertNotNull(run.configText, "the producer must have written the config json")
+    }
+  }
+
+  // The producer's intermediate work dir is pid-based and deterministic, so a
+  // test can name it and assert it never leaks past build().
+  private val workDir = "/tmp/kolt_dokka_${getpid()}"
+
+  @Test
+  fun provisioningFailureReturnsArtifactBuildFailedAndWritesNoJar() {
+    withTempDir { root ->
+      val config = testConfig(name = "demo", sources = listOf("$root/src"))
+      val outputPath = "$root/out-javadoc.jar"
+      val producer =
+        DokkaJavadocJarProducer(
+          config = config,
+          javaPath = "/usr/bin/java",
+          cacheBase = "/cache",
+          resolveToolchain = { Err("network down") },
+          runProcess = { fail("Dokka must not run when provisioning fails") },
+        )
+
+      val error = producer.build(outputPath).getError()
+      val built = assertNotNull(error, "build must fail when provisioning fails")
+      val message = (built as PublishError.ArtifactBuildFailed).message
+      assertTrue(
+        message.contains("provision"),
+        "message must name the provisioning stage, was: $message",
+      )
+      assertFalse(fileExists(outputPath), "no jar must be written on provisioning failure")
+    }
+  }
+
+  @Test
+  fun dokkaNonZeroExitReturnsArtifactBuildFailedWithNoStubFallback() {
+    withTempDir { root ->
+      val config = testConfig(name = "demo", sources = listOf("$root/src"))
+      val outputPath = "$root/out-javadoc.jar"
+      val producer =
+        DokkaJavadocJarProducer(
+          config = config,
+          javaPath = "/usr/bin/java",
+          cacheBase = "/cache",
+          resolveToolchain = { Ok(fakeToolchain) },
+          // Real executeCommand returns Err(NonZeroExit) for a non-zero exit;
+          // mirror that so the test exercises the actual Dokka-failure branch.
+          runProcess = { Err(ProcessError.NonZeroExit(1)) },
+        )
+
+      val error = producer.build(outputPath).getError()
+      val built = assertNotNull(error, "non-zero Dokka exit must fail the build")
+      assertTrue(
+        built is PublishError.ArtifactBuildFailed,
+        "non-zero Dokka exit must map to ArtifactBuildFailed",
+      )
+      assertFalse(fileExists(outputPath), "no jar (no stub fallback) on Dokka failure")
+    }
+  }
+
+  @Test
+  fun emptyOutputReturnsArtifactBuildFailedWithNoJar() {
+    withTempDir { root ->
+      val config = testConfig(name = "demo", sources = listOf("$root/src"))
+      val outputPath = "$root/out-javadoc.jar"
+      val producer =
+        DokkaJavadocJarProducer(
+          config = config,
+          javaPath = "/usr/bin/java",
+          cacheBase = "/cache",
+          resolveToolchain = { Ok(fakeToolchain) },
+          // Exit success but produce no doc files: packaging must report Empty.
+          runProcess = { Ok(0) },
+        )
+
+      val error = producer.build(outputPath).getError()
+      assertTrue(
+        assertNotNull(error, "empty Dokka output must fail the build")
+          is PublishError.ArtifactBuildFailed,
+        "empty Dokka output must map to ArtifactBuildFailed",
+      )
+      assertFalse(fileExists(outputPath), "no jar when Dokka produced nothing")
+    }
+  }
+
+  @Test
+  fun workDirIsRemovedOnSuccess() {
+    withTempDir { root ->
+      val config = testConfig(name = "demo", sources = listOf("$root/src"))
+      val run = DokkaRun()
+      val producer =
+        DokkaJavadocJarProducer(
+          config = config,
+          javaPath = "/usr/bin/java",
+          cacheBase = "/cache",
+          resolveToolchain = { Ok(fakeToolchain) },
+          runProcess = simulatingDokka(run),
+        )
+
+      assertNull(producer.build("$root/out-javadoc.jar").getError(), "build should succeed")
+      assertFalse(fileExists(workDir), "work dir must be removed after a successful build")
+    }
+  }
+
+  @Test
+  fun workDirIsRemovedOnFailure() {
+    withTempDir { root ->
+      val config = testConfig(name = "demo", sources = listOf("$root/src"))
+      val producer =
+        DokkaJavadocJarProducer(
+          config = config,
+          javaPath = "/usr/bin/java",
+          cacheBase = "/cache",
+          resolveToolchain = { Ok(fakeToolchain) },
+          // Dokka fails after the work dir is created; cleanup must still run.
+          runProcess = { Err(ProcessError.NonZeroExit(1)) },
+        )
+
+      assertNotNull(producer.build("$root/out-javadoc.jar").getError(), "build should fail")
+      assertFalse(fileExists(workDir), "work dir must be removed after a failed build")
     }
   }
 
