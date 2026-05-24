@@ -521,6 +521,86 @@ class ResolutionTest {
     assertEquals("3.5.0", util.version)
   }
 
+  @Test
+  fun transitiveDepVersionInterpolatedFromParentProperty() {
+    val databind =
+      PomInfo(
+        parent = PomParent("com.example", "bom", "1.0.0"),
+        groupId = "com.example",
+        artifactId = "databind",
+        version = "2.15.3",
+        properties = emptyMap(),
+        dependencyManagement = emptyList(),
+        dependencies = listOf(pomDep("com.example", "core", "\${prop.core}")),
+      )
+    val poms =
+      mapOf(
+        "com.example:databind:2.15.3" to databind,
+        "com.example:bom:1.0.0" to
+          pomInfo("com.example", "bom", "1.0.0", properties = mapOf("prop.core" to "2.15.3")),
+        "com.example:core:2.15.3" to pomInfo("com.example", "core", "2.15.3"),
+      )
+    val result = resolveGraph(mapOf("com.example:databind" to "2.15.3"), poms.pomLookup())
+    val nodes = assertNotNull(result.get())
+    val core = nodes.first { it.groupArtifact == "com.example:core" }
+    assertEquals("2.15.3", core.version)
+  }
+
+  @Test
+  fun managedVersionResolvedFromImportScopeBom() {
+    val app =
+      PomInfo(
+        parent = null,
+        groupId = "com.example",
+        artifactId = "app",
+        version = "1.0.0",
+        properties = emptyMap(),
+        dependencyManagement = listOf(pomDep("com.example", "bom", "1.0.0", scope = "import")),
+        dependencies = listOf(pomDep("com.example", "core")),
+      )
+    val poms =
+      mapOf(
+        "com.example:app:1.0.0" to app,
+        "com.example:bom:1.0.0" to
+          pomInfo(
+            "com.example",
+            "bom",
+            "1.0.0",
+            depMgmt = listOf(pomDep("com.example", "core", "2.15.3")),
+          ),
+        "com.example:core:2.15.3" to pomInfo("com.example", "core", "2.15.3"),
+      )
+    val result = resolveGraph(mapOf("com.example:app" to "1.0.0"), poms.pomLookup())
+    val nodes = assertNotNull(result.get())
+    val core = nodes.first { it.groupArtifact == "com.example:core" }
+    assertEquals("2.15.3", core.version)
+  }
+
+  @Test
+  fun depVersionInterpolatedFromImportScopeBomProperty() {
+    val app =
+      PomInfo(
+        parent = null,
+        groupId = "com.example",
+        artifactId = "app",
+        version = "1.0.0",
+        properties = emptyMap(),
+        dependencyManagement = listOf(pomDep("com.example", "bom", "1.0.0", scope = "import")),
+        dependencies = listOf(pomDep("com.example", "core", "\${prop.core}")),
+      )
+    val poms =
+      mapOf(
+        "com.example:app:1.0.0" to app,
+        "com.example:bom:1.0.0" to
+          pomInfo("com.example", "bom", "1.0.0", properties = mapOf("prop.core" to "2.15.3")),
+        "com.example:core:2.15.3" to pomInfo("com.example", "core", "2.15.3"),
+      )
+    val result = resolveGraph(mapOf("com.example:app" to "1.0.0"), poms.pomLookup())
+    val nodes = assertNotNull(result.get())
+    val core = nodes.first { it.groupArtifact == "com.example:core" }
+    assertEquals("2.15.3", core.version)
+  }
+
   private fun Map<String, PomInfo>.pomLookup(): (String, String) -> PomInfo? =
     { groupArtifact, version ->
       this["$groupArtifact:$version"]

@@ -129,7 +129,7 @@ private fun parseDependencyElement(
   return PomDependency(groupId, artifactId, version, scope, optional, exclusions)
 }
 
-private fun interpolate(value: String, properties: Map<String, String>): String {
+internal fun interpolate(value: String, properties: Map<String, String>): String {
   var result = value
   repeat(10) {
     val next =

@@ -562,6 +562,140 @@ class TransitiveResolverTest {
   }
 
   @Test
+  fun transitiveDepVersionInterpolatesFromParentProperty() {
+    val config = testConfig().copy(dependencies = mapOf("com.example:databind" to "2.15.3"))
+    val databindPom =
+      """
+            <project>
+                <parent>
+                    <groupId>com.example</groupId>
+                    <artifactId>bom</artifactId>
+                    <version>1.0.0</version>
+                </parent>
+                <artifactId>databind</artifactId>
+                <version>2.15.3</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.example</groupId>
+                        <artifactId>core</artifactId>
+                        <version>${'$'}{prop.core}</version>
+                    </dependency>
+                </dependencies>
+            </project>
+        """
+        .trimIndent()
+    val bomPom =
+      """
+            <project>
+                <groupId>com.example</groupId>
+                <artifactId>bom</artifactId>
+                <version>1.0.0</version>
+                <properties>
+                    <prop.core>2.15.3</prop.core>
+                </properties>
+            </project>
+        """
+        .trimIndent()
+    val corePom =
+      """
+            <project><groupId>com.example</groupId><artifactId>core</artifactId><version>2.15.3</version></project>
+        """
+        .trimIndent()
+
+    val deps =
+      fakeTransitiveDeps(
+        sha256Results =
+          mapOf(
+            "/cache/com/example/databind/2.15.3/databind-2.15.3.jar" to "hash1",
+            "/cache/com/example/core/2.15.3/core-2.15.3.jar" to "hash2",
+          ),
+        pomContents =
+          mapOf(
+            "/cache/com/example/databind/2.15.3/databind-2.15.3.pom" to databindPom,
+            "/cache/com/example/bom/1.0.0/bom-1.0.0.pom" to bomPom,
+            "/cache/com/example/core/2.15.3/core-2.15.3.pom" to corePom,
+          ),
+      )
+    val result = resolveTransitive(config, null, "/cache", deps)
+    val resolved = assertNotNull(result.get())
+    val core = resolved.deps.first { it.groupArtifact == "com.example:core" }
+    assertEquals("2.15.3", core.version)
+  }
+
+  @Test
+  fun transitiveDepVersionResolvesFromImportScopeBom() {
+    val config = testConfig().copy(dependencies = mapOf("com.example:app" to "1.0.0"))
+    val appPom =
+      """
+            <project>
+                <groupId>com.example</groupId>
+                <artifactId>app</artifactId>
+                <version>1.0.0</version>
+                <dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.example</groupId>
+                            <artifactId>bom</artifactId>
+                            <version>1.0.0</version>
+                            <type>pom</type>
+                            <scope>import</scope>
+                        </dependency>
+                    </dependencies>
+                </dependencyManagement>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.example</groupId>
+                        <artifactId>core</artifactId>
+                    </dependency>
+                </dependencies>
+            </project>
+        """
+        .trimIndent()
+    val bomPom =
+      """
+            <project>
+                <groupId>com.example</groupId>
+                <artifactId>bom</artifactId>
+                <version>1.0.0</version>
+                <dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.example</groupId>
+                            <artifactId>core</artifactId>
+                            <version>2.15.3</version>
+                        </dependency>
+                    </dependencies>
+                </dependencyManagement>
+            </project>
+        """
+        .trimIndent()
+    val corePom =
+      """
+            <project><groupId>com.example</groupId><artifactId>core</artifactId><version>2.15.3</version></project>
+        """
+        .trimIndent()
+
+    val deps =
+      fakeTransitiveDeps(
+        sha256Results =
+          mapOf(
+            "/cache/com/example/app/1.0.0/app-1.0.0.jar" to "hash1",
+            "/cache/com/example/core/2.15.3/core-2.15.3.jar" to "hash2",
+          ),
+        pomContents =
+          mapOf(
+            "/cache/com/example/app/1.0.0/app-1.0.0.pom" to appPom,
+            "/cache/com/example/bom/1.0.0/bom-1.0.0.pom" to bomPom,
+            "/cache/com/example/core/2.15.3/core-2.15.3.pom" to corePom,
+          ),
+      )
+    val result = resolveTransitive(config, null, "/cache", deps)
+    val resolved = assertNotNull(result.get())
+    val core = resolved.deps.first { it.groupArtifact == "com.example:core" }
+    assertEquals("2.15.3", core.version)
+  }
+
+  @Test
   fun directDepsWinOverTransitiveVersionConflict() {
     val config =
       testConfig()

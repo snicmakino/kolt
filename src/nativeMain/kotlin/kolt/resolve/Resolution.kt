@@ -312,6 +312,12 @@ internal fun pomChildLookup(
     Ok(emptyList())
   } else {
     val depMgmt = collectDepMgmt(pomInfo, pomLookup)
+    // A dependency version can reference a property defined in a parent POM or
+    // an import-scope BOM, not just the current POM. Parse-time interpolation
+    // only sees the current POM's own properties, so any such reference reaches
+    // here as a literal `${...}`. Re-interpolate against the inherited property
+    // set before version selection so the download URL never carries a literal.
+    val properties = collectProperties(pomInfo, pomLookup)
     val children =
       pomInfo.dependencies.mapNotNull { pomDep ->
         if (!isIncludedScope(pomDep.scope)) return@mapNotNull null
@@ -320,7 +326,7 @@ internal fun pomChildLookup(
         val rawVersion = pomDep.version ?: depMgmt[depGA] ?: return@mapNotNull null
         Child(
           groupArtifact = depGA,
-          version = selectVersion(rawVersion),
+          version = selectVersion(interpolate(rawVersion, properties)),
           exclusions = pomDep.exclusions.toSet(),
         )
       }
@@ -361,20 +367,61 @@ private fun collectDepMgmt(
   val result = mutableMapOf<String, String>()
 
   for (managed in pomInfo.dependencyManagement) {
-    val key = "${managed.groupId}:${managed.artifactId}"
-    if (managed.version != null && key !in result) {
-      result[key] = managed.version
+    // A <scope>import</scope> entry is a BOM: its own managed versions are
+    // pulled in, not the entry itself. Own entries already recorded win over
+    // imported ones (first-wins), matching Maven precedence.
+    if (managed.scope == "import") {
+      val version = managed.version ?: continue
+      val bom = pomLookup("${managed.groupId}:${managed.artifactId}", version) ?: continue
+      for ((key, v) in collectDepMgmt(bom, pomLookup, depth + 1)) {
+        if (key !in result) result[key] = v
+      }
+      continue
     }
+    val key = "${managed.groupId}:${managed.artifactId}"
+    if (managed.version != null && key !in result) result[key] = managed.version
   }
 
   val parent = pomInfo.parent ?: return result
   val parentGroupArtifact = "${parent.groupId}:${parent.artifactId}"
   val parentPomInfo = pomLookup(parentGroupArtifact, parent.version) ?: return result
 
-  val parentMgmt = collectDepMgmt(parentPomInfo, pomLookup, depth + 1)
-  for ((key, version) in parentMgmt) {
-    if (key !in result) {
-      result[key] = version
+  for ((key, version) in collectDepMgmt(parentPomInfo, pomLookup, depth + 1)) {
+    if (key !in result) result[key] = version
+  }
+
+  return result
+}
+
+// Effective property set for interpolating a POM's dependency versions: the
+// POM's own <properties>, then import-scope BOM properties, then the parent
+// chain. Nearer definitions win (first-wins), mirroring Maven inheritance.
+private fun collectProperties(
+  pomInfo: PomInfo,
+  pomLookup: (String, String) -> PomInfo?,
+  depth: Int = 0,
+): Map<String, String> {
+  if (depth > 10) return emptyMap()
+
+  val result = mutableMapOf<String, String>()
+  result.putAll(pomInfo.properties)
+
+  for (managed in pomInfo.dependencyManagement) {
+    if (managed.scope != "import") continue
+    val version = managed.version ?: continue
+    val bom = pomLookup("${managed.groupId}:${managed.artifactId}", version) ?: continue
+    for ((key, v) in collectProperties(bom, pomLookup, depth + 1)) {
+      if (key !in result) result[key] = v
+    }
+  }
+
+  val parent = pomInfo.parent
+  if (parent != null) {
+    val parentPomInfo = pomLookup("${parent.groupId}:${parent.artifactId}", parent.version)
+    if (parentPomInfo != null) {
+      for ((key, v) in collectProperties(parentPomInfo, pomLookup, depth + 1)) {
+        if (key !in result) result[key] = v
+      }
     }
   }
 
