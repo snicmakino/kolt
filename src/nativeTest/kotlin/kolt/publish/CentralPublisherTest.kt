@@ -106,6 +106,57 @@ private fun signer(
 ): Signer =
   Signer(central.signingKeyId, run = FakeSignerRun(versionAvailable, keyPresent, signExit)::invoke)
 
+// Produces a canned outcome and, on Ok, writes a placeholder file at outputPath
+// so the subsequent detached-signing of the javadoc jar finds a file to sign.
+private class FakeJavadocJarProducer(private val outcome: Result<Unit, PublishError>) :
+  JavadocJarProducer {
+  var requestedPath: String? = null
+
+  override fun build(outputPath: String): Result<Unit, PublishError> {
+    requestedPath = outputPath
+    return outcome.fold(
+      success = {
+        writeFileAsString(outputPath, "PK fake javadoc jar").getOrElse {
+          fail("could not stage fake javadoc jar at $outputPath")
+        }
+        Ok(Unit)
+      },
+      failure = { Err(it) },
+    )
+  }
+}
+
+// A PortalClient over a transport that records how many uploads were attempted,
+// so a test can assert that a pre-upload abort never reaches the wire.
+private class RecordingPortal(result: Result<String, PublishError>) {
+  var uploads = 0
+  val client: PortalClient
+
+  init {
+    val transport =
+      object : HttpTransport {
+        override fun postMultipart(
+          url: String,
+          fieldName: String,
+          filePath: String,
+          headers: Map<String, String>?,
+        ): Result<HttpResponse, HttpPostError> {
+          uploads++
+          return result.fold(
+            success = { Ok(HttpResponse(200, it)) },
+            failure = { Err(HttpPostError.Network(url, "boom")) },
+          )
+        }
+
+        override fun postBody(
+          url: String,
+          headers: Map<String, String>?,
+        ): Result<HttpResponse, HttpPostError> = fail("status poll not part of this scenario")
+      }
+    client = PortalClient(AUTH, transport, baseUrl = "https://central.sonatype.com")
+  }
+}
+
 private fun portal(result: Result<String, PublishError>): PortalClient {
   // PortalClient cannot be subclassed to canned-stub uploadBundle; instead drive
   // it through an HttpTransport that returns the desired upload outcome.
@@ -199,6 +250,7 @@ private fun centralPublisher(
   publish: PublishSection = publishSection(),
   signer: Signer = signer(publish.central!!),
   portal: PortalClient = portal(Ok("the-deployment-id")),
+  javadocProducer: JavadocJarProducer = FakeJavadocJarProducer(Ok(Unit)),
   pollIntervalSeconds: Long = DEFAULT_POLL_INTERVAL,
   pollTimeoutSeconds: Long = DEFAULT_POLL_TIMEOUT,
   clock: FakeClock = FakeClock(),
@@ -210,6 +262,7 @@ private fun centralPublisher(
     auth = AUTH,
     signer = signer,
     portal = portal,
+    javadocProducer = javadocProducer,
     pollIntervalSeconds = pollIntervalSeconds,
     pollTimeoutSeconds = pollTimeoutSeconds,
     // No-op sleep that only advances the fake clock — the loop never really blocks.
@@ -409,5 +462,35 @@ class CentralPublisherTest {
     val error = cp.publishCentral(jar).getError()
 
     assertTrue(error is PublishError.AuthRejected, "got $error")
+  }
+
+  @Test
+  fun assembleAndUploadAbortsBeforeUploadWhenProducerFails() {
+    val portal = RecordingPortal(Ok("the-deployment-id"))
+    val cp =
+      centralPublisher(
+        portal = portal.client,
+        javadocProducer =
+          FakeJavadocJarProducer(Err(PublishError.ArtifactBuildFailed("dokka exploded"))),
+      )
+    val jar = stagedFakeJar()
+
+    val error = cp.assembleAndUpload(jar).getError()
+
+    assertTrue(error is PublishError.ArtifactBuildFailed, "got $error")
+    assertEquals("dokka exploded", error.message)
+    assertEquals(0, portal.uploads, "upload must not be attempted when the producer fails")
+  }
+
+  @Test
+  fun assembleAndUploadInvokesProducerForJavadocPath() {
+    val producer = FakeJavadocJarProducer(Ok(Unit))
+    val cp = centralPublisher(javadocProducer = producer)
+    val jar = stagedFakeJar()
+
+    cp.assembleAndUpload(jar).getOrElse { fail("expected Ok, got $it") }
+
+    val invoked = producer.requestedPath ?: fail("producer was not invoked")
+    assertTrue(invoked.endsWith("my-lib-0.1.0-javadoc.jar"), "got $invoked")
   }
 }

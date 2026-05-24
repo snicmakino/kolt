@@ -121,6 +121,20 @@ class CentralPublishWireIT {
     return Ok(0)
   }
 
+  // Writes a placeholder javadoc jar so the real signing/bundling path has a file
+  // to consume; the wire test exercises upload, not Dokka.
+  private val placeholderJavadocProducer =
+    object : JavadocJarProducer {
+      override fun build(
+        outputPath: String
+      ): com.github.michaelbull.result.Result<Unit, PublishError> {
+        writeFileAsString(outputPath, "PK fake javadoc jar").getOrElse {
+          fail("could not stage fake javadoc jar at $outputPath")
+        }
+        return Ok(Unit)
+      }
+    }
+
   // A CentralPublisher whose PortalClient is the REAL one over libcurl pointed at
   // the loopback fixture; only the signer and the poll clock/sleep are faked.
   private fun wirePublisher(
@@ -135,6 +149,7 @@ class CentralPublishWireIT {
       publish = publish,
       central = publish.central!!,
       auth = auth,
+      javadocProducer = placeholderJavadocProducer,
       signer = Signer(publish.central!!.signingKeyId, run = ::fakeSignerRun),
       portal = PortalClient(auth, baseUrl = "http://127.0.0.1:$port"),
       pollIntervalSeconds = 1L,

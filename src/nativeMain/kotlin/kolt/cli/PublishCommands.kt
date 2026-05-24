@@ -16,6 +16,7 @@ import kolt.infra.output.Severity
 import kolt.infra.output.eprintDiagnostic
 import kolt.publish.CentralPublisher
 import kolt.publish.DeploymentState
+import kolt.publish.JavadocJarProducer
 import kolt.publish.PublishError
 import kolt.publish.StderrPublishProgressSink
 import kolt.publish.publish
@@ -92,7 +93,15 @@ private fun doPublishCentral(
         return Err(EXIT_PUBLISH_ERROR)
       }
 
-  val publisher = CentralPublisher(config, publishSection, central, basicAuth)
+  // Placeholder producer until task 5.1 wires the real DokkaJavadocJarProducer
+  // (needs the JDK java path + cache base, which this function does not yet hold).
+  val javadocProducer =
+    object : JavadocJarProducer {
+      override fun build(outputPath: String): Result<Unit, PublishError> =
+        Err(PublishError.ArtifactBuildFailed("javadoc producer not yet wired"))
+    }
+
+  val publisher = CentralPublisher(config, publishSection, central, basicAuth, javadocProducer)
 
   publisher.precheck().getOrElse { error ->
     renderPublishError(error)

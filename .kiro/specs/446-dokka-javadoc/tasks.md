@@ -35,7 +35,7 @@
   - _Depends: 3.1_
 
 - [ ] 4. Wire the producer into CentralPublisher and remove the stub
-- [ ] 4.1 Inject JavadocJarProducer, replace the stub call, delete the stub
+- [x] 4.1 Inject JavadocJarProducer, replace the stub call, delete the stub
   - Add a JavadocJarProducer constructor param to CentralPublisher; replace the buildStubJavadocJar call with javadocProducer.build(javadocPath); drop the stub-specific failure-message helper
   - In the same change, delete the stub javadoc builder and its test file so no dead reference remains and the build stays green per commit
   - Update the CentralPublisher test factory to inject a fake producer that writes a placeholder file at outputPath (so signing succeeds)
