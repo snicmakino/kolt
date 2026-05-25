@@ -125,6 +125,20 @@ jobs:
             --ktest_logger=SILENT
           echo "::endgroup::"
 
+      # The Dokka javadoc wire test resolves the real Dokka toolchain from Maven
+      # Central (libcurl download) AND forks a JVM to run Dokka, in one process.
+      # That libcurl-then-fork combination is exactly what deadlocks a shared
+      # test process (#444/#443), so it is env-gated (KOLT_DOKKA_WIRE_IT) and
+      # must run alone in its own process via --ktest_filter.
+      - name: Run isolated Dokka javadoc wire test
+        run: |
+          set -euo pipefail
+          echo "::group::dokka javadoc wire IT"
+          KOLT_DOKKA_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
       # Early-detection guard: build the JVM daemon project standalone with
       # the bootstrap kolt and assert the thin jar materializes. self-host-
       # smoke job 2 covers the same surface end-to-end, but running it here

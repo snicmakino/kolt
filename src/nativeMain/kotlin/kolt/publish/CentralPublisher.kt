@@ -31,6 +31,7 @@ class CentralPublisher(
   private val publish: PublishSection,
   private val central: CentralPublishSpec,
   private val auth: RepositoryAuth.Basic,
+  private val javadocProducer: JavadocJarProducer,
   private val signer: Signer = Signer(central.signingKeyId),
   private val portal: PortalClient = PortalClient(auth),
   private val pollIntervalSeconds: Long = DEFAULT_POLL_INTERVAL,
@@ -54,7 +55,7 @@ class CentralPublisher(
     return Ok(Unit)
   }
 
-  // Stage POM + sources + stub javadoc next to the built jar, sign all four,
+  // Stage POM + sources + javadoc next to the built jar, sign all four,
   // assemble the bundle, and upload it. Every kolt-owned temp registers in a
   // single list cleaned in the finally on every path. The built jar is the build
   // output and is NOT staged for deletion.
@@ -83,8 +84,8 @@ class CentralPublisher(
 
       val javadocPath = tempPath(javadocName)
       stagedTemp += javadocPath
-      buildStubJavadocJar(javadocPath).getOrElse {
-        return Err(PublishError.ArtifactBuildFailed(javadocJarFailureMessage(it)))
+      javadocProducer.build(javadocPath).getOrElse {
+        return Err(it)
       }
 
       val toSign =
@@ -207,16 +208,6 @@ private fun sourcesJarFailureMessage(error: SourcesJarError): String =
     is SourcesJarError.NoSources -> "no .kt sources found to package (check [build] sources)"
     is SourcesJarError.ReadFailed -> "failed to read source file ${error.path}"
     is SourcesJarError.WriteFailed -> "failed to write sources jar ${error.path}"
-  }
-
-// The stub javadoc jar has a fixed single entry and reads no project sources, so
-// the only reachable failure is a write error; keep the wording javadoc-specific
-// so the diagnostic never misattributes it to the sources jar.
-private fun javadocJarFailureMessage(error: SourcesJarError): String =
-  when (error) {
-    is SourcesJarError.WriteFailed -> "failed to write javadoc jar ${error.path}"
-    is SourcesJarError.NoSources -> "failed to build javadoc jar"
-    is SourcesJarError.ReadFailed -> "failed to build javadoc jar: ${error.path}"
   }
 
 private fun mapSignError(error: SignError): PublishError =
