@@ -7,7 +7,7 @@
   - 観測: 新 parse テスト群が緑、既存 ConfigTest が全緑、不正 target 名と scalar 無し tables が診断付きで失敗する。
   - _Requirements: 1.3, 6.1, 3.1_
 
-- [ ] 2. SourceSets: ターゲット別ソース選択の純粋関数
+- [x] 2. SourceSets: ターゲット別ソース選択の純粋関数
   - RED を先に書く: 分割ありで `effectiveSourceDirs == 共有 + active leaf`、非 active leaf を含まない、非分割で leaf 空かつ `isPlatformSplit == false`。
   - `commonSourceDirs` / `leafSourceDirs`（active target）/ `effectiveSourceDirs` / `isPlatformSplit` / `commonSourceArgs`（`-Xcommon-sources=...` 組み立て）を純粋関数として実装。IO・例外なし。
   - 観測: SourceSetsTest が分割/非分割の両ケースで緑。
@@ -44,3 +44,7 @@
   - 観測: 統合テストが実コンパイルで緑、バイナリが期待出力を返す。actual 欠落版は失敗診断で停止。
   - _Requirements: 2.1, 2.2_
   - _Depends: 1, 2, 3.1_
+
+## Implementation Notes
+- The pre-commit hook runs a strict `kolt fmt --check`. Run `kolt fmt` on changed files before completing a task; implementer subagents do not auto-format. (task 1)
+- `isPlatformSplit` keys on a NON-empty per-target `sources` (`.any { it.sources.isNotEmpty() }`), so an empty `[build.targets.X] sources = []` table does NOT trigger split mode (keeps non-split args byte-identical, R3.2). Tasks 3.x consume this predicate as-is. (task 2)
