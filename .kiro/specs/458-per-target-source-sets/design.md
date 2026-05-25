@@ -96,7 +96,7 @@ docs/adr/0035-single-target-expect-actual-and-per-target-sources.md  # 方針の
 ### Modified Files
 - `src/nativeMain/kotlin/kolt/config/Config.kt` — `BuildTargetEntry`（`internal`）の `unused` を `sources: List<String>` に置換。**新規 public 型 `BuildTargetConfig(val sources: List<String>)`** を追加し `BuildSection.targets: Map<String, BuildTargetConfig>` で公開。`resolveEffectiveTarget` を「scalar=active 選択子（必須）/ tables=additive・複数可」へ改訂（現行の scalar-XOR-tables 排他・>1 table 拒否・1 table→scalar de-sugar の 3 分岐を置換）。**tables だけで scalar 無しは「[build] target is required」ハードエラー**。parseConfig の lift に target 名検証（key ∈ VALID_TARGETS）を追加。
 - `src/nativeMain/kotlin/kolt/build/Builder.kt` — `nativeLibraryCommand` / `nativeTestLibraryCommand`（**Stage 1 klib**）の free ソース引数を `effectiveSourceDirs` へ。分割時のみ `-Xmulti-platform` と `-Xcommon-sources`（共有 dirs）を付与。`nativeLinkCommand` / `nativeTestLinkCommand`（Stage 2）は無変更。JVM の `checkCommand` も effective 化 + 分割時 MP フラグ。
-- `src/nativeMain/kotlin/kolt/cli/BuildCommands.kt` — `newestMtime(config.build.sources)` を `newestMtime(effectiveSourceDirs(config))` に揃える（**4 箇所: JVM build / native build / JVM test / native test**）。JVM の `CompileRequest.sources`（`expandKotlinSources(effectiveSourceDirs)`）と `CompileRequest.extraArgs`（分割時 MP フラグ）を build/test 両方で更新。`testSourcesNewestMtime` は per-target test_sources が非対象なので `config.build.testSources` ベースのまま。
+- `src/nativeMain/kotlin/kolt/cli/BuildCommands.kt` — `newestMtime(config.build.sources)` を `newestMtime(effectiveSourceDirs(config))` に揃える（**4 箇所: JVM build / native build / JVM test / native test**）。JVM の **build** compile の `CompileRequest.sources`（`expandKotlinSources(effectiveSourceDirs)`）と `CompileRequest.extraArgs`（分割時 MP フラグ）を更新。JVM の **test** compile は test ソースを既ビルドの main bytecode（classpath 上）に対してコンパイルし、common/leaf ソースを再コンパイルしない（expect/actual は build 時に actual 化済み）ため MP フラグは付けない。JVM test の cache 入力は effective dirs に揃える（4 箇所のうちの 1 つ）。`testSourcesNewestMtime` は per-target test_sources が非対象なので `config.build.testSources` ベースのまま。
 - `docs/adr/0023-target-and-kind-schema.md` — §3 が ADR 0035 に supersede された旨を Related に追記（実施済み）。
 
 ### Test Files
@@ -210,7 +210,7 @@ fun isPlatformSplit(config: KoltConfig): Boolean
 - `nativeLibraryCommand` / `nativeTestLibraryCommand`（**Stage 1 klib**）: 自由ソース引数を `effectiveSourceDirs(config)`（test は `+ testSources`）に。
 - `isPlatformSplit(config)` が true のとき Stage 1 に `-Xmulti-platform` と各共有 dir への `-Xcommon-sources=<dir>` を付与。false のとき従来と完全同一の引数（R3.2）。
 - link stage（`nativeLinkCommand` / `nativeTestLinkCommand`）は無変更（konanc 2.0+ は MP lib 直接生成不可なので、フラグは klib stage 限定）。
-- JVM 経路（`CompileRequest.extraArgs` / `checkCommand`）も同条件で effective 化 + MP フラグ。JVM は free 引数がファイル（`expandKotlinSources`）なので `-Xcommon-sources` もファイル粒度で揃える。
+- JVM の build compile（`CompileRequest.extraArgs`）と `checkCommand` も同条件で effective 化 + MP フラグ。JVM build compile は free 引数がファイル（`expandKotlinSources`）なので `-Xcommon-sources` もファイル粒度、`checkCommand` は dir 渡しなので dir 粒度で揃える。JVM **test** compile は main bytecode に対するコンパイルのため MP フラグ対象外。
 
 **Implementation Notes**
 - Integration: `commonSourceArgs(config): List<String>`（`-Xcommon-sources=...` の組み立て）は SourceSets に置き、native/JVM 両 consumer から呼ぶ。

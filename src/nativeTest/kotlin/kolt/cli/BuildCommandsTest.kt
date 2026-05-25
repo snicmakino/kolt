@@ -12,6 +12,7 @@ import kolt.build.cinteropCommand
 import kolt.build.cinteropOutputKlibPath
 import kolt.build.nativeLibraryCommand
 import kolt.build.nativeLinkCommand
+import kolt.config.BuildTargetConfig
 import kolt.config.CinteropConfig
 import kolt.config.KoltPaths
 import kolt.testConfig
@@ -387,5 +388,63 @@ class NativeIcCacheLocationTest {
       cacheDir.startsWith("${kolt.build.BUILD_DIR}/"),
       "nativeIcCacheDir=$cacheDir must live under BUILD_DIR=${kolt.build.BUILD_DIR}",
     )
+  }
+}
+
+// The JVM compile passes FILES as free source args (expandKotlinSources),
+// unlike native which passes dirs. So the gated -Xcommon-sources must be
+// file-granular and a subset of the free-arg files (ADR 0035 §4). The build /
+// test CompileRequest assembly in doBuild / doTest feeds the already-expanded
+// common files to this pure helper, which is the single point asserted here
+// because the inline assembly itself needs a live FS + JDK.
+class JvmMultiPlatformArgsTest {
+
+  private fun splitConfig() =
+    testConfig(
+      sources = listOf("src/commonMain"),
+      target = "linuxX64",
+      targets =
+        mapOf(
+          "linuxX64" to BuildTargetConfig(sources = listOf("src/linuxMain")),
+          "macosArm64" to BuildTargetConfig(sources = listOf("src/darwinMain")),
+        ),
+    )
+
+  @Test
+  fun splitEmitsMultiPlatformAndFileGranularCommonSources() {
+    val commonFiles = listOf("/p/src/commonMain/A.kt", "/p/src/commonMain/B.kt")
+
+    val args = jvmMultiPlatformArgs(splitConfig(), commonFiles)
+
+    assertEquals(
+      listOf(
+        "-Xmulti-platform",
+        "-Xcommon-sources=/p/src/commonMain/A.kt",
+        "-Xcommon-sources=/p/src/commonMain/B.kt",
+      ),
+      args,
+    )
+  }
+
+  // The -Xcommon-sources entries must be a subset of the supplied (expanded)
+  // common files — konanc/kotlinc reject a common-source path not present in
+  // the free args.
+  @Test
+  fun commonSourcesAreSubsetOfSuppliedFiles() {
+    val commonFiles = listOf("/p/src/commonMain/A.kt", "/p/src/commonMain/B.kt")
+
+    val commonSourcePaths =
+      jvmMultiPlatformArgs(splitConfig(), commonFiles)
+        .filter { it.startsWith("-Xcommon-sources=") }
+        .map { it.removePrefix("-Xcommon-sources=") }
+
+    assertTrue(commonFiles.containsAll(commonSourcePaths))
+  }
+
+  @Test
+  fun nonSplitEmitsNoFlags() {
+    val args = jvmMultiPlatformArgs(testConfig(target = "jvm"), listOf("/p/src/A.kt"))
+
+    assertEquals(emptyList(), args)
   }
 }

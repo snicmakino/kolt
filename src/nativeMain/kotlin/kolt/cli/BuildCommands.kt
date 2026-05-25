@@ -44,6 +44,23 @@ internal const val KOLT_TOML = "kolt.toml"
 internal fun sourcesNewestMtimeForCache(config: KoltConfig): Long =
   newestMtime(effectiveSourceDirs(config))
 
+// The split-gated multiplatform args for a JVM CompileRequest. The JVM compile
+// passes FILES as free source args (expandKotlinSources), so -Xcommon-sources
+// must be file-granular and a subset of those files — built from the supplied
+// expanded common files, not the dir-based commonSourceArgs the native path
+// uses (ADR 0035 §4). Empty when not split, keeping the non-split args
+// byte-identical to before this change.
+internal fun jvmMultiPlatformArgs(
+  config: KoltConfig,
+  commonSourceFiles: List<String>,
+): List<String> =
+  if (isPlatformSplit(config))
+    buildList {
+      add("-Xmulti-platform")
+      addAll(commonSourceFiles.map { "-Xcommon-sources=$it" })
+    }
+  else emptyList()
+
 // `classpath` is the main closure, `testClasspath` is main ∪ test. The
 // split lets doRun / watch-run launch against main-only while doTest
 // compiles and runs against the union without a second resolver walk.
@@ -545,6 +562,15 @@ private fun doBuildInner(
     )
   // Absolutise all paths: the daemon JVM persists across builds and
   // does not honour CompileRequest.workingDir (ADR 0016 §3).
+  //
+  // The file-granular common set marks `[build] sources` as the common module
+  // for -Xcommon-sources. A subset of the free-arg files above (ADR 0035 §4);
+  // empty when not split so jvmMultiPlatformArgs adds nothing.
+  val jvmCommonSourceFiles =
+    expandKotlinSources(commonSourceDirs(config).map { absolutise(it, cwd) }).getOrElse { err ->
+      eprintError("could not list Kotlin sources under ${err.path}")
+      return Err(EXIT_BUILD_ERROR)
+    }
   val request =
     CompileRequest(
       workingDir = cwd,
@@ -555,9 +581,12 @@ private fun doBuildInner(
       classpath =
         if (mainClasspath.isNullOrEmpty()) emptyList()
         else mainClasspath.split(":").filter { it.isNotEmpty() },
-      // BTA requires individual .kt files, not directories (#117).
+      // BTA requires individual .kt files, not directories (#117). Sources are
+      // the effective set (common + active leaf) so a split JVM build compiles
+      // the same selection as the native path (ADR 0035 §3).
       sources =
-        expandKotlinSources(config.build.sources.map { absolutise(it, cwd) }).getOrElse { err ->
+        expandKotlinSources(effectiveSourceDirs(config).map { absolutise(it, cwd) }).getOrElse { err
+          ->
           eprintError("could not list Kotlin sources under ${err.path}")
           return Err(EXIT_BUILD_ERROR)
         },
@@ -567,6 +596,7 @@ private fun doBuildInner(
         buildList {
           add("-jvm-target")
           add(config.build.jvmTarget)
+          addAll(jvmMultiPlatformArgs(config, jvmCommonSourceFiles))
           addAll(pArgs)
         },
     )

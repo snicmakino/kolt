@@ -113,9 +113,17 @@ fun checkCommand(
     add("-cp")
     add(classpath)
   }
-  addAll(config.build.sources)
+  // Effective dirs (common + active leaf) so a split project checks the same
+  // selection it builds (ADR 0035 §3). checkCommand passes source DIRS as free
+  // args, so under a split the dir-granular commonSourceArgs matches that
+  // granularity (unlike the file-granular JVM compile path) (ADR 0035 §4).
+  addAll(effectiveSourceDirs(config))
   add("-jvm-target")
   add(config.build.jvmTarget)
+  if (isPlatformSplit(config)) {
+    add("-Xmulti-platform")
+    addAll(commonSourceArgs(config))
+  }
   addAll(languageVersionArgs(config))
   addAll(pluginArgs)
 }

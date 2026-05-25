@@ -29,7 +29,7 @@
   - _Requirements: 5.1, 5.2_
   - _Boundary: BuildCommands（cache state 組み立て）_
   - _Depends: 2_
-- [ ] 3.3 JVM compile/check への effective dirs と MP フラグ（cross-file 統合）
+- [x] 3.3 JVM compile/check への effective dirs と MP フラグ（cross-file 統合）
   - RED を先に書く: 分割 JVM プロジェクトで compile ソースが effective dirs、compile 追加引数に MP フラグ、`kolt check` も同様。非分割は無変更。
   - JVM の `CompileRequest.sources`（`expandKotlinSources(effectiveSourceDirs)`）と `CompileRequest.extraArgs`（分割時 MP フラグ）を build/test 両方で更新。`Builder.checkCommand` も effective 化 + 分割時 MP フラグ。JVM は free 引数がファイルなので `-Xcommon-sources` もファイル粒度で揃える。
   - 観測: JVM build/test/check の引数テストが分割/非分割で緑。
@@ -48,3 +48,4 @@
 ## Implementation Notes
 - The pre-commit hook runs a strict `kolt fmt --check`. Run `kolt fmt` on changed files before completing a task; implementer subagents do not auto-format. (task 1)
 - `isPlatformSplit` keys on a NON-empty per-target `sources` (`.any { it.sources.isNotEmpty() }`), so an empty `[build.targets.X] sources = []` table does NOT trigger split mode (keeps non-split args byte-identical, R3.2). Tasks 3.x consume this predicate as-is. (task 2)
+- JVM **test** compile takes NO MP flags: it compiles test sources against the already-built main bytecode (on classpath/friendPaths), not recompiling common/leaf sources, so expect/actual is already actualized at JVM build time. Only the JVM build compile + checkCommand carry MP flags. JVM build uses file-granular `-Xcommon-sources`, checkCommand dir-granular. (task 3.3)

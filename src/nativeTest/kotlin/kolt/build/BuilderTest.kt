@@ -844,4 +844,43 @@ class BuilderTest {
     assertFalse(cmd.args.contains("-Xmulti-platform"))
     assertFalse(cmd.args.any { it.startsWith("-Xcommon-sources") })
   }
+
+  // checkCommand passes source DIRS as free args (kotlinc recurses), so under a
+  // split it gains -Xmulti-platform plus dir-granular -Xcommon-sources matching
+  // those free args, and only the active leaf's dir (ADR 0035 §4).
+  @Test
+  fun checkCommandSplitAddsMpFlagsCommonSourcesAndActiveLeaf() {
+    val cmd = checkCommand(splitConfig())
+
+    assertEquals(
+      listOf(
+        "kotlinc",
+        "src/commonMain",
+        "src/linuxMain",
+        "-jvm-target",
+        "17",
+        "-Xmulti-platform",
+        "-Xcommon-sources=src/commonMain",
+      ),
+      cmd,
+    )
+  }
+
+  @Test
+  fun checkCommandSplitExcludesNonActiveLeaf() {
+    val cmd = checkCommand(splitConfig())
+
+    assertFalse(cmd.contains("src/darwinMain"))
+  }
+
+  // Non-split check stays byte-identical: no MP flags, free args are exactly
+  // [build] sources.
+  @Test
+  fun checkCommandNonSplitIsByteIdentical() {
+    val cmd = checkCommand(testConfig())
+
+    assertEquals(listOf("kotlinc", "src", "-jvm-target", "17"), cmd)
+    assertFalse(cmd.contains("-Xmulti-platform"))
+    assertFalse(cmd.any { it.startsWith("-Xcommon-sources") })
+  }
 }
