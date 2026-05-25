@@ -5,7 +5,7 @@
 
 [English](README.md) | 日本語
 
-> v0.20.0 — 初期段階のプロジェクトです。破壊的変更の可能性があります。
+> v0.21.0 — 初期段階のプロジェクトです。破壊的変更の可能性があります。
 
 Kotlin 向けの軽量ビルドツールです。TOML 設定ファイルのみで動作し、Kotlin DSL のビルドスクリプト評価は不要です。単一の Kotlin/Native バイナリとして配布されるため、利用に Java のインストールは必要ありません。
 
@@ -79,6 +79,8 @@ kolt run --watch       監視して再ビルド・アプリ再起動
 kolt fmt               ktfmt でソースファイルをフォーマット
 kolt fmt --check       フォーマットチェック（CI モード）
 kolt clean             ビルド成果物を削除
+
+kolt publish           ライブラリを Maven リポジトリ（または Maven Central）に公開
 
 kolt toolchain install kolt.toml で定義された kotlinc バージョンをインストール
 
@@ -313,6 +315,23 @@ kolt test -- --include-classname ".*IntegrationTest"
 - **SHA-256 検証**：不一致時はエラー（暗黙の再ダウンロードなし）
 - **明示的な更新**：`kolt update` で依存を再解決しハッシュを更新
 
+## 公開（Publishing）
+
+`kolt publish` で `kind = "lib"` プロジェクトを Maven リポジトリに公開します。`[publish]` テーブルに Maven の `group`、公開先の `repository` ベース URL、生成 POM に使う `url` を宣言します。認証情報は必須で、公開時に環境変数から読み込まれるため、シークレットが `kolt.toml` に残ることはありません。
+
+```toml
+[publish]
+group = "com.example"
+repository = "https://maven.pkg.github.com/me/my-lib"
+url = "https://github.com/me/my-lib"
+username = "me"
+password = { env = "GITHUB_TOKEN" }   # または Bearer 認証: token = { env = "..." }
+```
+
+`kolt publish` は release プロファイルでビルドし、完全な POM を生成、`.md5`/`.sha1`/`.sha256`/`.sha512` チェックサムを計算して全成果物をアップロードします。`[publish] sources = true` で sources JAR も公開できます。
+
+**Maven Central**（Sonatype Central Portal 経由）に公開するには `[publish.central]` テーブルを追加します。kolt は各成果物を GPG 署名し、sources JAR と Dokka 生成の javadoc JAR を常に含め、Central 必須項目を満たす POM を強制し、Maven レイアウトの bundle を Portal API でアップロードします。名前空間・GPG・トークンの初回セットアップは [docs/maven-central.md](docs/maven-central.md) を参照してください。
+
 ## ツールチェイン管理
 
 kolt は独自の kotlinc インストールを管理できるため、システムワイドにインストールする必要はありません。
@@ -327,10 +346,7 @@ kolt toolchain install   # kolt.toml で指定された kotlinc バージョン�
 
 v1.0 で対応予定：
 
-- ライブラリパッケージング（現在は `app` のみ）
-- `kolt publish` / `kolt new`
 - macOS および linuxArm64 ターゲット
-- プライベート Maven リポジトリの認証
 
 v1.0 以降で対応予定：
 
@@ -382,6 +398,7 @@ kolt は Go における `go build`、Rust における `cargo build` に相当�
 | 3 | 依存エラー |
 | 4 | テストエラー |
 | 5 | フォーマットエラー |
+| 8 | 公開エラー |
 | 127 | コマンドが見つからない |
 
 ## アーキテクチャ
