@@ -285,3 +285,44 @@ jobs:
             '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
+
+      # Daemon-path canary, mirroring the x64 job. The JVM daemon is
+      # arch-independent, but spawnDetached's fork/exec + fd-redirect path is
+      # arm64-native code here, so a real `kolt build` of the daemon subproject
+      # is the only place an arm64-specific daemon-spawn regression surfaces.
+      - name: Verify daemon thin jar builds standalone
+        run: |
+          set -euo pipefail
+          cd kolt-jvm-compiler-daemon
+          "$ARM64_BOOTSTRAP_KOLT" build 2> >(tee kolt-build.stderr >&2)
+          test -f build/debug/kolt-jvm-compiler-daemon.jar
+          if ! grep -q 'starting compiler daemon' kolt-build.stderr; then
+            echo "Canary failed: bootstrap kolt did not reach the daemon spawn path (jar resolution likely failed)" >&2
+            exit 1
+          fi
+          if grep -q 'falling back to subprocess' kolt-build.stderr; then
+            echo "Canary failed: daemon was reached but did not engage (fell back to subprocess)" >&2
+            exit 1
+          fi
+          echo "Canary OK: daemon engaged"
+
+      - name: Dump daemon logs for #336
+        if: always()
+        run: |
+          set +e
+          shopt -s globstar nullglob
+          dir="$HOME/.kolt/daemon"
+          echo "::group::tree under $dir"
+          find "$dir" -maxdepth 6 -printf '%y %s %p\n' 2>/dev/null || true
+          echo "::endgroup::"
+          found=0
+          for f in "$dir"/**/*-compiler-daemon*.log; do
+            found=1
+            echo "::group::$f"
+            wc -c "$f"
+            cat "$f"
+            echo "::endgroup::"
+          done
+          if [ "$found" = "0" ]; then
+            echo "no daemon log files found under $dir"
+          fi

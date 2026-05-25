@@ -226,11 +226,11 @@ jobs:
           X64_DIST="dist/kolt-${VERSION}-linux-x64"
           ARM64_DIST="dist/kolt-${VERSION}-linux-arm64"
 
-          # Copy x64 dist (JVM daemon jars, argfiles, BTA impl) and replace binary.
+          # Copy x64 dist (JVM daemon jars, argfiles, BTA impl, VERSION) and
+          # replace only the architecture-specific binary.
           cp -r "$X64_DIST" "$ARM64_DIST"
           cp /tmp/kolt-arm64.kexe "$ARM64_DIST/bin/kolt"
           chmod +x "$ARM64_DIST/bin/kolt"
-          printf '%s\n' "$VERSION" > "$ARM64_DIST/VERSION"
 
           ARM64_TARBALL="dist/kolt-${VERSION}-linux-arm64.tar.gz"
           tar czf "$ARM64_TARBALL" -C dist "kolt-${VERSION}-linux-arm64"
