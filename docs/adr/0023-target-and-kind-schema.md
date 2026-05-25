@@ -116,6 +116,7 @@ Schema validation in `KoltTomlParser`; rejected values surface as parse-error te
 ## Related
 
 - #167 — tracking issue (parser, validation, migration, `kolt init`, resolver dispatch update)
+- ADR 0035 — supersedes §3: `[build.targets.X]` now carries per-target `sources` and coexists with the scalar `target`; the "scalar XOR tables" exclusion and ">1 table not yet implemented" rejection are replaced
 - ADR 0010 — Gradle Module Metadata for native resolution (consumes the Konan target identifier)
 - ADR 0015 — `main` is a Kotlin function FQN (precedent for hard-error migration with a hint)
 - ADR 0018 — Distribution layout (its tarball naming becomes a function of the `target` value chosen here)
