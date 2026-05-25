@@ -267,12 +267,12 @@ class SelfUpdaterLayoutTest {
     }
   }
 
-  // Platform gate: non-Linux sysname or non-x86_64 machine is refused with the
-  // detected platform identifiers; Linux/x86_64 passes.
+  // Platform gate: unsupported sysname or architecture yields Platform error;
+  // supported Linux targets return the release platform label.
   @Test
-  fun ensureLinuxX64RejectsNonLinux() {
+  fun ensureLinuxPlatformRejectsNonLinux() {
     val err =
-      updater(tempHome(), uname = { "Darwin" to "arm64" }).ensureLinuxX64().getError()
+      updater(tempHome(), uname = { "Darwin" to "arm64" }).ensureLinuxPlatform().getError()
         ?: fail("expected Platform error on non-Linux")
     assertIs<SelfUpdateError.Platform>(err)
     assertEquals("Darwin", err.sysname)
@@ -280,23 +280,29 @@ class SelfUpdaterLayoutTest {
   }
 
   @Test
-  fun ensureLinuxX64RejectsNonX86() {
+  fun ensureLinuxPlatformRejectsUnsupportedArch() {
     val err =
-      updater(tempHome(), uname = { "Linux" to "aarch64" }).ensureLinuxX64().getError()
-        ?: fail("expected Platform error on non-x86_64")
+      updater(tempHome(), uname = { "Linux" to "mips" }).ensureLinuxPlatform().getError()
+        ?: fail("expected Platform error on unsupported Linux arch")
     assertIs<SelfUpdateError.Platform>(err)
-    assertEquals("aarch64", err.machine)
+    assertEquals("mips", err.machine)
   }
 
   @Test
-  fun ensureLinuxX64AcceptsLinuxX86() {
-    val ok = updater(tempHome(), uname = { "Linux" to "x86_64" }).ensureLinuxX64()
-    assertEquals(Unit, ok.get(), "Linux/x86_64 should pass the platform gate")
+  fun ensureLinuxPlatformReturnsLinuxX64ForX86_64() {
+    val ok = updater(tempHome(), uname = { "Linux" to "x86_64" }).ensureLinuxPlatform()
+    assertEquals("linux-x64", ok.get(), "Linux/x86_64 must return linux-x64 platform")
   }
 
   @Test
-  fun ensureLinuxX64AcceptsLinuxAmd64() {
-    val ok = updater(tempHome(), uname = { "Linux" to "amd64" }).ensureLinuxX64()
-    assertEquals(Unit, ok.get(), "Linux/amd64 alias should pass the platform gate")
+  fun ensureLinuxPlatformReturnsLinuxX64ForAmd64() {
+    val ok = updater(tempHome(), uname = { "Linux" to "amd64" }).ensureLinuxPlatform()
+    assertEquals("linux-x64", ok.get(), "Linux/amd64 must return linux-x64 platform")
+  }
+
+  @Test
+  fun ensureLinuxPlatformReturnsLinuxArm64ForAarch64() {
+    val ok = updater(tempHome(), uname = { "Linux" to "aarch64" }).ensureLinuxPlatform()
+    assertEquals("linux-arm64", ok.get(), "Linux/aarch64 must return linux-arm64 platform")
   }
 }

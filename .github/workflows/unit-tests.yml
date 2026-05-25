@@ -11,6 +11,11 @@ name: Unit tests
 # the pinned tag is broken, roll back to the previous working tag in the
 # env below (one-line PR). The tag must be reachable via `gh release
 # download` and ship `kolt-<version>-linux-x64.tar.gz`.
+#
+# arm64 bootstrap policy: KOLT_ARM64_BOOTSTRAP_TAG is a repository variable
+# (Settings → Variables). Set it to the first kolt release that ships a
+# linux-arm64 tarball. Until that release exists the linuxArm64-test job is
+# skipped (the `if:` guard evaluates to false when the variable is empty).
 
 on:
   push:
@@ -196,3 +201,87 @@ jobs:
           if [ "$found" = "0" ]; then
             echo "no daemon log files found under $dir"
           fi
+
+  linuxArm64-test:
+    name: linuxArm64Test
+    # Requires a linux-arm64 bootstrap tarball. Set the KOLT_ARM64_BOOTSTRAP_TAG
+    # repo variable (Settings → Variables) after the first arm64 release ships.
+    if: vars.KOLT_ARM64_BOOTSTRAP_TAG != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      ARM64_BOOTSTRAP_DIR: /tmp/kolt-arm64-bootstrap
+      ARM64_BOOTSTRAP_KOLT: /tmp/kolt-arm64-bootstrap/bin/kolt
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install libcurl dev headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+
+      - name: Install libarchive dev headers
+        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+
+      - name: Cache kolt toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.kolt
+          key: kolt-arm64-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          restore-keys: |
+            kolt-arm64-${{ runner.os }}-
+
+      - name: Download bootstrap kolt (arm64)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$ARM64_BOOTSTRAP_DIR"
+          gh release download "${{ vars.KOLT_ARM64_BOOTSTRAP_TAG }}" \
+            --repo snicmakino/kolt \
+            --pattern 'kolt-*-linux-arm64.tar.gz' \
+            --dir "$ARM64_BOOTSTRAP_DIR"
+          tar -xzf "$ARM64_BOOTSTRAP_DIR"/kolt-*-linux-arm64.tar.gz \
+            -C "$ARM64_BOOTSTRAP_DIR" --strip-components=1
+          "$ARM64_BOOTSTRAP_KOLT" --version
+
+      - name: Run kolt test
+        run: |
+          set -euo pipefail
+          echo "::group::kolt test"
+          "$ARM64_BOOTSTRAP_KOLT" test -- --ktest_logger=SILENT
+          echo "::endgroup::"
+
+      - name: Run isolated self-update wire test
+        run: |
+          set -euo pipefail
+          echo "::group::self-update wire IT"
+          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
+      - name: Run isolated publish wire tests
+        run: |
+          set -euo pipefail
+          echo "::group::publish wire IT"
+          KOLT_PUBLISH_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
+      - name: Run isolated Dokka javadoc wire test
+        run: |
+          set -euo pipefail
+          echo "::group::dokka javadoc wire IT"
+          KOLT_DOKKA_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"

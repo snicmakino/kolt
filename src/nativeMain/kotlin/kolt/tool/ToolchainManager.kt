@@ -6,7 +6,14 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.infra.*
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.toKString
 import kotlinx.serialization.json.*
+import platform.posix.uname
+import platform.posix.utsname
 
 internal data class ToolchainError(val message: String)
 
@@ -318,10 +325,23 @@ internal fun installKotlincToolchain(
   return Ok(Unit)
 }
 
-internal fun konancDownloadUrl(version: String): String =
-  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-linux-x86_64-$version.tar.gz"
+// Maps a uname -m machine string to the architecture label used in Kotlin/Native
+// prebuilt archive names. `amd64` is an alias for `x86_64` on some kernels.
+internal fun konancArchFromMachine(machine: String): String =
+  if (machine == "aarch64") "aarch64" else "x86_64"
 
-internal fun konancSha256Url(version: String): String = "${konancDownloadUrl(version)}.sha256"
+@OptIn(ExperimentalForeignApi::class)
+internal fun konancHostArch(): String = memScoped {
+  val buf = alloc<utsname>()
+  if (uname(buf.ptr) != 0) return@memScoped "x86_64"
+  konancArchFromMachine(buf.machine.toKString())
+}
+
+internal fun konancDownloadUrl(version: String, arch: String = konancHostArch()): String =
+  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-linux-$arch-$version.tar.gz"
+
+internal fun konancSha256Url(version: String, arch: String = konancHostArch()): String =
+  "${konancDownloadUrl(version, arch)}.sha256"
 
 internal fun resolveKonancPath(version: String, paths: KoltPaths): String? {
   val binPath = paths.konancBin(version)
@@ -343,6 +363,7 @@ internal fun installKonancToolchain(
   version: String,
   paths: KoltPaths,
   progressSink: (String) -> Unit = ::println,
+  arch: String = konancHostArch(),
 ): Result<Unit, ToolchainError> {
   val finalPath = paths.konancPath(version)
   val binPath = paths.konancBin(version)
@@ -360,14 +381,14 @@ internal fun installKonancToolchain(
   val tarPath = "$konancBaseDir/$version.tar.gz"
   val sha256Path = "$konancBaseDir/$version.tar.gz.sha256"
   val extractTempDir = "$konancBaseDir/${version}_extract"
-  val archiveTopLevelDir = "kotlin-native-prebuilt-linux-x86_64-$version"
+  val archiveTopLevelDir = "kotlin-native-prebuilt-linux-$arch-$version"
 
   progressSink("downloading konanc $version...")
-  downloadFile(konancDownloadUrl(version), tarPath).getOrElse { error ->
+  downloadFile(konancDownloadUrl(version, arch), tarPath).getOrElse { error ->
     return Err(ToolchainError(formatDownloadError("konanc", version, tarPath, error)))
   }
 
-  downloadFile(konancSha256Url(version), sha256Path).getOrElse { error ->
+  downloadFile(konancSha256Url(version, arch), sha256Path).getOrElse { error ->
     deleteFile(tarPath)
     val msg =
       when (error) {

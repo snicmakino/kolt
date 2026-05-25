@@ -172,7 +172,7 @@ private fun SelfUpdateError.toMessage(): String =
     is SelfUpdateError.Extract -> "error: failed to extract update package: $detail"
     is SelfUpdateError.Layout -> "error: $detail (detected $detectedPath)"
     is SelfUpdateError.Platform ->
-      "error: kolt self update supports linuxX64 only (detected $sysname/$machine)"
+      "error: kolt self update supports linuxX64 and linuxArm64 only (detected $sysname/$machine)"
     is SelfUpdateError.Home -> "error: $detail"
   }
 

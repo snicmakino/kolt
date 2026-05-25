@@ -40,12 +40,11 @@ platform_detect() {
         Linux/x86_64)
             echo "linux-x64"
             ;;
+        Linux/aarch64)
+            echo "linux-arm64"
+            ;;
         Darwin/*)
             echo "macOS support is tracked in #82, not yet released" >&2
-            exit 1
-            ;;
-        Linux/*)
-            echo "linuxArm64 support is tracked in #83, not yet released" >&2
             exit 1
             ;;
         *)
@@ -206,6 +205,7 @@ download_and_verify() {
 extract_and_link() {
     el_tarball="$1"
     el_version="$2"
+    el_platform="$3"
 
     el_share_dir="$HOME/.local/share/kolt"
     el_bin_dir="$HOME/.local/bin"
@@ -226,7 +226,7 @@ extract_and_link() {
 
     tar xzf "$el_tarball" -C "$el_share_dir"
 
-    el_extracted="$el_share_dir/kolt-${el_version}-linux-x64"
+    el_extracted="$el_share_dir/kolt-${el_version}-${el_platform}"
     mv "$el_extracted" "$el_install_dir"
 
     el_libexec_abs="$el_install_dir/libexec"
@@ -257,7 +257,7 @@ main() {
     version=$(select_version "$platform" "$yanked_manifest")
     yank_check "$yanked_manifest" "$version"
     tarball=$(download_and_verify "$version" "$platform")
-    extract_and_link "$tarball" "$version"
+    extract_and_link "$tarball" "$version" "$platform"
     print_path_hint
     echo "kolt $version installed at ~/.local/bin/kolt"
 }
