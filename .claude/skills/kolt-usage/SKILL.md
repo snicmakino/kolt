@@ -65,6 +65,7 @@ kolt tool run <alias> ...   Run a [tools] alias (resolves jar, launches via java
 kolt fmt                    Format source files with ktfmt
 kolt fmt --check            Check formatting (CI mode)
 kolt clean                  Remove build artifacts
+kolt publish                Publish a kind = "lib" project to a Maven repository or Maven Central
 
 kolt self update            Update kolt to the latest GitHub release (linuxX64)
 kolt self update --check    Report whether a newer release exists (no install)
@@ -266,6 +267,43 @@ kolt outdated --json                # machine-readable
 
 Output groups by section, shows current → latest, and tags major bumps. `[classpaths.*]` bundles are excluded — they pin to a contract and a stale entry is intentional. Per-dep fetch failures surface as `(error: ...)` rows; the overall exit code is non-zero only when at least one fetch failed.
 
+## Publishing
+
+`kolt publish` publishes a `kind = "lib"` project to a Maven repository. It builds the release profile, generates a complete POM, computes `.md5`/`.sha1`/`.sha256`/`.sha512` checksums, and uploads every artifact over HTTP. Configure it with a `[publish]` table; add `[publish.central]` to target Maven Central via the Sonatype Central Portal instead of a generic repository.
+
+```toml
+# Generic Maven repository (GitHub Packages, Nexus, GitLab, …):
+[publish]
+group = "io.github.alice"          # Maven groupId
+repository = "https://maven.pkg.github.com/alice/my-lib"  # target base URL
+url = "https://github.com/alice/my-lib"   # project homepage (POM)
+username = "alice"
+password = { env = "MAVEN_TOKEN" }  # secret read from env; literal secrets are rejected
+sources = true                      # also publish a sources JAR (default false)
+```
+
+To target **Maven Central** instead, drop `repository` and add `[publish.central]` plus the Central-required POM metadata — `description`, `url`, `[[publish.licenses]]`, `[[publish.developers]]`, `[publish.scm]` (setting both `repository` and `[publish.central]` is rejected; the Central target is fixed):
+
+```toml
+[publish.central]
+publishing = "user_managed"         # default; "automatic" releases without a manual step
+signing_key = "A1B2C3D4"            # optional GPG key id when the keyring has several
+```
+
+| Key | Description | Default |
+|-----|-------------|---------|
+| `[publish] group` | Maven groupId | (required) |
+| `[publish] repository` | Target repository base URL (generic path). Ignored/omitted when `[publish.central]` is present. | (required for generic) |
+| `[publish] url` | Project homepage written into the POM | (required) |
+| `[publish] token` | Bearer auth: `{ env = "VAR" }` — secret read from the env var at publish time | — |
+| `[publish] username` + `password` | Basic auth: plain `username` + `password = { env = "VAR" }` | — |
+| `[publish] sources` | Also build and publish a sources JAR | `false` |
+| `[publish.central]` | Select Maven Central (Sonatype Portal). GPG-signs every artifact, always includes sources + a Dokka-generated javadoc JAR, enforces a Central-complete POM, uploads a bundle, and polls deployment status. | — |
+| `[publish.central] publishing` | `"user_managed"` (stops at validated for you to release in the Portal UI) or `"automatic"` | `"user_managed"` |
+| `[publish.central] signing_key` | GPG key id to sign with | (default key) |
+
+Credentials are required (anonymous publishing is rejected) and secret values must come from environment variables — kolt refuses a literal token/password in `kolt.toml`. The Dokka toolchain used for the Central javadoc JAR is downloaded and cached automatically on first publish. Full setup (namespace verification, GPG, Portal token) is in `docs/maven-central.md`.
+
 ## Testing
 
 Just use `kotlin.test`:
@@ -350,6 +388,7 @@ flag-free original behavior.
 | 3 | Dependency error |
 | 4 | Test error |
 | 5 | Format error |
+| 8 | Publish error |
 | 127 | Command not found |
 
 Note: `kolt test` can exit with codes other than 0 or 4. Dependency resolution failures (e.g. a klib that cannot be fetched during native test) exit with `3`, test source compilation failures exit with `1`. Only actual test-runner failures (non-zero exit from the test binary) produce `4`. CI pipelines that branch on "tests failed vs other error" should check `== 4` rather than `!= 0`.

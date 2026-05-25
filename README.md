@@ -5,7 +5,7 @@
 
 English | [日本語](README.ja.md)
 
-> v0.20.0 — Early-stage project. Expect breaking changes.
+> v0.21.0 — Early-stage project. Expect breaking changes.
 
 A lightweight build tool for Kotlin. TOML config — no Kotlin DSL build scripts to evaluate. Distributed as a single Kotlin/Native binary — no Java install required to use it.
 
@@ -80,6 +80,8 @@ kolt run --watch       Watch, rebuild, and restart app
 kolt fmt               Format source files with ktfmt
 kolt fmt --check       Check formatting (CI mode)
 kolt clean             Remove build artifacts
+
+kolt publish           Publish a library to a Maven repository (or Maven Central)
 
 kolt toolchain install Install kotlinc version defined in kolt.toml
 
@@ -314,6 +316,23 @@ kolt test -- --include-classname ".*IntegrationTest"
 - **SHA-256 verification**: Mismatches cause errors (no silent re-download)
 - **Explicit update**: `kolt update` to re-resolve and refresh hashes
 
+## Publishing
+
+Publish a `kind = "lib"` project to a Maven repository with `kolt publish`. Declare a `[publish]` table with the Maven `group`, the target `repository` base URL, and the project `url` (used in the generated POM). Credentials are required and read from environment variables at publish time, so secrets never live in `kolt.toml`.
+
+```toml
+[publish]
+group = "com.example"
+repository = "https://maven.pkg.github.com/me/my-lib"
+url = "https://github.com/me/my-lib"
+username = "me"
+password = { env = "GITHUB_TOKEN" }   # or: token = { env = "..." } for Bearer auth
+```
+
+`kolt publish` builds in the release profile, generates a complete POM, computes `.md5`/`.sha1`/`.sha256`/`.sha512` checksums, and uploads every artifact. Add `[publish] sources = true` to also publish a sources JAR.
+
+To publish to **Maven Central** through the Sonatype Central Portal, add a `[publish.central]` table. kolt then GPG-signs every artifact, always includes a sources JAR and a Dokka-generated javadoc JAR, enforces a Central-complete POM, packs a Maven-layout bundle, and uploads it via the Portal API. See [docs/maven-central.md](docs/maven-central.md) for the one-time namespace, GPG, and token setup.
+
 ## Toolchain Management
 
 kolt can manage its own kotlinc installation, so you don't need to install it system-wide.
@@ -328,10 +347,7 @@ Toolchains are stored under `~/.kolt/toolchains/kotlinc/{version}/`. When a mana
 
 Planned for v1.0:
 
-- Library packaging (currently `app` only)
-- `kolt publish`
 - macOS and linuxArm64 targets
-- Private Maven repository authentication
 
 Planned post-1.0:
 
@@ -383,6 +399,7 @@ kolt aims to be what `go build` is to Go or `cargo build` is to Rust — a fast,
 | 3 | Dependency error |
 | 4 | Test error |
 | 5 | Format error |
+| 8 | Publish error |
 | 127 | Command not found |
 
 ## Architecture
