@@ -191,19 +191,38 @@ jobs:
         run: |
           set -euo pipefail
           # Temporarily switch the build target to linuxArm64 so the bootstrap
-          # kolt invokes konanc with -target linux_arm64. Restored immediately
-          # after the build so the working tree is clean for subsequent steps.
+          # kolt invokes konanc with -target linux_arm64. The trap restores the
+          # original kolt.toml on ANY exit, so a failed build never leaves the
+          # working tree mutated for the assemble step that follows.
           cp kolt.toml kolt.toml.x64
+          trap 'mv kolt.toml.x64 kolt.toml' EXIT
           sed -i 's/^target = "linuxX64"/target = "linuxArm64"/' kolt.toml
+          # Fail loud if the substitution did not take (e.g. the target line was
+          # reformatted): otherwise we would silently ship an x64 binary as arm64.
+          grep -q '^target = "linuxArm64"' kolt.toml || {
+            echo "ERROR: failed to switch build target to linuxArm64 in kolt.toml" >&2
+            exit 1
+          }
           "$BOOTSTRAP_KOLT" build --release
           cp build/release/kolt.kexe /tmp/kolt-arm64.kexe
-          mv kolt.toml.x64 kolt.toml
-          echo "cross-compiled arm64 kexe: $(file /tmp/kolt-arm64.kexe)"
+          # The smoke job runs on x64 and cannot execute an arm64 binary, so this
+          # ELF-arch assertion is the only pre-publish gate that the artifact is
+          # actually aarch64.
+          file /tmp/kolt-arm64.kexe
+          file /tmp/kolt-arm64.kexe | grep -q 'aarch64' || {
+            echo "ERROR: expected an aarch64 ELF binary at /tmp/kolt-arm64.kexe" >&2
+            exit 1
+          }
 
       - name: Assemble linux-arm64 tarball + sha256
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
-          VERSION="$(grep -E '^version = "' kolt.toml | head -n 1 | sed -E 's/^version = "(.*)"/\1/')"
+          # Gate 2 already asserts TAG == "v<kolt.toml version>", so derive the
+          # version from the tag rather than re-parsing kolt.toml (which carries
+          # multiple `version =` lines across daemon subprojects).
+          VERSION="${TAG#v}"
           X64_DIST="dist/kolt-${VERSION}-linux-x64"
           ARM64_DIST="dist/kolt-${VERSION}-linux-arm64"
 

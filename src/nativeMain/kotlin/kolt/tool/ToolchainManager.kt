@@ -333,7 +333,10 @@ internal fun konancArchFromMachine(machine: String): String =
 @OptIn(ExperimentalForeignApi::class)
 internal fun konancHostArch(): String = memScoped {
   val buf = alloc<utsname>()
-  if (uname(buf.ptr) != 0) return@memScoped "x86_64"
+  if (uname(buf.ptr) != 0) {
+    eprintln("warning: uname() failed; assuming x86_64 toolchain (wrong on an arm64 host)")
+    return@memScoped "x86_64"
+  }
   konancArchFromMachine(buf.machine.toKString())
 }
 
