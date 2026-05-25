@@ -42,9 +42,9 @@ object GithubReleasesFixture {
   // Carries `tag_name` plus the tarball and `.sha256` assets, each with `name`
   // and `browser_download_url`. Consumed in-memory by `metadataDownloader`
   // (and, for the one isolated wire IT, served over a real loopback socket).
-  fun releasesLatestJson(version: String, assetBaseUrl: String): String {
+  fun releasesLatestJson(version: String, assetBaseUrl: String, arch: String = "x64"): String {
     val base = assetBaseUrl.trimEnd('/')
-    val tarball = tarballName(version)
+    val tarball = tarballName(version, arch)
     val sha = "$tarball.sha256"
     return """
       {
@@ -80,11 +80,11 @@ object GithubReleasesFixture {
     Ok(Unit)
   }
 
-  // Builds `kolt-<ver>-linux-x64.tar.gz` (containing at least `bin/kolt`) and
-  // the adjacent `<tarball>.sha256` in standard `sha256sum` format
+  // Builds `kolt-<ver>-linux-<arch>.tar.gz` (containing at least `bin/kolt`)
+  // and the adjacent `<tarball>.sha256` in standard `sha256sum` format
   // (`<64-hex>  <filename>\n`) under a fresh temp directory. Caller owns
   // cleanup of `Release.workDir`.
-  fun buildRelease(version: String): Release {
+  fun buildRelease(version: String, arch: String = "x64"): Release {
     val workDir = createTempDir("kolt_release_fixture_")
     val payloadDir = "$workDir/payload"
     if (ensureDirectoryRecursive("$payloadDir/bin").getError() != null) {
@@ -96,7 +96,7 @@ object GithubReleasesFixture {
     }
     chmod(fakeBinary, FAKE_BINARY_MODE)
 
-    val tarball = tarballName(version)
+    val tarball = tarballName(version, arch)
     val tarballPath = "$workDir/$tarball"
     val tarResult =
       executeCommand(
@@ -135,7 +135,8 @@ object GithubReleasesFixture {
     )
   }
 
-  fun tarballName(version: String): String = "kolt-$version-linux-x64.tar.gz"
+  fun tarballName(version: String, arch: String = "x64"): String =
+    "kolt-$version-linux-$arch.tar.gz"
 
   private const val FAKE_BINARY_MODE: UInt = 0b111101101u // 0755
 

@@ -138,6 +138,30 @@ class SelfUpdaterCheckTest {
     }
   }
 
+  // Arm64 Linux is a supported platform; the gate must pass and check must
+  // return a version-comparison outcome, not a Platform error.
+  @Test
+  fun linuxArm64PassesPlatformGate() {
+    remove(tempPath())
+    val json =
+      GithubReleasesFixture.releasesLatestJson(
+        version = "0.21.0",
+        assetBaseUrl = "https://example.test/dl",
+      )
+    try {
+      val result =
+        updater(GithubReleasesFixture.metadataDownloader(json), uname = { "Linux" to "aarch64" })
+          .check()
+      val error = result.getError()
+      assertFalse(
+        error is SelfUpdateError.Platform,
+        "linuxArm64 (aarch64) must pass the platform gate, got: $error",
+      )
+    } finally {
+      remove(tempPath())
+    }
+  }
+
   // Req 5.1: --check has no layout gate. Even with no installer symlink under
   // HOME at all, check still answers a version comparison result.
   @Test

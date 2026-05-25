@@ -343,8 +343,23 @@ class ToolchainManagerTest {
   }
 
   @Test
+  fun konancArchFromMachineX86_64() {
+    assertEquals("x86_64", konancArchFromMachine("x86_64"))
+  }
+
+  @Test
+  fun konancArchFromMachineAmd64FallsBackToX86_64() {
+    assertEquals("x86_64", konancArchFromMachine("amd64"))
+  }
+
+  @Test
+  fun konancArchFromMachineAarch64() {
+    assertEquals("aarch64", konancArchFromMachine("aarch64"))
+  }
+
+  @Test
   fun konancDownloadUrlHasVersionInTagAndFilename() {
-    val url = konancDownloadUrl("2.1.0")
+    val url = konancDownloadUrl("2.1.0", "x86_64")
 
     assertEquals(
       "https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-native-prebuilt-linux-x86_64-2.1.0.tar.gz",
@@ -354,7 +369,7 @@ class ToolchainManagerTest {
 
   @Test
   fun konancDownloadUrlDifferentVersion() {
-    val url = konancDownloadUrl("2.3.20")
+    val url = konancDownloadUrl("2.3.20", "x86_64")
 
     assertEquals(
       "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-linux-x86_64-2.3.20.tar.gz",
@@ -363,8 +378,18 @@ class ToolchainManagerTest {
   }
 
   @Test
+  fun konancDownloadUrlArm64() {
+    val url = konancDownloadUrl("2.3.20", "aarch64")
+
+    assertEquals(
+      "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-linux-aarch64-2.3.20.tar.gz",
+      url,
+    )
+  }
+
+  @Test
   fun konancSha256UrlIsTarGzUrlWithSha256Suffix() {
-    val url = konancSha256Url("2.1.0")
+    val url = konancSha256Url("2.1.0", "x86_64")
 
     assertEquals(
       "https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-native-prebuilt-linux-x86_64-2.1.0.tar.gz.sha256",

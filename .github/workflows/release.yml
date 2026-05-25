@@ -169,11 +169,73 @@ jobs:
       # emits both the tarball and .sha256. The KOLT env var points the
       # script at the prebuilt bootstrap kexe instead of its default
       # `build/release/kolt.kexe` lookup.
-      - name: Assemble tarball + sha256
+      - name: Assemble linux-x64 tarball + sha256
         run: |
           set -euo pipefail
           KOLT="$BOOTSTRAP_KOLT" \
             ./scripts/assemble-dist.sh
+
+      # Cross-compile kolt.kexe for linuxArm64 on this x64 runner.
+      # Requires arm64 dev libraries for cinterop (libcurl + libarchive).
+      # The daemon JARs are JVM (arch-independent) and are reused from the
+      # x64 dist assembled above.
+      - name: Install arm64 multiarch packages for cross-compilation
+        run: |
+          sudo dpkg --add-architecture arm64
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libcurl4-openssl-dev:arm64 \
+            libarchive-dev:arm64
+
+      - name: Cross-compile kolt.kexe for linux-arm64
+        run: |
+          set -euo pipefail
+          # Temporarily switch the build target to linuxArm64 so the bootstrap
+          # kolt invokes konanc with -target linux_arm64. The trap restores the
+          # original kolt.toml on ANY exit, so a failed build never leaves the
+          # working tree mutated for the assemble step that follows.
+          cp kolt.toml kolt.toml.x64
+          trap 'mv kolt.toml.x64 kolt.toml' EXIT
+          sed -i 's/^target = "linuxX64"/target = "linuxArm64"/' kolt.toml
+          # Fail loud if the substitution did not take (e.g. the target line was
+          # reformatted): otherwise we would silently ship an x64 binary as arm64.
+          grep -q '^target = "linuxArm64"' kolt.toml || {
+            echo "ERROR: failed to switch build target to linuxArm64 in kolt.toml" >&2
+            exit 1
+          }
+          "$BOOTSTRAP_KOLT" build --release
+          cp build/release/kolt.kexe /tmp/kolt-arm64.kexe
+          # The smoke job runs on x64 and cannot execute an arm64 binary, so this
+          # ELF-arch assertion is the only pre-publish gate that the artifact is
+          # actually aarch64.
+          file /tmp/kolt-arm64.kexe
+          file /tmp/kolt-arm64.kexe | grep -q 'aarch64' || {
+            echo "ERROR: expected an aarch64 ELF binary at /tmp/kolt-arm64.kexe" >&2
+            exit 1
+          }
+
+      - name: Assemble linux-arm64 tarball + sha256
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Gate 2 already asserts TAG == "v<kolt.toml version>", so derive the
+          # version from the tag rather than re-parsing kolt.toml (which carries
+          # multiple `version =` lines across daemon subprojects).
+          VERSION="${TAG#v}"
+          X64_DIST="dist/kolt-${VERSION}-linux-x64"
+          ARM64_DIST="dist/kolt-${VERSION}-linux-arm64"
+
+          # Copy x64 dist (JVM daemon jars, argfiles, BTA impl, VERSION) and
+          # replace only the architecture-specific binary.
+          cp -r "$X64_DIST" "$ARM64_DIST"
+          cp /tmp/kolt-arm64.kexe "$ARM64_DIST/bin/kolt"
+          chmod +x "$ARM64_DIST/bin/kolt"
+
+          ARM64_TARBALL="dist/kolt-${VERSION}-linux-arm64.tar.gz"
+          tar czf "$ARM64_TARBALL" -C dist "kolt-${VERSION}-linux-arm64"
+          (cd dist && sha256sum "kolt-${VERSION}-linux-arm64.tar.gz" > "kolt-${VERSION}-linux-arm64.tar.gz.sha256")
+          echo "assembled $ARM64_TARBALL"
 
       - name: Publish to GitHub Release
         if: github.event_name == 'push' || !inputs.dry_run
@@ -183,8 +245,8 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
-          TARBALL="dist/kolt-${VERSION}-linux-x64.tar.gz"
-          SHA="${TARBALL}.sha256"
+          X64_TARBALL="dist/kolt-${VERSION}-linux-x64.tar.gz"
+          ARM64_TARBALL="dist/kolt-${VERSION}-linux-arm64.tar.gz"
 
           PRERELEASE_FLAG=""
           case "$TAG" in
@@ -203,8 +265,10 @@ jobs:
             --title "$TAG" \
             --notes-file "$NOTES_FILE" \
             $PRERELEASE_FLAG \
-            "$TARBALL" \
-            "$SHA"
+            "$X64_TARBALL" \
+            "${X64_TARBALL}.sha256" \
+            "$ARM64_TARBALL" \
+            "${ARM64_TARBALL}.sha256"
 
   smoke:
     name: Smoke

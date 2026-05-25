@@ -49,7 +49,6 @@ Pre-1.0 (current: v0.21.0). Breaking changes are expected and explicitly permitt
 kolt does not ship migration shims or legacy probes for its own earlier versions —
 v1.0 is the first stability anchor.
 
-Scope gaps tracked toward v1.0 include library packaging / `kolt publish`, macOS and
-linuxArm64 targets, private repositories, multi-module projects, and mixed Kotlin/Java
-sources. Development uses Kiro-style spec-driven workflow (`.kiro/specs/`) against
+Scope gaps tracked toward v1.0 include macOS and linuxArm64 targets, private
+repositories, multi-module projects, and mixed Kotlin/Java sources. Development uses Kiro-style spec-driven workflow (`.kiro/specs/`) against
 persistent steering (`.kiro/steering/`).

@@ -44,14 +44,25 @@ import platform.posix.uname
 import platform.posix.utsname
 
 // Single source of truth for the (sysname, machine) pair the platform gate
-// checks. Defaults to `uname(2)`; the seam exists so a macOS / linuxArm64
-// port can swap the assertion and tests can drive the non-Linux branch.
+// checks. Defaults to `uname(2)`; the seam exists so tests can drive any
+// platform branch without running on the real hardware.
 @OptIn(ExperimentalForeignApi::class)
 private fun hostUname(): Pair<String, String> = memScoped {
   val buf = alloc<utsname>()
   if (uname(buf.ptr) != 0) return@memScoped "unknown" to "unknown"
   buf.sysname.toKString() to buf.machine.toKString()
 }
+
+// Maps (sysname, machine) to the kolt release platform label, or null if the
+// host is unsupported. `amd64` is accepted as an alias for `x86_64` because
+// some kernels report it instead.
+internal fun koltReleasePlatform(sysname: String, machine: String): String? =
+  when {
+    sysname != "Linux" -> null
+    machine == "x86_64" || machine == "amd64" -> "linux-x64"
+    machine == "aarch64" -> "linux-arm64"
+    else -> null
+  }
 
 class SelfUpdater(
   private val releases: GithubReleasesClient,
@@ -76,7 +87,7 @@ class SelfUpdater(
   // compare. No layout probe, no staging, no symlink — those belong to the
   // write-bearing update() path only.
   fun check(): Result<CheckOutcome, SelfUpdateError> {
-    ensureLinuxX64().getError()?.let {
+    ensureLinuxPlatform().getError()?.let {
       return Err(it)
     }
 
@@ -102,9 +113,10 @@ class SelfUpdater(
   // without touching GitHub or disk. Only once a strictly newer stable
   // release is confirmed does the staged download/verify/extract/swap run.
   fun update(): Result<UpdateOutcome, SelfUpdateError> {
-    ensureLinuxX64().getError()?.let {
-      return Err(it)
-    }
+    val platform =
+      ensureLinuxPlatform().getOrElse {
+        return Err(it)
+      }
     val layout =
       detectLayout().getOrElse {
         return Err(it)
@@ -128,7 +140,7 @@ class SelfUpdater(
       return Ok(UpdateOutcome.NoOp(current = currentVersion))
     }
 
-    return runStaged(layout, release, latest)
+    return runStaged(layout, release, latest, platform)
   }
 
   // Download → verify → extract → place → swap, all inside this process's
@@ -144,8 +156,9 @@ class SelfUpdater(
     layout: Layout,
     release: LatestRelease,
     newVersion: String,
+    platform: String,
   ): Result<UpdateOutcome, SelfUpdateError> {
-    val tarballName = "kolt-$newVersion-linux-x64.tar.gz"
+    val tarballName = "kolt-$newVersion-$platform.tar.gz"
     val sha256Name = "$tarballName.sha256"
 
     val tarballUrl =
@@ -198,10 +211,10 @@ class SelfUpdater(
       return Err(SelfUpdateError.Extract(it.message))
     }
 
-    // The release tarball wraps its content in a `kolt-<ver>-linux-x64/`
+    // The release tarball wraps its content in a `kolt-<ver>-<platform>/`
     // directory (assemble-dist.sh / install.sh contract); when that wrapper
     // is absent the extraction root itself is the payload.
-    val wrapper = "$extractDir/kolt-$newVersion-linux-x64"
+    val wrapper = "$extractDir/kolt-$newVersion-$platform"
     val payloadDir = if (fileExists(wrapper)) wrapper else extractDir
     val newInstallDir = "${layout.shareRoot}/$newVersion"
     removeDirectoryRecursive(newInstallDir)
@@ -267,13 +280,13 @@ class SelfUpdater(
     return firstLine.trim().split(Regex("\\s+")).firstOrNull()?.takeIf { it.isNotEmpty() }
   }
 
-  // Wide assertion: linuxX64 is the only build target today. The `amd64`
-  // alias is accepted because some kernels report it instead of `x86_64`.
-  internal fun ensureLinuxX64(): Result<Unit, SelfUpdateError> {
+  // Returns the kolt release platform string for the current host, or an error
+  // if the host is not a supported Linux architecture.
+  internal fun ensureLinuxPlatform(): Result<String, SelfUpdateError> {
     val (sysname, machine) = uname()
-    val supported = sysname == "Linux" && (machine == "x86_64" || machine == "amd64")
-    return if (supported) {
-      Ok(Unit)
+    val platform = koltReleasePlatform(sysname, machine)
+    return if (platform != null) {
+      Ok(platform)
     } else {
       Err(SelfUpdateError.Platform(sysname = sysname, machine = machine))
     }

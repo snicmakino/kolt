@@ -163,6 +163,46 @@ class SelfUpdaterUpdateTest {
     }
   }
 
+  // On arm64 (uname machine = "aarch64"), update must fetch linux-arm64 tarball
+  // and install it successfully.
+  @Test
+  fun updateOnArm64DownloadsArm64Tarball() {
+    remove(tempPath())
+    val home = tempHome()
+    removeDirectoryRecursive(home)
+    val release = GithubReleasesFixture.buildRelease(version = "0.21.0", arch = "arm64")
+    val json =
+      GithubReleasesFixture.releasesLatestJson(
+        version = "0.21.0",
+        assetBaseUrl = "https://example.test/dl",
+        arch = "arm64",
+      )
+    try {
+      installInstallerLayout(home, "0.20.0")
+      val arm64Updater =
+        SelfUpdater(
+          releases = releasesClient(json),
+          home = home,
+          currentVersion = "0.20.0",
+          downloader = fixtureDownloader(release),
+          uname = { "Linux" to "aarch64" },
+          out = {},
+          releasesUrl = "https://example.test/releases/latest",
+        )
+      val outcome = arm64Updater.update().getOrElse { fail("arm64 update should succeed: $it") }
+      assertIs<UpdateOutcome.Switched>(outcome)
+      assertEquals("0.21.0", (outcome as UpdateOutcome.Switched).to)
+      assertTrue(
+        fileExists("$home/.local/share/kolt/0.21.0/bin/kolt"),
+        "arm64 update must place new version at shareRoot/0.21.0/bin/kolt",
+      )
+    } finally {
+      remove(tempPath())
+      removeDirectoryRecursive(home)
+      removeDirectoryRecursive(release.workDir)
+    }
+  }
+
   // Req 3.2: latest == current is a no-op. The outcome is NoOp, the bin
   // symlink and version dirs are untouched, and no staging dir is created.
   @Test
