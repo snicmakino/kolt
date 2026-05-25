@@ -1,5 +1,6 @@
 package kolt.build
 
+import kolt.config.BuildTargetConfig
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -718,5 +719,129 @@ class BuilderTest {
     assertTrue(cmd.args.contains("-opt"))
     assertFalse(cmd.args.contains("-g"))
     assertEquals("build/release/my-app-test.kexe", cmd.outputPath)
+  }
+
+  // A split config: common src/commonMain plus per-target leaves. Active target
+  // linuxX64 contributes src/linuxMain; non-active macosArm64's src/darwinMain
+  // must never enter the Stage 1 klib compile (ADR 0035 §3/§4).
+  private fun splitConfig(target: String = "linuxX64") =
+    testConfig(
+      sources = listOf("src/commonMain"),
+      testSources = listOf("test/commonTest"),
+      target = target,
+      targets =
+        mapOf(
+          "linuxX64" to BuildTargetConfig(sources = listOf("src/linuxMain")),
+          "macosArm64" to BuildTargetConfig(sources = listOf("src/darwinMain")),
+        ),
+    )
+
+  @Test
+  fun nativeLibraryCommandSplitAddsMpFlagsCommonSourcesAndActiveLeaf() {
+    val cmd = nativeLibraryCommand(splitConfig())
+
+    assertEquals(
+      listOf(
+        "konanc",
+        "-target",
+        "linux_x64",
+        "src/commonMain",
+        "src/linuxMain",
+        "-p",
+        "library",
+        "-nopack",
+        "-o",
+        "build/debug/my-app-klib",
+        "-Xmulti-platform",
+        "-Xcommon-sources=src/commonMain",
+      ),
+      cmd.args,
+    )
+  }
+
+  @Test
+  fun nativeLibraryCommandSplitExcludesNonActiveLeaf() {
+    val cmd = nativeLibraryCommand(splitConfig())
+
+    assertFalse(cmd.args.contains("src/darwinMain"))
+  }
+
+  @Test
+  fun nativeTestLibraryCommandSplitAddsMpFlagsCommonSourcesAndActiveLeaf() {
+    val cmd = nativeTestLibraryCommand(splitConfig())
+
+    assertEquals(
+      listOf(
+        "konanc",
+        "-target",
+        "linux_x64",
+        "src/commonMain",
+        "src/linuxMain",
+        "test/commonTest",
+        "-p",
+        "library",
+        "-nopack",
+        "-o",
+        "build/debug/my-app-test-klib",
+        "-Xmulti-platform",
+        "-Xcommon-sources=src/commonMain",
+      ),
+      cmd.args,
+    )
+  }
+
+  @Test
+  fun nativeTestLibraryCommandSplitExcludesNonActiveLeaf() {
+    val cmd = nativeTestLibraryCommand(splitConfig())
+
+    assertFalse(cmd.args.contains("src/darwinMain"))
+  }
+
+  // Non-split projects must compile with byte-identical args to before ADR 0035:
+  // no -Xmulti-platform, no -Xcommon-sources, and the free sources are exactly
+  // [build] sources / + testSources.
+  @Test
+  fun nativeLibraryCommandNonSplitIsByteIdentical() {
+    val cmd = nativeLibraryCommand(testConfig(target = "linuxX64"))
+
+    assertEquals(
+      listOf(
+        "konanc",
+        "-target",
+        "linux_x64",
+        "src",
+        "-p",
+        "library",
+        "-nopack",
+        "-o",
+        "build/debug/my-app-klib",
+      ),
+      cmd.args,
+    )
+    assertFalse(cmd.args.contains("-Xmulti-platform"))
+    assertFalse(cmd.args.any { it.startsWith("-Xcommon-sources") })
+  }
+
+  @Test
+  fun nativeTestLibraryCommandNonSplitIsByteIdentical() {
+    val cmd = nativeTestLibraryCommand(testConfig(target = "linuxX64"))
+
+    assertEquals(
+      listOf(
+        "konanc",
+        "-target",
+        "linux_x64",
+        "src",
+        "test",
+        "-p",
+        "library",
+        "-nopack",
+        "-o",
+        "build/debug/my-app-test-klib",
+      ),
+      cmd.args,
+    )
+    assertFalse(cmd.args.contains("-Xmulti-platform"))
+    assertFalse(cmd.args.any { it.startsWith("-Xcommon-sources") })
   }
 }

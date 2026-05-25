@@ -135,7 +135,7 @@ internal fun nativeLibraryCommand(
     add(konancPath ?: "konanc")
     add("-target")
     add(nativeTarget)
-    addAll(config.build.sources)
+    addAll(effectiveSourceDirs(config))
     add("-p")
     add("library")
     add("-nopack")
@@ -145,6 +145,10 @@ internal fun nativeLibraryCommand(
     }
     add("-o")
     add(outputBase)
+    if (isPlatformSplit(config)) {
+      add("-Xmulti-platform")
+      addAll(commonSourceArgs(config))
+    }
     addAll(languageVersionArgs(config))
     addAll(pluginArgs)
   }
@@ -203,7 +207,7 @@ internal fun nativeTestLibraryCommand(
     add(konancPath ?: "konanc")
     add("-target")
     add(nativeTarget)
-    addAll(config.build.sources)
+    addAll(effectiveSourceDirs(config))
     addAll(config.build.testSources)
     add("-p")
     add("library")
@@ -214,6 +218,10 @@ internal fun nativeTestLibraryCommand(
     }
     add("-o")
     add(outputBase)
+    if (isPlatformSplit(config)) {
+      add("-Xmulti-platform")
+      addAll(commonSourceArgs(config))
+    }
     addAll(languageVersionArgs(config))
     addAll(pluginArgs)
   }
