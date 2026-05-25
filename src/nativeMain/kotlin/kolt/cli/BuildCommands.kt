@@ -38,6 +38,12 @@ import platform.posix.getenv
 
 internal const val KOLT_TOML = "kolt.toml"
 
+// The source-mtime cache input for build/test state. Routed through
+// effectiveSourceDirs (common + active leaf) so a non-active leaf's changes
+// never enter the cache key and selected sources always do (ADR 0035 §3).
+internal fun sourcesNewestMtimeForCache(config: KoltConfig): Long =
+  newestMtime(effectiveSourceDirs(config))
+
 // `classpath` is the main closure, `testClasspath` is main ∪ test. The
 // split lets doRun / watch-run launch against main-only while doTest
 // compiles and runs against the union without a second resolver walk.
@@ -432,7 +438,7 @@ private fun doBuildInner(
   val currentState =
     BuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       classesDirMtime = if (fileExists(CLASSES_DIR)) newestMtimeAll(CLASSES_DIR) else null,
       lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
       resourcesNewestMtime =
@@ -662,7 +668,7 @@ private fun doNativeBuildInner(
   val currentState =
     BuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       classesDirMtime = if (fileExists(artifactPath)) fileMtime(artifactPath) else null,
       lockfileMtime = null,
       resourcesNewestMtime = null,
@@ -1095,7 +1101,7 @@ private fun doTestInner(
   val currentState =
     TestBuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       testSourcesNewestMtime = newestMtime(existingTestSources),
       testArtifactMtime =
         if (fileExists(TEST_CLASSES_DIR)) newestMtimeAll(TEST_CLASSES_DIR) else null,
@@ -1287,7 +1293,7 @@ private fun doNativeTest(
   val currentState =
     TestBuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       testSourcesNewestMtime = newestMtime(existingTestSources),
       testArtifactMtime = if (fileExists(testKexePath)) fileMtime(testKexePath) else null,
       defNewestMtime = newestDefMtime(config),

@@ -22,7 +22,7 @@
   - _Requirements: 2.1, 3.2, 4.1_
   - _Boundary: Builder（native command 関数）_
   - _Depends: 2_
-- [ ] 3.2 (P) 全 newestMtime キャッシュ入力を effective dirs に統一
+- [x] 3.2 (P) 全 newestMtime キャッシュ入力を effective dirs に統一
   - RED を先に書く: 非 active leaf の `.kt` 変更で再ビルドしない、共有/active leaf 変更で再ビルドする。synthetic epoch mtime を使う（WSL2 9p では plain touch がキャッシュ無効化に失敗するため）。
   - 4 箇所（JVM build / native build / JVM test / native test）の `newestMtime(config.build.sources)` を `newestMtime(effectiveSourceDirs(config))` に統一。`testSourcesNewestMtime` は per-target 非対象なので `config.build.testSources` ベースのまま。
   - 観測: build/test cache テストが split project で緑、実 build dir の mtime/diff で再ビルド有無を確認。
