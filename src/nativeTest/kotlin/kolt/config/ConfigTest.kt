@@ -4,7 +4,6 @@ import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -359,7 +358,7 @@ class ConfigTest {
   }
 
   @Test
-  fun parseConfigWithSingleTargetTableDesugars() {
+  fun scalarTargetAndMultipleTargetTablesCoexistAndParse() {
     val toml =
       """
             name = "my-app"
@@ -369,19 +368,27 @@ class ConfigTest {
             version = "2.1.0"
 
             [build]
+            target = "linuxX64"
             main = "com.example.main"
-            sources = ["src"]
+            sources = ["src/commonMain/kotlin"]
 
             [build.targets.linuxX64]
+            sources = ["src/linuxMain/kotlin"]
+
+            [build.targets.macosArm64]
+            sources = ["src/darwinMain/kotlin"]
         """
         .trimIndent()
 
     val config = assertNotNull(parseConfig(toml).get())
     assertEquals("linuxX64", config.build.target)
+    assertEquals(setOf("linuxX64", "macosArm64"), config.build.targets.keys)
+    assertEquals(listOf("src/linuxMain/kotlin"), config.build.targets["linuxX64"]?.sources)
+    assertEquals(listOf("src/darwinMain/kotlin"), config.build.targets["macosArm64"]?.sources)
   }
 
   @Test
-  fun parseConfigWithSingleJvmTargetTableDesugars() {
+  fun activeTargetTableSourcesAreRetrievable() {
     val toml =
       """
             name = "my-app"
@@ -391,19 +398,21 @@ class ConfigTest {
             version = "2.1.0"
 
             [build]
+            target = "linuxX64"
             main = "com.example.main"
-            sources = ["src"]
+            sources = ["src/commonMain/kotlin"]
 
-            [build.targets.jvm]
+            [build.targets.linuxX64]
+            sources = ["src/linuxMain/kotlin"]
         """
         .trimIndent()
 
     val config = assertNotNull(parseConfig(toml).get())
-    assertEquals("jvm", config.build.target)
+    assertEquals(listOf("src/linuxMain/kotlin"), config.build.targets[config.build.target]?.sources)
   }
 
   @Test
-  fun multipleTargetTablesRejectedAsMultiTargetNotYetImplemented() {
+  fun targetTablesWithoutScalarTargetIsHardError() {
     val toml =
       """
             name = "my-app"
@@ -414,39 +423,10 @@ class ConfigTest {
 
             [build]
             main = "com.example.main"
-            sources = ["src"]
-
-            [build.targets.jvm]
-            [build.targets.linuxX64]
-        """
-        .trimIndent()
-
-    val result = parseConfig(toml)
-
-    assertNull(result.get())
-    val error = assertIs<ConfigError.ParseFailed>(result.getError())
-    assertTrue(
-      error.message.contains("multi-target") && error.message.contains("not yet implemented"),
-      "expected multi-target rejection, got: ${error.message}",
-    )
-  }
-
-  @Test
-  fun scalarTargetAndTargetTableTogetherIsSchemaError() {
-    val toml =
-      """
-            name = "my-app"
-            version = "0.1.0"
-
-            [kotlin]
-            version = "2.1.0"
-
-            [build]
-            target = "jvm"
-            main = "com.example.main"
-            sources = ["src"]
+            sources = ["src/commonMain/kotlin"]
 
             [build.targets.linuxX64]
+            sources = ["src/linuxMain/kotlin"]
         """
         .trimIndent()
 
@@ -454,14 +434,11 @@ class ConfigTest {
 
     assertNull(result.get())
     val error = assertIs<ConfigError.ParseFailed>(result.getError())
-    assertTrue(
-      error.message.contains("[build] target") && error.message.contains("[build.targets"),
-      "expected mutual-exclusion error, got: ${error.message}",
-    )
+    assertEquals("[build] target is required", error.message)
   }
 
   @Test
-  fun emptyBuildTargetsTableWithoutScalarReportsTargetRequired() {
+  fun invalidTargetTableKeyYieldsParseFailed() {
     val toml =
       """
             name = "my-app"
@@ -471,61 +448,12 @@ class ConfigTest {
             version = "2.1.0"
 
             [build]
+            target = "linuxX64"
             main = "com.example.main"
-            sources = ["src"]
-
-            [build.targets]
-        """
-        .trimIndent()
-
-    val result = parseConfig(toml)
-
-    assertNull(result.get())
-    val error = assertIs<ConfigError.ParseFailed>(result.getError())
-    assertTrue(error.message.contains("target"), "missing 'target' in: ${error.message}")
-    assertFalse(
-      error.message.contains("multi-target"),
-      "should not report multi-target for empty table, got: ${error.message}",
-    )
-  }
-
-  @Test
-  fun parseConfigWithQuotedTargetTableKeyDesugars() {
-    val toml =
-      """
-            name = "my-app"
-            version = "0.1.0"
-
-            [kotlin]
-            version = "2.1.0"
-
-            [build]
-            main = "com.example.main"
-            sources = ["src"]
-
-            [build.targets."linuxX64"]
-        """
-        .trimIndent()
-
-    val config = assertNotNull(parseConfig(toml).get())
-    assertEquals("linuxX64", config.build.target)
-  }
-
-  @Test
-  fun bogusTargetTableKeyFallsThroughToTargetValidation() {
-    val toml =
-      """
-            name = "my-app"
-            version = "0.1.0"
-
-            [kotlin]
-            version = "2.1.0"
-
-            [build]
-            main = "com.example.main"
-            sources = ["src"]
+            sources = ["src/commonMain/kotlin"]
 
             [build.targets.wasm]
+            sources = ["src/wasmMain/kotlin"]
         """
         .trimIndent()
 
@@ -537,7 +465,7 @@ class ConfigTest {
   }
 
   @Test
-  fun nativeInTargetTableIsRejectedAsInvalid() {
+  fun quotedTargetTableKeyIsValidatedAndRetained() {
     val toml =
       """
             name = "my-app"
@@ -547,18 +475,44 @@ class ConfigTest {
             version = "2.1.0"
 
             [build]
+            target = "linuxX64"
             main = "com.example.main"
-            sources = ["src"]
+            sources = ["src/commonMain/kotlin"]
 
-            [build.targets.native]
+            [build.targets."linuxX64"]
+            sources = ["src/linuxMain/kotlin"]
         """
         .trimIndent()
 
-    val result = parseConfig(toml)
+    val config = assertNotNull(parseConfig(toml).get())
+    assertEquals(setOf("linuxX64"), config.build.targets.keys)
+    assertEquals(listOf("src/linuxMain/kotlin"), config.build.targets["linuxX64"]?.sources)
+  }
 
-    assertNull(result.get())
-    val error = assertIs<ConfigError.ParseFailed>(result.getError())
-    assertTrue(error.message.contains("native"), "missing 'native' in: ${error.message}")
+  @Test
+  fun configWithoutTargetTablesParsesUnchanged() {
+    val toml =
+      """
+            name = "my-app"
+            version = "0.1.0"
+
+            [kotlin]
+            version = "2.1.0"
+
+            [build]
+            target = "linuxX64"
+            main = "com.example.main"
+            sources = ["src"]
+        """
+        .trimIndent()
+
+    val config = assertNotNull(parseConfig(toml).get())
+    assertEquals("linuxX64", config.build.target)
+    assertEquals(listOf("src"), config.build.sources)
+    assertTrue(
+      config.build.targets.isEmpty(),
+      "expected no target tables, got: ${config.build.targets}",
+    )
   }
 
   @Test

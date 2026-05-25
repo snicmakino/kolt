@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- [ ] 1. Config: per-target `[build.targets.X] sources` の parse と検証
+- [x] 1. Config: per-target `[build.targets.X] sources` の parse と検証
   - RED を先に書く: `[build] target` + 複数 `[build.targets.X] sources` の併存が parse できる、active target の table sources を取得できる、不正な target 名で `ParseFailed`、scalar 無しで tables だけは「[build] target is required」ハードエラー、tables 無しの既存 kolt.toml が無変更で parse される。
   - `BuildTargetEntry` の `unused` を `sources: List<String>` に置換。public 型 `BuildTargetConfig(sources)` を追加し `BuildSection.targets: Map<String, BuildTargetConfig>` で公開。
   - `resolveEffectiveTarget` を改訂: scalar=active 選択子（必須）、tables は additive・複数可、各 key を `VALID_TARGETS` で検証。旧 scalar-XOR-tables / >1-table 拒否 / 1-table→scalar de-sugar のテストを新規則へ置換（削除でなく）。例外は投げず `ConfigError.ParseFailed`。
