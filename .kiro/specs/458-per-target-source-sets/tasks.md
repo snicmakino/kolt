@@ -38,7 +38,7 @@
   - _Boundary: BuildCommands（JVM compile）, Builder（checkCommand）_
   - _Depends: 3.1, 3.2_
 
-- [ ] 4. Validation: seam-proof 実通しビルド
+- [x] 4. Validation: seam-proof 実通しビルド
   - 共有に `expect fun`、linuxMain leaf に `actual fun` を置いた最小プロジェクトを linuxX64 で実ビルド（kolt の 2 段階: Stage 1 klib に MP フラグ → Stage 2 link）し、ビルド成功と生成バイナリの実行を確認。
   - actual 欠落版が例外/クラッシュでなく診断付き失敗になることを確認（2.2）。stub でなく実コンパイルを通す。
   - 観測: 統合テストが実コンパイルで緑、バイナリが期待出力を返す。actual 欠落版は失敗診断で停止。
