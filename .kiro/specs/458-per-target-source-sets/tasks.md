@@ -14,7 +14,7 @@
   - _Requirements: 1.1, 1.2, 1.4, 3.1_
   - _Depends: 1_
 
-- [ ] 3. ビルドコマンドへの配線
+- [x] 3. ビルドコマンドへの配線
 - [x] 3.1 (P) native Stage 1 コマンドへ effective dirs と gated MP フラグ
   - RED を先に書く: 分割時 `nativeLibraryCommand` / `nativeTestLibraryCommand` の引数に `-Xmulti-platform`・`-Xcommon-sources=<共有 dir>`・active leaf dir が含まれ、非 active leaf を含まない。非分割時は現行と byte 同一。
   - Stage 1（klib）の free ソース引数を `effectiveSourceDirs`（test は `+ testSources`）に。link stage（`nativeLinkCommand` / `nativeTestLinkCommand`）は無変更（konanc 2.0+ は MP lib 直接生成不可）。
