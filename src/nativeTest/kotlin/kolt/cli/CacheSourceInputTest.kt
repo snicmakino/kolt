@@ -8,10 +8,14 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.toKString
+import kotlinx.cinterop.usePinned
 import platform.posix.mkdir
+import platform.posix.mkdtemp
 import platform.posix.remove
 import platform.posix.rmdir
 import platform.posix.utimbuf
@@ -29,10 +33,18 @@ import platform.posix.utime
 @OptIn(ExperimentalForeignApi::class)
 class CacheSourceInputTest {
 
-  private val root = "/tmp/kolt_cache_source_input_test"
-  private val common = "$root/common"
-  private val activeLeaf = "$root/linuxMain"
-  private val nonActiveLeaf = "$root/darwinMain"
+  // Unique per-instance temp root (mkdtemp) so parallel test runs never share a
+  // path — a fixed /tmp dir let one run's @AfterTest delete another run's files
+  // and corrupt the mtime assertions.
+  private lateinit var root: String
+  private val common
+    get() = "$root/common"
+
+  private val activeLeaf
+    get() = "$root/linuxMain"
+
+  private val nonActiveLeaf
+    get() = "$root/darwinMain"
 
   private val commonMtime = 1_000_000L
   private val activeLeafMtime = 2_000_000L
@@ -50,7 +62,7 @@ class CacheSourceInputTest {
     )
 
   private fun setup() {
-    mkdir(root, 0b111_111_111.toUInt())
+    root = createTempDir("kolt-cache-source-input-")
     for (dir in listOf(common, activeLeaf, nonActiveLeaf)) {
       mkdir(dir, 0b111_111_111.toUInt())
     }
@@ -119,6 +131,15 @@ class CacheSourceInputTest {
       buf.actime = mtime
       buf.modtime = mtime
       utime(path, buf.ptr)
+    }
+  }
+
+  private fun createTempDir(prefix: String): String {
+    val template = "/tmp/${prefix}XXXXXX"
+    val buf = template.encodeToByteArray().copyOf(template.length + 1)
+    buf.usePinned { pinned ->
+      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
+      return result.toKString()
     }
   }
 }

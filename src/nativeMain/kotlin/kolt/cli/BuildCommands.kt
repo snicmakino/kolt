@@ -564,13 +564,16 @@ private fun doBuildInner(
   // does not honour CompileRequest.workingDir (ADR 0016 §3).
   //
   // The file-granular common set marks `[build] sources` as the common module
-  // for -Xcommon-sources. A subset of the free-arg files above (ADR 0035 §4);
-  // empty when not split so jvmMultiPlatformArgs adds nothing.
+  // for -Xcommon-sources. A subset of the free-arg files above (ADR 0035 §4).
+  // Skip the FS walk entirely when not split — jvmMultiPlatformArgs would drop
+  // the result anyway, and a large shared source tree shouldn't pay for it.
   val jvmCommonSourceFiles =
-    expandKotlinSources(commonSourceDirs(config).map { absolutise(it, cwd) }).getOrElse { err ->
-      eprintError("could not list Kotlin sources under ${err.path}")
-      return Err(EXIT_BUILD_ERROR)
-    }
+    if (isPlatformSplit(config))
+      expandKotlinSources(commonSourceDirs(config).map { absolutise(it, cwd) }).getOrElse { err ->
+        eprintError("could not list Kotlin sources under ${err.path}")
+        return Err(EXIT_BUILD_ERROR)
+      }
+    else emptyList()
   val request =
     CompileRequest(
       workingDir = cwd,

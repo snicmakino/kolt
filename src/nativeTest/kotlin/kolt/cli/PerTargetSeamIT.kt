@@ -146,7 +146,9 @@ class PerTargetSeamIT {
   // passing — the env gate already guarded the "do not run" path, so an
   // opted-in run really should have the binary.
   private fun locateKoltKexe(): String? {
-    val cwd = currentWorkingDir() ?: return null
+    val cwd =
+      currentWorkingDir()
+        ?: error("KOLT_SEAM_IT=1 but cannot determine the current working directory")
     val candidates = listOf("$cwd/build/debug/kolt.kexe", "$cwd/build/release/kolt.kexe")
     val found = candidates.firstOrNull { fileExists(it) }
     if (found == null) {
