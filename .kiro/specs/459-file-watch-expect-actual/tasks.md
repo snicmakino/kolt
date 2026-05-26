@@ -8,7 +8,7 @@
   - 観測可能な完了条件: `kolt build` / `kolt test` が非分割（MP フラグなし）のまま green で、seam 型と委譲ファクトリが存在する。
   - _Requirements: 1.1, 1.3, 3.1_
 
-- [ ] 1.2 WatchLoop を seam へ張り替え、inotify 結合をループから除去する
+- [x] 1.2 WatchLoop を seam へ張り替え、inotify 結合をループから除去する
   - `InotifyWatcher`/`InotifyEvent`/`InotifyError` 参照を `FileWatcher`/`WatchEvent`/`WatchError` に置換し、`createFileWatcher()` 経由で生成する。
   - `autoAddNewDirs` のマスク判定（`IN_CREATE`/`IN_ISDIR`）を `event.isCreate` / `event.isDirectory` に置換し、`platform.linux.IN_*` import を削除する。
   - `reportWatchError` の上限超過ヒントを `watchLimitHint()` 経由にし、汎用エラー文言の "inotify…" を "file watch…" に変更する。
@@ -48,3 +48,8 @@
   - 観測可能な完了条件: linuxX64 の build+test が green、watch スモーク（変更/削除/.toml）が従来通り、CI 経路が leaf split で破綻しない。
   - _Requirements: 3.2, 3.3, 5.3, 6.1_
   - _Depends: 2.1_
+
+## Implementation Notes
+- 検証は `./build/debug/kolt.kexe build` / `./build/debug/kolt.kexe test` を使う。PATH の `kolt` は 0.19.3 で per-target schema 非対応。
+- 新規/変更 `.kt` は commit 前に `scripts/fmt.sh`（引数なし）で整形すること。pre-commit hook が installed kolt の `kolt fmt --check` で未整形を弾く（task 1.1 で FileWatcherLinux.kt が一度弾かれた）。
+- task 1.2 carryover: common `reportWatchError` (WatchLoop.kt:108) の "inotify watch limit exceeded" プレフィックスは macOS でも走るため、task 3.1 で "file watch limit exceeded" に汎用化する（R4.3。hint は既に `watchLimitHint()` で platform 別）。
