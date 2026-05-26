@@ -22,7 +22,7 @@
   - _Requirements: 2.3, 3.2_
 
 - [ ] 2. Core: per-target split を有効化する（Linux actual + kolt.toml）
-- [ ] 2.1 inotify とアダプタを Linux leaf へ移し、ファクトリを expect/actual 化、kolt.toml に leaf を宣言する
+- [x] 2.1 inotify とアダプタを Linux leaf へ移し、ファクトリを expect/actual 化、kolt.toml に leaf を宣言する
   - `Inotify.kt`（`InotifyWatcher`/`InotifyEvent`/`InotifyError`/`DEFAULT_WATCH_MASK`）と `InotifyFileWatcher` を `src/linuxMain/kotlin/kolt/infra` へ移動する。唯一の編集は `EXCLUDED_DIRS` 定義除去（common へ移設済み、同 package のため import 追加不要）で `InotifyWatcher` 本体は無変更とする。
   - common の `createFileWatcher()` / `watchLimitHint()` を `expect fun` に変え、Linux `actual fun`（sysctl ヒント）を leaf に置く。
   - `kolt.toml` に `[build.targets.linuxX64]` / `[build.targets.linuxArm64]` → `src/linuxMain/kotlin`、`[build.targets.macosArm64]` / `[build.targets.macosX64]` → `src/darwinMain/kotlin` を追加し、空の `src/darwinMain/kotlin` を作成する。`[build] sources = ["src/nativeMain/kotlin"]` は維持する。

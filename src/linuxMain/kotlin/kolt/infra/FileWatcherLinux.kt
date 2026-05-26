@@ -40,8 +40,8 @@ private fun InotifyError.toWatchError(): WatchError =
     is InotifyError.ReadFailed -> WatchError.ReadFailed(errno)
   }
 
-fun createFileWatcher(): Result<FileWatcher, WatchError> =
+actual fun createFileWatcher(): Result<FileWatcher, WatchError> =
   InotifyWatcher.create().map { InotifyFileWatcher(it) }.mapError { it.toWatchError() }
 
-fun watchLimitHint(): String =
+actual fun watchLimitHint(): String =
   "hint: increase with: sudo sysctl -w fs.inotify.max_user_watches=65536"

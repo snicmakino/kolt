@@ -13,6 +13,18 @@ main = "kolt.cli.main"
 sources = ["src/nativeMain/kotlin"]
 test_sources = ["src/nativeTest/kotlin"]
 
+[build.targets.linuxX64]
+sources = ["src/linuxMain/kotlin"]
+
+[build.targets.linuxArm64]
+sources = ["src/linuxMain/kotlin"]
+
+[build.targets.macosArm64]
+sources = ["src/darwinMain/kotlin"]
+
+[build.targets.macosX64]
+sources = ["src/darwinMain/kotlin"]
+
 [dependencies]
 "org.jetbrains.kotlinx:kotlinx-serialization-json" = "1.7.3"
 "com.michael-bull.kotlin-result:kotlin-result" = "2.3.1"

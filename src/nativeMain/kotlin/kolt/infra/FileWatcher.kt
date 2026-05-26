@@ -32,3 +32,7 @@ interface FileWatcher {
 
   fun close()
 }
+
+expect fun createFileWatcher(): Result<FileWatcher, WatchError>
+
+expect fun watchLimitHint(): String
