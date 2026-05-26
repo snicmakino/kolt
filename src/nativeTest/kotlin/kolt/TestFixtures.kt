@@ -1,6 +1,7 @@
 package kolt
 
 import kolt.config.BuildSection
+import kolt.config.BuildTargetConfig
 import kolt.config.CinteropConfig
 import kolt.config.KoltConfig
 import kolt.config.KotlinSection
@@ -22,6 +23,7 @@ fun testConfig(
   cinterop: List<CinteropConfig> = emptyList(),
   kotlinVersion: String = "2.1.0",
   kotlinCompiler: String? = null,
+  targets: Map<String, BuildTargetConfig> = emptyMap(),
 ) =
   KoltConfig(
     name = name,
@@ -35,6 +37,7 @@ fun testConfig(
         main = "com.example.main",
         sources = sources,
         testSources = testSources,
+        targets = targets,
       ),
     dependencies = dependencies,
     testDependencies = testDependencies,

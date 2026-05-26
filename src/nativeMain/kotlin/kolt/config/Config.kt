@@ -95,10 +95,19 @@ data class BuildSection(
   @SerialName("test_sources") val testSources: List<String> = listOf("test"),
   val resources: List<String> = emptyList(),
   @SerialName("test_resources") val testResources: List<String> = emptyList(),
+  // Per-target leaf source dirs, keyed by target identifier (ADR 0035 §2).
+  // Additive to `sources`; the active target's entry augments the common set.
+  // @Transient because BuildTargetConfig is not @Serializable — ktoml decodes
+  // the wire shape into RawBuildSection.targets, and parseConfig lifts it here.
+  @Transient val targets: Map<String, BuildTargetConfig> = emptyMap(),
 )
 
-// Per-target fields deferred per ADR 0023 §3.
-@Serializable internal data class BuildTargetEntry(val unused: String? = null)
+// Per-target leaf declaration. ADR 0035 §5: only `sources` is admitted at v1;
+// per-target dependencies / cinterop / test_sources are rejected as unknown keys.
+data class BuildTargetConfig(val sources: List<String>)
+
+// Wire shape of a `[build.targets.X]` table (ADR 0035 §5: `sources` only).
+@Serializable internal data class BuildTargetEntry(val sources: List<String> = emptyList())
 
 @Serializable data class FmtSection(val style: String = "google")
 
@@ -977,36 +986,41 @@ private fun formatToolSectionParseError(err: ToolSectionParseError): String =
     is ToolSectionParseError.MissingCoords -> "[tools.${err.alias}]: 'coords' is required"
   }
 
-// ADR 0023 §3: scalar `[build] target = "X"` and `[build.targets.X]` are
-// mutually exclusive. Multi-target form is reserved — exactly one entry
-// is de-sugared into the scalar form, two or more are rejected.
+// ADR 0035 §2: the scalar `[build] target = "X"` is the required selector of
+// the single active target per invocation. `[build.targets.Y]` tables declare
+// additive per-target leaf sources and may coexist with the scalar; multiple
+// tables are allowed. This supersedes ADR 0023 §3's scalar-XOR-tables exclusion,
+// its ">1 table" rejection, and its "one table de-sugars to scalar" rule. A
+// config with tables but no scalar `target` is a hard error.
 private fun resolveEffectiveTarget(raw: RawBuildSection): Result<String, ConfigError> {
-  val scalar = raw.target
-  val tables = raw.targets?.mapKeys { (key, _) -> key.removeSurrounding("\"") }
-
-  if (scalar != null && !tables.isNullOrEmpty()) {
-    return Err(
-      ConfigError.ParseFailed(
-        "[build] target = \"...\" and [build.targets.X] cannot both be specified"
-      )
-    )
+  if (raw.target == null) {
+    return Err(ConfigError.ParseFailed("[build] target is required"))
   }
-  if (!tables.isNullOrEmpty()) {
-    if (tables.size > 1) {
+  return Ok(raw.target)
+}
+
+// Lifts the ktoml-decoded `[build.targets.X]` tables into the public
+// Map<String, BuildTargetConfig>. Keys are de-quoted and each must be a valid
+// target identifier (ADR 0035 §2 / R6.1) — an invalid key is a ParseFailed
+// rather than a silently-dropped table. Declaration order is preserved.
+private fun liftBuildTargets(
+  raw: Map<String, BuildTargetEntry>?
+): Result<Map<String, BuildTargetConfig>, ConfigError> {
+  if (raw == null) return Ok(emptyMap())
+  val out = LinkedHashMap<String, BuildTargetConfig>(raw.size)
+  for ((rawKey, entry) in raw) {
+    val key = rawKey.removeSurrounding("\"")
+    if (key !in VALID_TARGETS) {
       return Err(
         ConfigError.ParseFailed(
-          "multi-target builds are not yet implemented " +
-            "(found [build.targets]: ${tables.keys.joinToString(", ")}). " +
-            "Pick one target until multi-target ships."
+          "invalid [build.targets] key '$key' " +
+            "(valid targets: ${VALID_TARGETS.joinToString(", ")})"
         )
       )
     }
-    return Ok(tables.keys.first())
+    out[key] = BuildTargetConfig(sources = entry.sources)
   }
-  if (scalar == null) {
-    return Err(ConfigError.ParseFailed("[build] target is required"))
-  }
-  return Ok(scalar)
+  return Ok(out)
 }
 
 // `path` is the kolt.toml location the caller read `tomlString` from,
@@ -1077,6 +1091,10 @@ fun parseConfig(
     validateTarget(effectiveTarget).getError()?.let {
       return Err(it)
     }
+    val buildTargets =
+      liftBuildTargets(raw.build.targets).getOrElse {
+        return Err(it)
+      }
     raw.kotlin.compiler?.let { compiler ->
       if (compareVersions(compiler, raw.kotlin.version) < 0) {
         return Err(
@@ -1176,6 +1194,7 @@ fun parseConfig(
             testSources = raw.build.testSources,
             resources = raw.build.resources,
             testResources = raw.build.testResources,
+            targets = buildTargets,
           ),
         fmt = raw.fmt,
         dependencies = cleanedDeps,

@@ -38,6 +38,29 @@ import platform.posix.getenv
 
 internal const val KOLT_TOML = "kolt.toml"
 
+// The source-mtime cache input for build/test state. Routed through
+// effectiveSourceDirs (common + active leaf) so a non-active leaf's changes
+// never enter the cache key and selected sources always do (ADR 0035 §3).
+internal fun sourcesNewestMtimeForCache(config: KoltConfig): Long =
+  newestMtime(effectiveSourceDirs(config))
+
+// The split-gated multiplatform args for a JVM CompileRequest. The JVM compile
+// passes FILES as free source args (expandKotlinSources), so -Xcommon-sources
+// must be file-granular and a subset of those files — built from the supplied
+// expanded common files, not the dir-based commonSourceArgs the native path
+// uses (ADR 0035 §4). Empty when not split, keeping the non-split args
+// byte-identical to before this change.
+internal fun jvmMultiPlatformArgs(
+  config: KoltConfig,
+  commonSourceFiles: List<String>,
+): List<String> =
+  if (isPlatformSplit(config))
+    buildList {
+      add("-Xmulti-platform")
+      addAll(commonSourceFiles.map { "-Xcommon-sources=$it" })
+    }
+  else emptyList()
+
 // `classpath` is the main closure, `testClasspath` is main ∪ test. The
 // split lets doRun / watch-run launch against main-only while doTest
 // compiles and runs against the union without a second resolver walk.
@@ -432,7 +455,7 @@ private fun doBuildInner(
   val currentState =
     BuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       classesDirMtime = if (fileExists(CLASSES_DIR)) newestMtimeAll(CLASSES_DIR) else null,
       lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
       resourcesNewestMtime =
@@ -539,6 +562,18 @@ private fun doBuildInner(
     )
   // Absolutise all paths: the daemon JVM persists across builds and
   // does not honour CompileRequest.workingDir (ADR 0016 §3).
+  //
+  // The file-granular common set marks `[build] sources` as the common module
+  // for -Xcommon-sources. A subset of the free-arg files above (ADR 0035 §4).
+  // Skip the FS walk entirely when not split — jvmMultiPlatformArgs would drop
+  // the result anyway, and a large shared source tree shouldn't pay for it.
+  val jvmCommonSourceFiles =
+    if (isPlatformSplit(config))
+      expandKotlinSources(commonSourceDirs(config).map { absolutise(it, cwd) }).getOrElse { err ->
+        eprintError("could not list Kotlin sources under ${err.path}")
+        return Err(EXIT_BUILD_ERROR)
+      }
+    else emptyList()
   val request =
     CompileRequest(
       workingDir = cwd,
@@ -549,9 +584,12 @@ private fun doBuildInner(
       classpath =
         if (mainClasspath.isNullOrEmpty()) emptyList()
         else mainClasspath.split(":").filter { it.isNotEmpty() },
-      // BTA requires individual .kt files, not directories (#117).
+      // BTA requires individual .kt files, not directories (#117). Sources are
+      // the effective set (common + active leaf) so a split JVM build compiles
+      // the same selection as the native path (ADR 0035 §3).
       sources =
-        expandKotlinSources(config.build.sources.map { absolutise(it, cwd) }).getOrElse { err ->
+        expandKotlinSources(effectiveSourceDirs(config).map { absolutise(it, cwd) }).getOrElse { err
+          ->
           eprintError("could not list Kotlin sources under ${err.path}")
           return Err(EXIT_BUILD_ERROR)
         },
@@ -561,6 +599,7 @@ private fun doBuildInner(
         buildList {
           add("-jvm-target")
           add(config.build.jvmTarget)
+          addAll(jvmMultiPlatformArgs(config, jvmCommonSourceFiles))
           addAll(pArgs)
         },
     )
@@ -662,7 +701,7 @@ private fun doNativeBuildInner(
   val currentState =
     BuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       classesDirMtime = if (fileExists(artifactPath)) fileMtime(artifactPath) else null,
       lockfileMtime = null,
       resourcesNewestMtime = null,
@@ -1095,7 +1134,7 @@ private fun doTestInner(
   val currentState =
     TestBuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       testSourcesNewestMtime = newestMtime(existingTestSources),
       testArtifactMtime =
         if (fileExists(TEST_CLASSES_DIR)) newestMtimeAll(TEST_CLASSES_DIR) else null,
@@ -1287,7 +1326,7 @@ private fun doNativeTest(
   val currentState =
     TestBuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = newestMtime(config.build.sources),
+      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
       testSourcesNewestMtime = newestMtime(existingTestSources),
       testArtifactMtime = if (fileExists(testKexePath)) fileMtime(testKexePath) else null,
       defNewestMtime = newestDefMtime(config),

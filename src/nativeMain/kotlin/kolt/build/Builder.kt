@@ -113,9 +113,17 @@ fun checkCommand(
     add("-cp")
     add(classpath)
   }
-  addAll(config.build.sources)
+  // Effective dirs (common + active leaf) so a split project checks the same
+  // selection it builds (ADR 0035 §3). checkCommand passes source DIRS as free
+  // args, so under a split the dir-granular commonSourceArgs matches that
+  // granularity (unlike the file-granular JVM compile path) (ADR 0035 §4).
+  addAll(effectiveSourceDirs(config))
   add("-jvm-target")
   add(config.build.jvmTarget)
+  if (isPlatformSplit(config)) {
+    add("-Xmulti-platform")
+    addAll(commonSourceArgs(config))
+  }
   addAll(languageVersionArgs(config))
   addAll(pluginArgs)
 }
@@ -135,7 +143,7 @@ internal fun nativeLibraryCommand(
     add(konancPath ?: "konanc")
     add("-target")
     add(nativeTarget)
-    addAll(config.build.sources)
+    addAll(effectiveSourceDirs(config))
     add("-p")
     add("library")
     add("-nopack")
@@ -145,6 +153,10 @@ internal fun nativeLibraryCommand(
     }
     add("-o")
     add(outputBase)
+    if (isPlatformSplit(config)) {
+      add("-Xmulti-platform")
+      addAll(commonSourceArgs(config))
+    }
     addAll(languageVersionArgs(config))
     addAll(pluginArgs)
   }
@@ -203,7 +215,7 @@ internal fun nativeTestLibraryCommand(
     add(konancPath ?: "konanc")
     add("-target")
     add(nativeTarget)
-    addAll(config.build.sources)
+    addAll(effectiveSourceDirs(config))
     addAll(config.build.testSources)
     add("-p")
     add("library")
@@ -214,6 +226,10 @@ internal fun nativeTestLibraryCommand(
     }
     add("-o")
     add(outputBase)
+    if (isPlatformSplit(config)) {
+      add("-Xmulti-platform")
+      addAll(commonSourceArgs(config))
+    }
     addAll(languageVersionArgs(config))
     addAll(pluginArgs)
   }
