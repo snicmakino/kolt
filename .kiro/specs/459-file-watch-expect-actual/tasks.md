@@ -1,7 +1,7 @@
 # Implementation Plan
 
 - [ ] 1. Foundation: 共通 watch seam を導入しループを張り替える（非分割のまま build green）
-- [ ] 1.1 中立 seam 型とインターフェースを common に新設し、inotify 委譲アダプタとファクトリを置く
+- [x] 1.1 中立 seam 型とインターフェースを common に新設し、inotify 委譲アダプタとファクトリを置く
   - common に `interface FileWatcher`、`WatchEvent`（wd / name / isCreate / isDirectory）、`sealed WatchError`、`EXCLUDED_DIRS` を定義する（`EXCLUDED_DIRS` は `Inotify.kt` の定義から移設）。
   - inotify を委譲する `InotifyFileWatcher`（`InotifyEvent(wd,mask,name)` → `WatchEvent(wd,name, isCreate=mask and IN_CREATE, isDirectory=mask and IN_ISDIR)`、`InotifyError` → `WatchError` の 1:1 写像）と、非 expect の `createFileWatcher()` / `watchLimitHint()` を common に置く（この段階ではすべて nativeMain に留め、split は有効化しない）。
   - `addWatch(path)` はマスク引数を取らず、アダプタ内部で `DEFAULT_WATCH_MASK` を適用する。
