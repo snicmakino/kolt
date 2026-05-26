@@ -15,7 +15,7 @@
   - 観測可能な完了条件: `WatchLoop.kt` が `platform.linux` シンボルを一切参照せず、`kolt build`/`kolt test` が green、`--watch` が `.kt` 変更で rebuild する。
   - _Requirements: 1.1, 1.2, 1.3, 2.3, 3.2_
 
-- [ ] 1.3 委譲アダプタのマスク→bool 写像とループの event 型をテストで固定する
+- [x] 1.3 委譲アダプタのマスク→bool 写像とループの event 型をテストで固定する
   - linux アダプタで tmp dir を `addWatchRecursive`、サブディレクトリ作成を poll し `isCreate && isDirectory && name` を検証する新規ユニットテストを追加する（写像の唯一の新規ロジックを catch）。
   - 既存 `WatchLoopTest.HasKoltTomlEventTest` の `InotifyEvent(wd,mask,name)` を `WatchEvent(wd,name,isCreate=false,isDirectory=false)` に置換し、アサーションは不変に保つ。
   - 観測可能な完了条件: 新規アダプタテストと更新後 `WatchLoopTest` を含め `kolt test` が green。
