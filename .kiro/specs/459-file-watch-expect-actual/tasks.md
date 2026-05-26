@@ -1,0 +1,50 @@
+# Implementation Plan
+
+- [ ] 1. Foundation: 共通 watch seam を導入しループを張り替える（非分割のまま build green）
+- [ ] 1.1 中立 seam 型とインターフェースを common に新設し、inotify 委譲アダプタとファクトリを置く
+  - common に `interface FileWatcher`、`WatchEvent`（wd / name / isCreate / isDirectory）、`sealed WatchError`、`EXCLUDED_DIRS` を定義する（`EXCLUDED_DIRS` は `Inotify.kt` の定義から移設）。
+  - inotify を委譲する `InotifyFileWatcher`（`InotifyEvent(wd,mask,name)` → `WatchEvent(wd,name, isCreate=mask and IN_CREATE, isDirectory=mask and IN_ISDIR)`、`InotifyError` → `WatchError` の 1:1 写像）と、非 expect の `createFileWatcher()` / `watchLimitHint()` を common に置く（この段階ではすべて nativeMain に留め、split は有効化しない）。
+  - `addWatch(path)` はマスク引数を取らず、アダプタ内部で `DEFAULT_WATCH_MASK` を適用する。
+  - 観測可能な完了条件: `kolt build` / `kolt test` が非分割（MP フラグなし）のまま green で、seam 型と委譲ファクトリが存在する。
+  - _Requirements: 1.1, 1.3, 3.1_
+
+- [ ] 1.2 WatchLoop を seam へ張り替え、inotify 結合をループから除去する
+  - `InotifyWatcher`/`InotifyEvent`/`InotifyError` 参照を `FileWatcher`/`WatchEvent`/`WatchError` に置換し、`createFileWatcher()` 経由で生成する。
+  - `autoAddNewDirs` のマスク判定（`IN_CREATE`/`IN_ISDIR`）を `event.isCreate` / `event.isDirectory` に置換し、`platform.linux.IN_*` import を削除する。
+  - `reportWatchError` の上限超過ヒントを `watchLimitHint()` 経由にし、汎用エラー文言の "inotify…" を "file watch…" に変更する。
+  - 観測可能な完了条件: `WatchLoop.kt` が `platform.linux` シンボルを一切参照せず、`kolt build`/`kolt test` が green、`--watch` が `.kt` 変更で rebuild する。
+  - _Requirements: 1.1, 1.2, 1.3, 2.3, 3.2_
+
+- [ ] 1.3 委譲アダプタのマスク→bool 写像とループの event 型をテストで固定する
+  - linux アダプタで tmp dir を `addWatchRecursive`、サブディレクトリ作成を poll し `isCreate && isDirectory && name` を検証する新規ユニットテストを追加する（写像の唯一の新規ロジックを catch）。
+  - 既存 `WatchLoopTest.HasKoltTomlEventTest` の `InotifyEvent(wd,mask,name)` を `WatchEvent(wd,name,isCreate=false,isDirectory=false)` に置換し、アサーションは不変に保つ。
+  - 観測可能な完了条件: 新規アダプタテストと更新後 `WatchLoopTest` を含め `kolt test` が green。
+  - _Requirements: 2.3, 3.2_
+
+- [ ] 2. Core: per-target split を有効化する（Linux actual + kolt.toml）
+- [ ] 2.1 inotify とアダプタを Linux leaf へ移し、ファクトリを expect/actual 化、kolt.toml に leaf を宣言する
+  - `Inotify.kt`（`InotifyWatcher`/`InotifyEvent`/`InotifyError`/`DEFAULT_WATCH_MASK`）と `InotifyFileWatcher` を `src/linuxMain/kotlin/kolt/infra` へ移動する。唯一の編集は `EXCLUDED_DIRS` 定義除去（common へ移設済み、同 package のため import 追加不要）で `InotifyWatcher` 本体は無変更とする。
+  - common の `createFileWatcher()` / `watchLimitHint()` を `expect fun` に変え、Linux `actual fun`（sysctl ヒント）を leaf に置く。
+  - `kolt.toml` に `[build.targets.linuxX64]` / `[build.targets.linuxArm64]` → `src/linuxMain/kotlin`、`[build.targets.macosArm64]` / `[build.targets.macosX64]` → `src/darwinMain/kotlin` を追加し、空の `src/darwinMain/kotlin` を作成する。`[build] sources = ["src/nativeMain/kotlin"]` は維持する。
+  - 観測可能な完了条件: split が有効化され `-Xmulti-platform` が付与された状態で `kolt build`（linuxX64）が green、生成 `kolt.kexe` が起動し、`InotifyTest` が無変更で pass、`kolt test` が green。
+  - _Requirements: 1.1, 1.3, 2.1, 2.2, 2.3, 3.1, 3.3, 5.1, 5.2, 5.3_
+  - _Boundary: linux leaf, kolt.toml_
+
+- [ ] 3. Core: macOS kqueue actual を記述する（当ホストでは未コンパイル）
+- [ ] 3.1 kqueue による macOS FileWatcher actual を `src/darwinMain` に実装する
+  - `actual fun createFileWatcher()`（`kqueue()`）/ `actual fun watchLimitHint()`（ulimit ヒント）と kqueue watcher を実装する: dir は `O_EVTONLY|O_DIRECTORY`、レギュラーファイルは `O_EVTONLY` で開き `EVFILT_VNODE`（`NOTE_WRITE|NOTE_DELETE|NOTE_RENAME|NOTE_EXTEND`）を登録する。
+  - `addWatch(path)`（非再帰、"." 用）は dir-fd に加え直下レギュラーファイルの file-fd も登録し、`addWatchRecursive(dir)` は `EXCLUDED_DIRS` 除外で walk して各 dir-fd + 配下ファイル fd を登録する。
+  - `pollEvents(timeoutMs)` は `kevent` をタイムアウト付きで呼び、dir の NOTE_WRITE で再スキャン差分を取り、**追加** name を `isCreate=true`・**削除/改名で消えた** name を `isCreate=false` で emit（inotify の IN_DELETE/IN_MOVED 相当）、file の NOTE_WRITE は親 dir の wd + basename で emit する。ループへ露出する `WatchEvent.wd` は常に dir の wd とする（file id を漏らさない）。fd 上限超過は `WatchError.WatchLimitExceeded` に写像する。
+  - 観測可能な完了条件: darwin actual ソースが seam 全面を実装し、削除/改名 emit・親 dir wd 不変条件・"." 直下 kolt.toml の file-fd 登録がコードに存在しレビュー済み。実コンパイル/動作検証は #82 macOS CI に委ねる。
+  - _Requirements: 2.1, 2.2, 2.3, 4.1, 4.2, 4.3, 6.2_
+  - _Boundary: darwin leaf_
+  - _Depends: 2.1_
+
+- [ ] 4. Validation: self-host build/test・CI 配線・watch スモークを確認する
+- [ ] 4.1 split 有効化後の linux green と watch 等価性、CI 互換性を検証する
+  - linuxX64 で `kolt build` + `kolt test` を実行し、split 有効（MP フラグ付与）で green を確認する。
+  - `--watch` スモーク: 監視下の `.kt` 変更で rebuild、`kolt.toml` 変更で reload、`.kt` 削除で rebuild が起きること（Linux 挙動の維持）を確認する。
+  - リポジトリと `.github/workflows/` を grep し、`src/nativeMain` のハードコード前提がないこと、`release.yml` の linuxArm64 `sed` 後に linuxMain leaf が拾われること、`unit-tests.yml` のジョブが leaf split で壊れないことを確認する。
+  - 観測可能な完了条件: linuxX64 の build+test が green、watch スモーク（変更/削除/.toml）が従来通り、CI 経路が leaf split で破綻しない。
+  - _Requirements: 3.2, 3.3, 5.3, 6.1_
+  - _Depends: 2.1_
