@@ -16,12 +16,10 @@ name: macOS build (seed)
 #   seed (macOS)    — cinterop (needs the Apple SDK) + the 2-stage konanc build.
 
 on:
+  # Manual only: this is an informational verification harness, not a gate.
+  # Running it auto on push/PR would paint unrelated branches red until the
+  # macOS source compiles. Dispatch it from the Actions tab on demand.
   workflow_dispatch:
-  # Iteration trigger while the seed is being brought up on this feature
-  # branch. workflow_dispatch alone is not usable until the workflow lands on
-  # the default branch. Drop this push trigger before merge.
-  push:
-    branches: [463/macos-ci-seed]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
