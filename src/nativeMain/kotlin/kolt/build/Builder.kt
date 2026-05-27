@@ -280,7 +280,7 @@ fun cinteropCommand(
   outputDir: String = BUILD_DIR,
   jdkMajorVersion: Int? = null,
 ): BuildCommand {
-  val outputBase = "$outputDir/${entry.name}"
+  val outputBase = "$outputDir/$target/${entry.name}"
   val args = buildList {
     add(cinteropPath ?: "cinterop")
     if (jdkMajorVersion != null && jdkMajorVersion >= 23) {
@@ -301,16 +301,21 @@ fun cinteropCommand(
   return BuildCommand(args = args, outputPath = outputBase)
 }
 
-fun cinteropOutputKlibPath(entry: CinteropConfig, outputDir: String = BUILD_DIR): String =
-  "$outputDir/${entry.name}.klib"
+// Cinterop klibs are partitioned by target: a klib built for one target cannot
+// be reused for another, so building target A then switching to target B in the
+// same working dir must not clobber or reuse A's klib.
+fun cinteropOutputKlibPath(entry: CinteropConfig, target: String, outputDir: String = BUILD_DIR): String =
+  "$outputDir/$target/${entry.name}.klib"
 
-fun cinteropStampPath(entry: CinteropConfig, outputDir: String = BUILD_DIR): String =
-  "$outputDir/${entry.name}.klib.stamp"
+fun cinteropStampPath(entry: CinteropConfig, target: String, outputDir: String = BUILD_DIR): String =
+  "$outputDir/$target/${entry.name}.klib.stamp"
 
-// Includes kotlinVersion because klib format is not guaranteed compatible across versions.
-fun cinteropStamp(entry: CinteropConfig, defMtime: Long, kotlinVersion: String): String =
+// Includes kotlinVersion because klib format is not guaranteed compatible across
+// versions, and target because a klib built for one target is invalid for another.
+fun cinteropStamp(entry: CinteropConfig, target: String, defMtime: Long, kotlinVersion: String): String =
   buildString {
     append("kotlinVersion=").append(kotlinVersion).append('\n')
+    append("target=").append(target).append('\n')
     append("name=").append(entry.name).append('\n')
     append("def=").append(entry.def).append('\n')
     append("defMtime=").append(defMtime).append('\n')

@@ -900,12 +900,13 @@ private fun runCinterop(
   if (config.cinterop.isEmpty()) return Ok(emptyList())
   val managedCinteropBin = paths.cinteropBin(config.kotlin.effectiveCompiler)
   val cinteropEnv = if (javaHome != null) mapOf("JAVA_HOME" to javaHome) else emptyMap()
+  val target = config.build.target
   val klibs = mutableListOf<String>()
   for (entry in config.cinterop) {
-    val klibPath = cinteropOutputKlibPath(entry)
-    val stampPath = cinteropStampPath(entry)
+    val klibPath = cinteropOutputKlibPath(entry, target)
+    val stampPath = cinteropStampPath(entry, target)
     val defMtime = fileMtime(entry.def)
-    val currentStamp = defMtime?.let { cinteropStamp(entry, it, config.kotlin.effectiveCompiler) }
+    val currentStamp = defMtime?.let { cinteropStamp(entry, target, it, config.kotlin.effectiveCompiler) }
 
     if (currentStamp != null && fileExists(klibPath) && fileExists(stampPath)) {
       val previousStamp = readFileAsString(stampPath).get()
@@ -918,10 +919,14 @@ private fun runCinterop(
     val cmd =
       cinteropCommand(
         entry,
-        target = config.build.target,
+        target = target,
         cinteropPath = managedCinteropBin,
         jdkMajorVersion = jdkMajorVersion,
       )
+    ensureDirectoryRecursive(cmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
+      eprintError("could not create directory ${error.path}")
+      return Err(EXIT_BUILD_ERROR)
+    }
     println("generating cinterop klib for ${entry.name}...")
     executeCommand(cmd.args, cinteropEnv).getOrElse { error ->
       eprintError(formatProcessError(error, "cinterop (${entry.name})"))

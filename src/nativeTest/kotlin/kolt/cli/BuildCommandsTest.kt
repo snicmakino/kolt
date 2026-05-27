@@ -197,18 +197,18 @@ class CinteropNativeBuildIntegrationTest {
         target = config.build.target,
         cinteropPath = paths.cinteropBin(config.kotlin.effectiveCompiler),
       )
-    val klibPath = cinteropOutputKlibPath(libcurlEntry)
+    val klibPath = cinteropOutputKlibPath(libcurlEntry, target = config.build.target)
 
     assertEquals(paths.cinteropBin(config.kotlin.effectiveCompiler), cinteropCmd.args.first())
-    assertEquals("build/libcurl.klib", klibPath)
+    assertEquals("build/linuxX64/libcurl.klib", klibPath)
 
     val libraryCmd = nativeLibraryCommand(config, klibs = listOf(klibPath))
     val libLIdx = libraryCmd.args.indexOf("-l")
-    assertEquals("build/libcurl.klib", libraryCmd.args[libLIdx + 1])
+    assertEquals("build/linuxX64/libcurl.klib", libraryCmd.args[libLIdx + 1])
 
     val linkCmd = nativeLinkCommand(config, main = "com.example.main", klibs = listOf(klibPath))
     val linkLIdx = linkCmd.args.indexOf("-l")
-    assertEquals("build/libcurl.klib", linkCmd.args[linkLIdx + 1])
+    assertEquals("build/linuxX64/libcurl.klib", linkCmd.args[linkLIdx + 1])
     assertEquals("build/debug/myapp.kexe", linkCmd.outputPath)
   }
 
@@ -218,7 +218,7 @@ class CinteropNativeBuildIntegrationTest {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
     val cmd = cinteropCommand(entry, target = "linuxX64")
-    val klibPath = cinteropOutputKlibPath(entry)
+    val klibPath = cinteropOutputKlibPath(entry, target = "linuxX64")
 
     assertEquals("${cmd.outputPath}.klib", klibPath)
   }
@@ -229,14 +229,14 @@ class CinteropNativeBuildIntegrationTest {
     val libsslEntry = CinteropConfig(name = "libssl", def = "libssl.def")
     val config = testConfig(target = "linuxX64", cinterop = listOf(libcurlEntry, libsslEntry))
 
-    val klibPaths = config.cinterop.map { cinteropOutputKlibPath(it) }
-    assertEquals(listOf("build/libcurl.klib", "build/libssl.klib"), klibPaths)
+    val klibPaths = config.cinterop.map { cinteropOutputKlibPath(it, target = config.build.target) }
+    assertEquals(listOf("build/linuxX64/libcurl.klib", "build/linuxX64/libssl.klib"), klibPaths)
 
     val libraryCmd = nativeLibraryCommand(config, klibs = klibPaths)
     val lIndices = libraryCmd.args.indices.filter { libraryCmd.args[it] == "-l" }
     assertEquals(2, lIndices.size)
-    assertEquals("build/libcurl.klib", libraryCmd.args[lIndices[0] + 1])
-    assertEquals("build/libssl.klib", libraryCmd.args[lIndices[1] + 1])
+    assertEquals("build/linuxX64/libcurl.klib", libraryCmd.args[lIndices[0] + 1])
+    assertEquals("build/linuxX64/libssl.klib", libraryCmd.args[lIndices[1] + 1])
   }
 }
 
