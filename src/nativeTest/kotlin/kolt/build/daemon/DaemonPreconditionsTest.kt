@@ -6,6 +6,7 @@ import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kolt.config.KoltPaths
 import kolt.infra.DownloadError
+import kolt.infra.net.SUN_PATH_CAPACITY
 import kolt.resolve.RepositoryAttempt
 import kolt.resolve.RepositoryDownloadFailure
 import kolt.resolve.ResolveError

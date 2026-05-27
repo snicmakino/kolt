@@ -12,7 +12,6 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
-import platform.linux.sockaddr_un
 import platform.posix.AF_UNIX
 import platform.posix.EINTR
 import platform.posix.SHUT_WR
@@ -24,6 +23,7 @@ import platform.posix.shutdown
 import platform.posix.sockaddr
 import platform.posix.socket
 import platform.posix.strerror
+import un.sockaddr_un
 
 // Not thread-safe: concurrent close() can double-close the fd.
 class UnixSocket internal constructor(private val fd: Int) : AutoCloseable {

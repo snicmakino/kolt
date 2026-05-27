@@ -19,8 +19,8 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
-import platform.linux.sockaddr_un
 import platform.posix.*
+import un.sockaddr_un
 
 class DaemonReaperTest {
 

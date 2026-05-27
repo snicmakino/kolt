@@ -21,7 +21,6 @@ import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
-import platform.linux.sockaddr_un
 import platform.posix.AF_UNIX
 import platform.posix.ECONNABORTED
 import platform.posix.EINTR
@@ -42,6 +41,7 @@ import platform.posix.socket
 import platform.posix.stderr
 import platform.posix.strerror
 import platform.posix.unlink
+import un.sockaddr_un
 
 // Client must half-close write side via shutdownWrite() to signal request end.
 // Class-level opt-in: every method on UnixEchoServer touches cinterop,
