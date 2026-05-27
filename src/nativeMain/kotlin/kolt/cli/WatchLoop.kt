@@ -105,7 +105,7 @@ private fun setupWatches(watchDirs: List<String>, config: KoltConfig): WatchSetu
 private fun reportWatchError(err: WatchError) {
   when (err) {
     is WatchError.WatchLimitExceeded ->
-      eprintError("inotify watch limit exceeded on ${err.path}\n" + watchLimitHint())
+      eprintError("file watch limit exceeded on ${err.path}\n" + watchLimitHint())
     else -> eprintError("file watch failed: $err")
   }
 }

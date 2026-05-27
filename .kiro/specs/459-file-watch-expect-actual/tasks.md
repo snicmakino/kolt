@@ -31,7 +31,7 @@
   - _Boundary: linux leaf, kolt.toml_
 
 - [ ] 3. Core: macOS kqueue actual を記述する（当ホストでは未コンパイル）
-- [ ] 3.1 kqueue による macOS FileWatcher actual を `src/darwinMain` に実装する
+- [x] 3.1 kqueue による macOS FileWatcher actual を `src/darwinMain` に実装する
   - `actual fun createFileWatcher()`（`kqueue()`）/ `actual fun watchLimitHint()`（ulimit ヒント）と kqueue watcher を実装する: dir は `O_EVTONLY|O_DIRECTORY`、レギュラーファイルは `O_EVTONLY` で開き `EVFILT_VNODE`（`NOTE_WRITE|NOTE_DELETE|NOTE_RENAME|NOTE_EXTEND`）を登録する。
   - `addWatch(path)`（非再帰、"." 用）は dir-fd に加え直下レギュラーファイルの file-fd も登録し、`addWatchRecursive(dir)` は `EXCLUDED_DIRS` 除外で walk して各 dir-fd + 配下ファイル fd を登録する。
   - `pollEvents(timeoutMs)` は `kevent` をタイムアウト付きで呼び、dir の NOTE_WRITE で再スキャン差分を取り、**追加** name を `isCreate=true`・**削除/改名で消えた** name を `isCreate=false` で emit（inotify の IN_DELETE/IN_MOVED 相当）、file の NOTE_WRITE は親 dir の wd + basename で emit する。ループへ露出する `WatchEvent.wd` は常に dir の wd とする（file id を漏らさない）。fd 上限超過は `WatchError.WatchLimitExceeded` に写像する。
@@ -53,3 +53,4 @@
 - 検証は `./build/debug/kolt.kexe build` / `./build/debug/kolt.kexe test` を使う。PATH の `kolt` は 0.19.3 で per-target schema 非対応。
 - 新規/変更 `.kt` は commit 前に `scripts/fmt.sh`（引数なし）で整形すること。pre-commit hook が installed kolt の `kolt fmt --check` で未整形を弾く（task 1.1 で FileWatcherLinux.kt が一度弾かれた）。
 - task 1.2 carryover: common `reportWatchError` (WatchLoop.kt:108) の "inotify watch limit exceeded" プレフィックスは macOS でも走るため、task 3.1 で "file watch limit exceeded" に汎用化する（R4.3。hint は既に `watchLimitHint()` で platform 別）。
+- task 3.1 → #82 macOS CI carryover (当 Linux ホストでコンパイル不可、レビューで検出): (1) `FileWatcherDarwin.kt` の複数関数（registerFile/releaseFile/registerDir/registerDirChildren/addWatch/addWatchRecursive/addWatchSubdirs/diffDirectory）に function-level `@OptIn(ExperimentalForeignApi::class)` が欠落（platform.posix.close 等を呼ぶ。CLAUDE.md 必須）。(2) dir fd を `O_EVTONLY` のみで open、design §266/§270 は `O_EVTONLY|O_DIRECTORY`（機能的には無害だが #82 で揃える）。
