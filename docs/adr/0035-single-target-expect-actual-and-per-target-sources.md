@@ -102,6 +102,7 @@ The per-target table vocabulary is `sources`. Per-target `dependencies`, `cinter
 ## Related
 
 - #82 — macOS support (parent); #458 — this ADR's implementing spec; #459 — first consumer (file watching).
+- #460 — second consumer: `flock` is bridged via expect/actual (it binds under `platform.linux` on Linux but `platform.posix` on macOS), and a global `un` cinterop over `sys/un.h` supplies `sockaddr_un` because Konan ships no usable macOS binding for it. `un` is a single global cinterop, so §5's per-target-cinterop exclusion is unaffected.
 - ADR 0023 — §3 `[build.targets.X]` reservation; §3 is superseded here (noted in 0023's Related).
 - ADR 0007 — mtime build cache (inputs routed through `effectiveSourceDirs`).
 - ADR 0024 — native compiler daemon (fingerprint unchanged).

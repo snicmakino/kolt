@@ -906,7 +906,8 @@ private fun runCinterop(
     val klibPath = cinteropOutputKlibPath(entry, target)
     val stampPath = cinteropStampPath(entry, target)
     val defMtime = fileMtime(entry.def)
-    val currentStamp = defMtime?.let { cinteropStamp(entry, target, it, config.kotlin.effectiveCompiler) }
+    val currentStamp =
+      defMtime?.let { cinteropStamp(entry, target, it, config.kotlin.effectiveCompiler) }
 
     if (currentStamp != null && fileExists(klibPath) && fileExists(stampPath)) {
       val previousStamp = readFileAsString(stampPath).get()

@@ -304,23 +304,33 @@ fun cinteropCommand(
 // Cinterop klibs are partitioned by target: a klib built for one target cannot
 // be reused for another, so building target A then switching to target B in the
 // same working dir must not clobber or reuse A's klib.
-fun cinteropOutputKlibPath(entry: CinteropConfig, target: String, outputDir: String = BUILD_DIR): String =
-  "$outputDir/$target/${entry.name}.klib"
+fun cinteropOutputKlibPath(
+  entry: CinteropConfig,
+  target: String,
+  outputDir: String = BUILD_DIR,
+): String = "$outputDir/$target/${entry.name}.klib"
 
-fun cinteropStampPath(entry: CinteropConfig, target: String, outputDir: String = BUILD_DIR): String =
-  "$outputDir/$target/${entry.name}.klib.stamp"
+fun cinteropStampPath(
+  entry: CinteropConfig,
+  target: String,
+  outputDir: String = BUILD_DIR,
+): String = "$outputDir/$target/${entry.name}.klib.stamp"
 
 // Includes kotlinVersion because klib format is not guaranteed compatible across
 // versions, and target because a klib built for one target is invalid for another.
-fun cinteropStamp(entry: CinteropConfig, target: String, defMtime: Long, kotlinVersion: String): String =
-  buildString {
-    append("kotlinVersion=").append(kotlinVersion).append('\n')
-    append("target=").append(target).append('\n')
-    append("name=").append(entry.name).append('\n')
-    append("def=").append(entry.def).append('\n')
-    append("defMtime=").append(defMtime).append('\n')
-    append("package=").append(entry.packageName ?: "").append('\n')
-  }
+fun cinteropStamp(
+  entry: CinteropConfig,
+  target: String,
+  defMtime: Long,
+  kotlinVersion: String,
+): String = buildString {
+  append("kotlinVersion=").append(kotlinVersion).append('\n')
+  append("target=").append(target).append('\n')
+  append("name=").append(entry.name).append('\n')
+  append("def=").append(entry.def).append('\n')
+  append("defMtime=").append(defMtime).append('\n')
+  append("package=").append(entry.packageName ?: "").append('\n')
+}
 
 internal fun jarCommand(
   config: KoltConfig,

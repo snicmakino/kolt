@@ -6,12 +6,11 @@ import com.github.michaelbull.result.Result
 import kolt.infra.eprintln
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
-import platform.linux.LOCK_EX
-import platform.linux.LOCK_NB
-import platform.linux.LOCK_UN
-import platform.linux.flock
 import platform.posix.EINTR
 import platform.posix.EWOULDBLOCK
+import platform.posix.LOCK_EX
+import platform.posix.LOCK_NB
+import platform.posix.LOCK_UN
 import platform.posix.O_CREAT
 import platform.posix.O_RDWR
 import platform.posix.S_IRGRP

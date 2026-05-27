@@ -7,6 +7,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.infra.isDirectory
 import kolt.infra.listJarFiles
+import kolt.infra.net.SUN_PATH_CAPACITY
 import kolt.resolve.compareVersions
 import kolt.resolve.defaultResolverDeps
 
@@ -26,13 +27,6 @@ internal data class DaemonSetup(
 // V1 compat shim lives in `internal.compat.*`, outside what the daemon's
 // SharedApiClassesClassLoader exposes.
 internal const val KOTLIN_VERSION_FLOOR = "2.3.0"
-
-// Linux AF_UNIX `sun_path` field is a 108-byte char array. `bind()` on a
-// longer path fails with `ENAMETOOLONG` / `EINVAL` at daemon spawn —
-// *after* we have already spent money installing toolchains and launching
-// the JVM. Checked up front as a precondition so the fallback rail catches
-// the miss cleanly instead. See #146.
-internal const val SUN_PATH_CAPACITY: Int = 108
 
 // `applyPluginsFingerprintToFile` (in BuildCommands.kt) injects either
 // `-noplugins` (10 bytes) or `-<8hex>` (9 bytes) before `.sock`. The
@@ -95,10 +89,12 @@ internal fun resolveDaemonPreconditions(
     )
   }
 
-  // sun_path length check is pure string math, do it before any disk
-  // probe. `setup.socketPath` gets a `-<fingerprint>` suffix added later
-  // by `applyPluginsFingerprintToFile`; we over-estimate with the
-  // longer `-noplugins` variant so the gate is plugin-set-agnostic.
+  // sun_path length check is pure string math, do it before any disk probe
+  // or toolchain spend: otherwise an over-long path only surfaces as a bind()
+  // failure after we have installed toolchains and launched the JVM (#146).
+  // `setup.socketPath` gets a `-<fingerprint>` suffix added later by
+  // `applyPluginsFingerprintToFile`; we over-estimate with the longer
+  // `-noplugins` variant so the gate is plugin-set-agnostic.
   val projectHash = projectHashOf(absProjectPath)
   val baseSocketPath = paths.daemonSocketPath(projectHash, kotlincVersion)
   val projectedSocketBytes = baseSocketPath.length + MAX_FINGERPRINT_SUFFIX_BYTES

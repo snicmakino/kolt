@@ -36,7 +36,6 @@ import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
-import platform.linux.sockaddr_un
 import platform.posix.AF_UNIX
 import platform.posix.ECONNABORTED
 import platform.posix.EINTR
@@ -56,6 +55,7 @@ import platform.posix.send
 import platform.posix.sockaddr
 import platform.posix.socket
 import platform.posix.unlink
+import un.sockaddr_un
 
 private const val GATE_ENV = "KOLT_DAEMON_JAR"
 // Distinct from the top-level `FIXTURE_KOTLIN_VERSION` const in

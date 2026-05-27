@@ -166,7 +166,7 @@ class SelfCommandsTest {
         "asset" to SelfUpdateError.Asset("kolt-0.21.0-linux-x64.tar.gz", "checksum mismatch"),
         "extract" to SelfUpdateError.Extract("libarchive rejected entry"),
         "layout" to SelfUpdateError.Layout("/usr/local/bin/kolt", "not an installer symlink"),
-        "platform" to SelfUpdateError.Platform("Darwin", "arm64"),
+        "platform" to SelfUpdateError.Platform("Windows", "x86_64"),
         "home" to SelfUpdateError.Home("HOME is not set"),
       )
 
@@ -201,7 +201,7 @@ class SelfCommandsTest {
       "asset message should name the asset",
     )
     assertTrue(layout.contains("/usr/local/bin/kolt"), "layout message should show the path")
-    assertTrue(platform.contains("Darwin"), "platform message should name the detected platform")
+    assertTrue(platform.contains("Windows"), "platform message should name the detected platform")
   }
 
   // Req 1.5 / 7.4: `--check` failures also surface a non-empty message + non-zero.

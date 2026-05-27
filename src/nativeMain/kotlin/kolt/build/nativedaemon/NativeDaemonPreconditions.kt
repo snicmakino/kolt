@@ -9,6 +9,7 @@ import kolt.build.daemon.ensureBootstrapJavaBin
 import kolt.build.daemon.projectHashOf
 import kolt.config.KoltPaths
 import kolt.infra.fileExists as infraFileExists
+import kolt.infra.net.SUN_PATH_CAPACITY
 import kolt.resolve.compareVersions
 
 // Parallel to `kolt.build.daemon.DaemonSetup` but tailored for ADR 0024:
@@ -34,13 +35,6 @@ internal data class NativeDaemonSetup(
 // classloader split), the native floor is about K2Native version drift,
 // not BTA — there is no BTA for native (ADR 0024 §6).
 internal const val NATIVE_KOTLIN_VERSION_FLOOR = "2.3.0"
-
-// Linux AF_UNIX sun_path capacity. Fail fast if the projected socket path
-// would overflow; the native daemon does not apply a plugin-fingerprint
-// suffix (ADR 0024 §6: no daemon-side plugin plumbing), so the projected
-// path is simply the raw socket path. Same rationale as the JVM daemon
-// precondition minus the fingerprint over-estimate.
-private const val NATIVE_SUN_PATH_CAPACITY: Int = 108
 
 // `konan/lib/kotlin-native-compiler-embeddable.jar` is the single jar the
 // daemon loads reflectively (ADR 0024 §8). It sits under the managed
@@ -89,12 +83,12 @@ internal fun resolveNativeDaemonPreconditions(
 
   val projectHash = projectHashOf(absProjectPath)
   val socketPath = paths.nativeDaemonSocketPath(projectHash, kotlincVersion)
-  if (socketPath.length > NATIVE_SUN_PATH_CAPACITY) {
+  if (socketPath.length > SUN_PATH_CAPACITY) {
     return Err(
       NativeDaemonPreconditionError.SocketPathTooLong(
         socketPath = socketPath,
         projectedBytes = socketPath.length,
-        maxBytes = NATIVE_SUN_PATH_CAPACITY,
+        maxBytes = SUN_PATH_CAPACITY,
       )
     )
   }
