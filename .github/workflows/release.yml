@@ -181,7 +181,18 @@ jobs:
       # x64 dist assembled above.
       - name: Install arm64 multiarch packages for cross-compilation
         run: |
+          set -euo pipefail
           sudo dpkg --add-architecture arm64
+          # The x64 runner's default apt mirror serves only amd64/i386. After adding the
+          # arm64 architecture, a plain `apt-get update` 404s on the arm64 indexes. Restrict
+          # the pre-installed deb822 sources to amd64 and fetch arm64 from ports.ubuntu.com,
+          # where Ubuntu hosts every non-amd64 architecture.
+          sudo sed -i 's/^Signed-By:/Architectures: amd64\nSigned-By:/' /etc/apt/sources.list.d/ubuntu.sources
+          codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+          printf '%s\n' \
+            "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${codename} main restricted universe multiverse" \
+            "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${codename}-updates main restricted universe multiverse" \
+            | sudo tee /etc/apt/sources.list.d/arm64-ports.list >/dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libcurl4-openssl-dev:arm64 \
