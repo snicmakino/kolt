@@ -22,7 +22,7 @@ class CinteropTest {
         "-def",
         "src/nativeInterop/cinterop/libcurl.def",
         "-o",
-        "build/libcurl",
+        "build/linuxX64/libcurl",
       ),
       cmd.args,
     )
@@ -34,7 +34,15 @@ class CinteropTest {
 
     val cmd = cinteropCommand(entry, target = "linuxX64")
 
-    assertEquals("build/libcurl", cmd.outputPath)
+    assertEquals("build/linuxX64/libcurl", cmd.outputPath)
+  }
+
+  @Test
+  fun cinteropCommandOutputPathPartitionsByTarget() {
+    val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
+
+    assertEquals("build/linuxX64/libcurl", cinteropCommand(entry, target = "linuxX64").outputPath)
+    assertEquals("build/linuxArm64/libcurl", cinteropCommand(entry, target = "linuxArm64").outputPath)
   }
 
   @Test
@@ -76,7 +84,7 @@ class CinteropTest {
         "-def",
         "src/nativeInterop/cinterop/libcurl.def",
         "-o",
-        "build/libcurl",
+        "build/linuxX64/libcurl",
         "-pkg",
         "libcurl",
       ),
@@ -110,8 +118,8 @@ class CinteropTest {
     val cmd = cinteropCommand(entry, target = "linuxX64", outputDir = "custom/build")
 
     val outputIndex = cmd.args.indexOf("-o")
-    assertEquals("custom/build/libcurl", cmd.args[outputIndex + 1])
-    assertEquals("custom/build/libcurl", cmd.outputPath)
+    assertEquals("custom/build/linuxX64/libcurl", cmd.args[outputIndex + 1])
+    assertEquals("custom/build/linuxX64/libcurl", cmd.outputPath)
   }
 
   @Test
@@ -158,7 +166,7 @@ class CinteropTest {
         "-def",
         "libcurl.def",
         "-o",
-        "build/libcurl",
+        "build/linuxX64/libcurl",
       ),
       cmd.args,
     )
@@ -168,71 +176,121 @@ class CinteropTest {
   fun cinteropOutputKlibPathReturnsExpectedPath() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val path = cinteropOutputKlibPath(entry)
+    val path = cinteropOutputKlibPath(entry, target = "linuxX64")
 
-    assertEquals("build/libcurl.klib", path)
+    assertEquals("build/linuxX64/libcurl.klib", path)
+  }
+
+  @Test
+  fun cinteropOutputKlibPathPartitionsByTarget() {
+    val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
+
+    assertEquals("build/linuxX64/libcurl.klib", cinteropOutputKlibPath(entry, target = "linuxX64"))
+    assertEquals("build/linuxArm64/libcurl.klib", cinteropOutputKlibPath(entry, target = "linuxArm64"))
   }
 
   @Test
   fun cinteropOutputKlibPathWithCustomOutputDir() {
     val entry = CinteropConfig(name = "libssl", def = "libssl.def")
 
-    val path = cinteropOutputKlibPath(entry, outputDir = "custom/build")
+    val path = cinteropOutputKlibPath(entry, target = "linuxX64", outputDir = "custom/build")
 
-    assertEquals("custom/build/libssl.klib", path)
+    assertEquals("custom/build/linuxX64/libssl.klib", path)
   }
 
   @Test
   fun cinteropStampIsStableForIdenticalInputs() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def", packageName = "libcurl")
-    assertEquals(cinteropStamp(entry, 1000L, "2.1.0"), cinteropStamp(entry, 1000L, "2.1.0"))
+    assertEquals(
+      cinteropStamp(entry, "linuxX64", 1000L, "2.1.0"),
+      cinteropStamp(entry, "linuxX64", 1000L, "2.1.0"),
+    )
+  }
+
+  @Test
+  fun cinteropStampChangesWhenTargetChanges() {
+    // The regression behind #473: a klib built for one target is invalid for
+    // another, so a target switch must invalidate the up-to-date stamp.
+    val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
+    assertFalse(
+      cinteropStamp(entry, "linuxX64", 1000L, "2.1.0") ==
+        cinteropStamp(entry, "linuxArm64", 1000L, "2.1.0"),
+    )
   }
 
   @Test
   fun cinteropStampChangesWhenDefMtimeChanges() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
-    assertFalse(cinteropStamp(entry, 1000L, "2.1.0") == cinteropStamp(entry, 1001L, "2.1.0"))
+    assertFalse(
+      cinteropStamp(entry, "linuxX64", 1000L, "2.1.0") ==
+        cinteropStamp(entry, "linuxX64", 1001L, "2.1.0"),
+    )
   }
 
   @Test
   fun cinteropStampChangesWhenNameChanges() {
     val a = CinteropConfig(name = "libcurl", def = "libcurl.def")
     val b = CinteropConfig(name = "libssl", def = "libcurl.def")
-    assertFalse(cinteropStamp(a, 1000L, "2.1.0") == cinteropStamp(b, 1000L, "2.1.0"))
+    assertFalse(
+      cinteropStamp(a, "linuxX64", 1000L, "2.1.0") == cinteropStamp(b, "linuxX64", 1000L, "2.1.0"),
+    )
   }
 
   @Test
   fun cinteropStampChangesWhenDefPathChanges() {
     val a = CinteropConfig(name = "libcurl", def = "a/libcurl.def")
     val b = CinteropConfig(name = "libcurl", def = "b/libcurl.def")
-    assertFalse(cinteropStamp(a, 1000L, "2.1.0") == cinteropStamp(b, 1000L, "2.1.0"))
+    assertFalse(
+      cinteropStamp(a, "linuxX64", 1000L, "2.1.0") == cinteropStamp(b, "linuxX64", 1000L, "2.1.0"),
+    )
   }
 
   @Test
   fun cinteropStampChangesWhenPackageChanges() {
     val a = CinteropConfig(name = "libcurl", def = "libcurl.def", packageName = null)
     val b = CinteropConfig(name = "libcurl", def = "libcurl.def", packageName = "libcurl")
-    assertFalse(cinteropStamp(a, 1000L, "2.1.0") == cinteropStamp(b, 1000L, "2.1.0"))
+    assertFalse(
+      cinteropStamp(a, "linuxX64", 1000L, "2.1.0") == cinteropStamp(b, "linuxX64", 1000L, "2.1.0"),
+    )
   }
 
   @Test
   fun cinteropStampChangesWhenKotlinVersionChanges() {
     // klib format is not guaranteed compatible across Kotlin versions.
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
-    assertFalse(cinteropStamp(entry, 1000L, "2.1.0") == cinteropStamp(entry, 1000L, "2.3.20"))
+    assertFalse(
+      cinteropStamp(entry, "linuxX64", 1000L, "2.1.0") ==
+        cinteropStamp(entry, "linuxX64", 1000L, "2.3.20"),
+    )
   }
 
   @Test
   fun cinteropStampPathIsKlibPathPlusStamp() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
-    assertEquals("build/libcurl.klib.stamp", cinteropStampPath(entry))
-    assertEquals("build/libcurl.klib", cinteropOutputKlibPath(entry))
+    assertEquals("build/linuxX64/libcurl.klib.stamp", cinteropStampPath(entry, target = "linuxX64"))
+    assertEquals("build/linuxX64/libcurl.klib", cinteropOutputKlibPath(entry, target = "linuxX64"))
+  }
+
+  @Test
+  fun cinteropStampPathPartitionsByTarget() {
+    val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
+    assertEquals(
+      "build/linuxX64/libcurl.klib.stamp",
+      cinteropStampPath(entry, target = "linuxX64"),
+    )
+    assertEquals(
+      "build/linuxArm64/libcurl.klib.stamp",
+      cinteropStampPath(entry, target = "linuxArm64"),
+    )
   }
 
   @Test
   fun cinteropStampPathHonorsCustomOutputDir() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
-    assertEquals("custom/build/libcurl.klib.stamp", cinteropStampPath(entry, "custom/build"))
+    assertEquals(
+      "custom/build/linuxX64/libcurl.klib.stamp",
+      cinteropStampPath(entry, target = "linuxX64", outputDir = "custom/build"),
+    )
   }
 
   @Test
@@ -240,10 +298,10 @@ class CinteropTest {
     val curl = CinteropConfig(name = "libcurl", def = "libcurl.def")
     val ssl = CinteropConfig(name = "openssl", def = "openssl.def")
 
-    val curlPath = cinteropOutputKlibPath(curl)
-    val sslPath = cinteropOutputKlibPath(ssl)
+    val curlPath = cinteropOutputKlibPath(curl, target = "linuxX64")
+    val sslPath = cinteropOutputKlibPath(ssl, target = "linuxX64")
 
-    assertEquals("build/libcurl.klib", curlPath)
-    assertEquals("build/openssl.klib", sslPath)
+    assertEquals("build/linuxX64/libcurl.klib", curlPath)
+    assertEquals("build/linuxX64/openssl.klib", sslPath)
   }
 }

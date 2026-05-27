@@ -117,6 +117,13 @@ Path partition for kolt-managed artifacts:
 remain flat. They are intermediate JVM directories and partitioning
 them would not satisfy any requirement.
 
+cinterop klibs partition by **target**, not profile:
+`build/<target>/<name>.klib` (+ `.klib.stamp`), and the up-to-date
+stamp keys on target (#473). cinterop output is profile-independent
+(same flags for debug/release) but target-specific — a klib built for
+one target is invalid for another, so a same-dir target switch must
+not reuse it.
+
 ### §3 JVM no-op contract
 
 Acceptance Criteria 3.1–3.3 are met as follows:
