@@ -146,17 +146,7 @@ jobs:
       - name: Cache kolt toolchains
         uses: actions/cache@v4
         with:
-          # The JVM compiler daemon's incremental-compilation state under
-          # daemon/ic/ is deliberately NOT cached. build/ is wiped on every
-          # fresh checkout, but a restored IC snapshot still records the
-          # prior outputs as up to date, so BTA emits zero classes and the
-          # daemon thin jar ships empty (the v0.21.0/v0.22.0 regression: the
-          # bundled JVM daemon failed to engage). Toolchains and the
-          # dependency cache stay cached; only the per-run IC state is
-          # excluded so each release cold-compiles the daemons from scratch.
-          path: |
-            ~/.kolt
-            !~/.kolt/daemon/ic
+          path: ~/.kolt
           key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
           restore-keys: |
             kolt-${{ runner.os }}-
@@ -174,17 +164,6 @@ jobs:
           tar -xzf "$BOOTSTRAP_DIR"/kolt-*-linux-x64.tar.gz \
             -C "$BOOTSTRAP_DIR" --strip-components=1
           "$BOOTSTRAP_KOLT" --version
-
-      # Drop any daemon IC state before assembling. The cache step above no
-      # longer saves daemon/ic, but restore-keys can still hydrate an older
-      # cache that predates that change. A stale IC snapshot paired with the
-      # fresh-checkout (empty) build/ makes the bootstrap daemon emit zero
-      # classes into the daemon thin jar (the v0.21.0/v0.22.0 empty-jar
-      # regression). Bootstraps that carry the BtaIncrementalCompiler
-      # output-desync guard self-heal this, but the pin trails HEAD, so the
-      # wipe stays until every reachable bootstrap has the guard.
-      - name: Drop stale daemon IC state
-        run: rm -rf ~/.kolt/daemon/ic
 
       # assemble-dist.sh runs the 3 × kolt build --release internally and
       # emits both the tarball and .sha256. The KOLT env var points the
