@@ -234,6 +234,78 @@ class BtaIncrementalCompilerColdPathTest {
     )
   }
 
+  // Regression: BTA's incremental state (under workingDir) outlives the
+  // output dir when the latter is wiped externally — `rm -rf build`, or a
+  // CI fresh checkout paired with a cached `~/.kolt`. With unchanged sources,
+  // `SourcesChanges.ToBeCalculated` finds no delta and emits zero classes, so
+  // a thin jar packaged from the output dir ships empty. This shipped the
+  // empty JVM-daemon jar in v0.21.0/v0.22.0 (daemon failed to engage,
+  // ClassNotFoundException: kolt.daemon.MainKt). The compiler must detect the
+  // orphaned output and force a full recompile that repopulates it.
+  @Test
+  fun `recompile repopulates output dir wiped after a prior compile`() {
+    val workRoot = Files.createTempDirectory("bta-output-wipe-")
+    val sourceFile =
+      workRoot.resolve("Main.kt").also {
+        it.writeText(
+          """
+                package fixture
+                object Main { fun greeting(): String = "hello" }
+                """
+            .trimIndent()
+        )
+      }
+    val outputDir = workRoot.resolve("classes").apply { createDirectories() }
+    val projectStateDir = workRoot.resolve("ic").apply { createDirectories() }
+    val workingDir = projectStateDir.resolve("main").apply { createDirectories() }
+
+    val compiler =
+      BtaIncrementalCompiler.create(btaImplJars).getOrElse {
+        fail("failed to load BTA toolchain: $it")
+      }
+
+    fun runCompile() {
+      compiler
+        .compile(
+          IcRequest(
+            projectId = "output-wipe-smoke",
+            projectRoot = workRoot,
+            sources = listOf(sourceFile),
+            classpath = fixtureClasspath,
+            outputDir = outputDir,
+            workingDir = workingDir,
+          )
+        )
+        .getOrElse { err -> fail("expected success, got Err($err)") }
+    }
+
+    runCompile()
+    assertTrue(
+      outputDir.walk().any { it.extension == "class" },
+      "precondition: first compile must emit a .class under $outputDir",
+    )
+
+    // Simulate `rm -rf build` / CI fresh checkout: drop the output dir's
+    // contents but leave the daemon-owned IC state (workingDir) intact, as a
+    // cached `~/.kolt` would.
+    @OptIn(kotlin.io.path.ExperimentalPathApi::class)
+    outputDir
+      .walk()
+      .filter { it != outputDir && Files.isRegularFile(it) }
+      .forEach { Files.delete(it) }
+    assertTrue(
+      outputDir.walk().none { it.extension == "class" },
+      "setup: output dir should be empty of classes before the second compile",
+    )
+
+    runCompile()
+
+    assertTrue(
+      outputDir.walk().any { it.fileName.toString() == "Main.class" },
+      "second compile must repopulate fixture.Main.class after the output dir was wiped",
+    )
+  }
+
   private fun systemClasspath(key: String): List<Path> {
     val raw =
       System.getProperty(key)
