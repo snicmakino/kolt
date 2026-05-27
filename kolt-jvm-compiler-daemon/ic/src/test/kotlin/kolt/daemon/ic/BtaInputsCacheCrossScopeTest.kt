@@ -108,6 +108,14 @@ class BtaInputsCacheCrossScopeTest {
       "main compile must produce class files; got: $mainClassFilesBefore",
     )
 
+    // Seed testOutput with a placeholder .class so the IC-desync guard
+    // (BtaIncrementalCompiler.executeCompile) stays a no-op here. The guard
+    // clears stale IC state when the request's outputDir holds no classes;
+    // this test isolates the cross-scope variable (shared workingDir) and
+    // must not also trip the empty-output recovery, which would cold-compile
+    // and mask the BTA wipe it is meant to reproduce.
+    Files.createFile(testOutput.resolve("_Seed.class"))
+
     // Compile result may be Ok or CompilationFailed: BTA's
     // removeOutputForSourceFiles can wipe Main.class before kotlinc runs,
     // making the test compile itself fail with `Unresolved reference 'Main'`.
