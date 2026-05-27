@@ -41,7 +41,7 @@
   - _Depends: 2.1_
 
 - [ ] 4. Validation: self-host build/test・CI 配線・watch スモークを確認する
-- [ ] 4.1 split 有効化後の linux green と watch 等価性、CI 互換性を検証する
+- [x] 4.1 split 有効化後の linux green と watch 等価性、CI 互換性を検証する
   - linuxX64 で `kolt build` + `kolt test` を実行し、split 有効（MP フラグ付与）で green を確認する。
   - `--watch` スモーク: 監視下の `.kt` 変更で rebuild、`kolt.toml` 変更で reload、`.kt` 削除で rebuild が起きること（Linux 挙動の維持）を確認する。
   - リポジトリと `.github/workflows/` を grep し、`src/nativeMain` のハードコード前提がないこと、`release.yml` の linuxArm64 `sed` 後に linuxMain leaf が拾われること、`unit-tests.yml` のジョブが leaf split で壊れないことを確認する。
@@ -54,3 +54,5 @@
 - 新規/変更 `.kt` は commit 前に `scripts/fmt.sh`（引数なし）で整形すること。pre-commit hook が installed kolt の `kolt fmt --check` で未整形を弾く（task 1.1 で FileWatcherLinux.kt が一度弾かれた）。
 - task 1.2 carryover: common `reportWatchError` (WatchLoop.kt:108) の "inotify watch limit exceeded" プレフィックスは macOS でも走るため、task 3.1 で "file watch limit exceeded" に汎用化する（R4.3。hint は既に `watchLimitHint()` で platform 別）。
 - task 3.1 → #82 macOS CI carryover (当 Linux ホストでコンパイル不可、レビューで検出): (1) `FileWatcherDarwin.kt` の複数関数（registerFile/releaseFile/registerDir/registerDirChildren/addWatch/addWatchRecursive/addWatchSubdirs/diffDirectory）に function-level `@OptIn(ExperimentalForeignApi::class)` が欠落（platform.posix.close 等を呼ぶ。CLAUDE.md 必須）。(2) dir fd を `O_EVTONLY` のみで open、design §266/§270 は `O_EVTONLY|O_DIRECTORY`（機能的には無害だが #82 で揃える）。
+- task 4.1 検証結果: linuxX64 `kolt build`+`kolt test`(2431) green / watch スモーク(modify→1,add→2,delete→3 rebuild,SIGINT clean exit) 従来通り / docs 以外に `src/nativeMain` ハードコード無し(移動した Inotify.kt は docs 参照なし) / release.yml の `sed s/linuxX64/linuxArm64/` は scalar target 行のみ置換で `[build.targets.linuxArm64]` leaf を拾う(split OK)。
+- **MERGE BLOCKER (CI bootstrap, #459 のコードでは解決不可)**: `unit-tests.yml` の `KOLT_BOOTSTRAP_TAG=v0.20.0` と最新 release v0.21.0(2026-05-25) はいずれも #458(cb05a8b, 05-26 マージ) の per-target **選択**(SourceSets.effectiveSourceDirs / MP フラグ配線)を含まない。published release が一つも leaf 選択をサポートしないため、split 化した kolt.toml を bootstrap kolt がビルドできず unit-tests.yml / release.yml が red になる。解決順序: (1) #458 を含む main から新 release(例 0.22.0)を発行 → (2) `unit-tests.yml` の `KOLT_BOOTSTRAP_TAG` をその release に bump → (3) #459 を merge。これは release 運用の依存であり #459 ブランチ内では直せない。
