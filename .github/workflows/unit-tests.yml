@@ -65,11 +65,19 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
       # kolt downloads its own kotlinc / konanc / JDK into ~/.kolt on first
-      # run. Cache keyed on the Kotlin version from kolt.toml.
+      # run. Cache keyed on the Kotlin version from kolt.toml. daemon/ic/ (the
+      # JVM compiler daemon's incremental state) is excluded: build/ is wiped
+      # on every fresh checkout, so a restored IC snapshot recompiles only the
+      # files that changed against sibling .class outputs that no longer exist
+      # — "Unresolved reference" errors, or a silently empty thin jar. Native
+      # IC lives under build/, not here, so the exclusion costs the native
+      # path nothing.
       - name: Cache kolt toolchains
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
+          path: |
+            ~/.kolt
+            !~/.kolt/daemon/ic
           key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
           restore-keys: |
             kolt-${{ runner.os }}-
@@ -161,8 +169,22 @@ jobs:
         run: |
           set -euo pipefail
           cd kolt-jvm-compiler-daemon
+          # Drop any restored JVM-daemon IC state so the bootstrap (which
+          # predates the BtaIncrementalCompiler output-desync guard) cold-
+          # compiles against the fresh-checkout build/. A stale snapshot here
+          # recompiles only the changed files and fails on missing siblings,
+          # or emits an empty jar. Remove once the pinned bootstrap carries
+          # the guard.
+          rm -rf ~/.kolt/daemon/ic
           "$BOOTSTRAP_KOLT" build 2> >(tee kolt-build.stderr >&2)
           test -f build/debug/kolt-jvm-compiler-daemon.jar
+          # The empty-jar regression (v0.21.0/v0.22.0) passed a build-exists
+          # check while shipping zero classes, so assert the jar is populated.
+          class_count=$(unzip -l build/debug/kolt-jvm-compiler-daemon.jar | grep -c '\.class$' || true)
+          if [ "${class_count:-0}" -eq 0 ]; then
+            echo "Canary failed: daemon jar contains no .class entries (empty thin jar)" >&2
+            exit 1
+          fi
           if ! grep -q 'starting compiler daemon' kolt-build.stderr; then
             echo "Canary failed: bootstrap kolt did not reach the daemon spawn path (jar resolution likely failed)" >&2
             exit 1
@@ -233,7 +255,10 @@ jobs:
       - name: Cache kolt toolchains
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
+          # daemon/ic/ excluded — see the x64 job's cache step for why.
+          path: |
+            ~/.kolt
+            !~/.kolt/daemon/ic
           key: kolt-arm64-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
           restore-keys: |
             kolt-arm64-${{ runner.os }}-
@@ -294,8 +319,15 @@ jobs:
         run: |
           set -euo pipefail
           cd kolt-jvm-compiler-daemon
+          # Drop restored JVM-daemon IC state — see the x64 canary for why.
+          rm -rf ~/.kolt/daemon/ic
           "$ARM64_BOOTSTRAP_KOLT" build 2> >(tee kolt-build.stderr >&2)
           test -f build/debug/kolt-jvm-compiler-daemon.jar
+          class_count=$(unzip -l build/debug/kolt-jvm-compiler-daemon.jar | grep -c '\.class$' || true)
+          if [ "${class_count:-0}" -eq 0 ]; then
+            echo "Canary failed: daemon jar contains no .class entries (empty thin jar)" >&2
+            exit 1
+          fi
           if ! grep -q 'starting compiler daemon' kolt-build.stderr; then
             echo "Canary failed: bootstrap kolt did not reach the daemon spawn path (jar resolution likely failed)" >&2
             exit 1
