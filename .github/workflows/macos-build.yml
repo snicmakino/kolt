@@ -1,0 +1,147 @@
+name: macOS build (seed)
+
+# One-time macosArm64 bootstrap harness (#463). kolt cannot cross-compile
+# macOS from Linux and no macOS kolt binary exists yet, so the first
+# macosArm64 kolt.kexe is produced by invoking konanc directly on a
+# macos-latest runner. This workflow is the iteration harness for that seed;
+# it is informational (manual dispatch) until the seed is green, after which
+# the logic moves into release.yml and this file + scripts/macos-seed.sh are
+# deleted (KOLT_MACOS_BOOTSTRAP_TAG then drives normal self-host).
+#
+# Split into two jobs because the work is host-partitioned:
+#   resolve (Linux) — downloads the macosArm64 dependency klibs + serialization
+#     plugin jar. Resolution is host-independent HTTP, so the cheaper Linux
+#     bootstrap kolt does it; it then dies at cinterop (no Apple SDK), which is
+#     expected and tolerated.
+#   seed (macOS)    — cinterop (needs the Apple SDK) + the 2-stage konanc build.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  KOLT_BOOTSTRAP_TAG: v0.22.1
+  BOOTSTRAP_DIR: /tmp/kolt-bootstrap
+  BOOTSTRAP_KOLT: /tmp/kolt-bootstrap/bin/kolt
+
+jobs:
+  resolve:
+    name: resolve macosArm64 deps (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Cache kolt toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.kolt
+          key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          restore-keys: |
+            kolt-${{ runner.os }}-
+
+      - name: Download bootstrap kolt.kexe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$BOOTSTRAP_DIR"
+          gh release download "$KOLT_BOOTSTRAP_TAG" \
+            --repo snicmakino/kolt \
+            --pattern 'kolt-*-linux-x64.tar.gz' \
+            --dir "$BOOTSTRAP_DIR"
+          tar -xzf "$BOOTSTRAP_DIR"/kolt-*-linux-x64.tar.gz \
+            -C "$BOOTSTRAP_DIR" --strip-components=1
+          "$BOOTSTRAP_KOLT" --version
+
+      # Resolve the macosArm64 dependency klibs (and the serialization plugin
+      # jar) into ~/.kolt/cache by pointing the bootstrap build at the macOS
+      # target. The build then fails at cinterop because the Linux konan dist
+      # has no macos_arm64 platform; that failure is expected and swallowed —
+      # resolution (the part we want) runs first (Builder.kt: resolve, then
+      # cinterop). The trap restores kolt.toml so nothing downstream sees the
+      # mutated target.
+      - name: Resolve macosArm64 dependencies
+        run: |
+          set -euo pipefail
+          cp kolt.toml kolt.toml.orig
+          trap 'mv kolt.toml.orig kolt.toml' EXIT
+          sed -i 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
+          grep -q '^target = "macosArm64"' kolt.toml || {
+            echo "ERROR: failed to switch build target to macosArm64 in kolt.toml" >&2
+            exit 1
+          }
+          "$BOOTSTRAP_KOLT" build --release || true
+          # Fail loud if resolution itself did not land the macosArm64 klibs.
+          find "$HOME/.kolt/cache" -name '*-macosarm64-*.klib' | grep -q . || {
+            echo "ERROR: no macosArm64 dependency klibs in ~/.kolt/cache after resolve" >&2
+            exit 1
+          }
+
+      # Ship only ~/.kolt/cache: dependency klibs + the serialization plugin
+      # jar are arch-independent. The Linux konan dist under ~/.kolt/toolchains
+      # is useless on macOS and deliberately omitted (the seed downloads the
+      # macOS dist itself).
+      - name: Pack resolved cache
+        run: tar -czf kolt-cache.tar.gz -C "$HOME/.kolt" cache
+
+      - name: Upload resolved cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: kolt-macos-cache
+          path: kolt-cache.tar.gz
+          retention-days: 1
+
+  seed:
+    name: seed macosArm64 binary (macos)
+    runs-on: macos-latest
+    needs: resolve
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # libcurl + libarchive are Homebrew keg-only on macOS; the cinterop .def
+      # files reference /opt/homebrew/opt/{curl,libarchive}.
+      - name: Install cinterop libraries
+        run: brew install curl libarchive
+
+      - name: Download resolved cache
+        uses: actions/download-artifact@v4
+        with:
+          name: kolt-macos-cache
+
+      - name: Unpack resolved cache
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.kolt"
+          tar -xzf kolt-cache.tar.gz -C "$HOME/.kolt"
+
+      - name: Seed macosArm64 kolt.kexe
+        run: ./scripts/macos-seed.sh
+
+      - name: Upload seed binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: kolt-macos-arm64-kexe
+          path: build/release/kolt.kexe
+          retention-days: 7
