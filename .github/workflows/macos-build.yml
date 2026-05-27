@@ -17,6 +17,11 @@ name: macOS build (seed)
 
 on:
   workflow_dispatch:
+  # Iteration trigger while the seed is being brought up on this feature
+  # branch. workflow_dispatch alone is not usable until the workflow lands on
+  # the default branch. Drop this push trigger before merge.
+  push:
+    branches: [463/macos-ci-seed]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
