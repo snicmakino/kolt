@@ -138,6 +138,21 @@ private constructor(
     }
 
     val btaWorkingDir = request.workingDir.resolve(BTA_SUBDIR)
+
+    // IC desync guard. BTA's snapshot under `btaWorkingDir` records the
+    // outputs it previously emitted but never verifies they still exist on
+    // disk. When the output dir is wiped out from under the IC state — a
+    // `rm -rf build`, or a CI fresh checkout paired with a cached `~/.kolt` —
+    // `SourcesChanges.ToBeCalculated` finds no source delta and emits zero
+    // classes, leaving the output dir (and any thin jar packaged from it)
+    // empty. This shipped the empty JVM-daemon jar in v0.21.0/v0.22.0. Clear
+    // the stale IC state so the compile falls back to the proven cold full
+    // recompile that repopulates the output dir.
+    if (outputHasNoClasses(request.outputDir) && !isEmptyDir(btaWorkingDir)) {
+      btaWorkingDir.toFile().deleteRecursively()
+      metrics.record(METRIC_OUTPUT_DESYNC_RECOVERED)
+    }
+
     val wasEmptyBeforeCompile = isEmptyDir(btaWorkingDir)
     Files.createDirectories(btaWorkingDir)
 
@@ -392,6 +407,13 @@ private constructor(
     }
   }
 
+  private fun outputHasNoClasses(outputDir: Path): Boolean {
+    if (!Files.exists(outputDir)) return true
+    Files.walk(outputDir).use { stream ->
+      return stream.noneMatch { it.fileName?.toString()?.endsWith(".class") == true }
+    }
+  }
+
   private fun sanitiseMetricName(raw: String): String {
     // BTA metric names include spaces, `:`, `->`, and other
     // separators that break the stderr sink's single-line JSON
@@ -415,6 +437,9 @@ private constructor(
     internal const val METRIC_SUCCESS: String = "ic.success"
     internal const val METRIC_WALL_MS: String = "ic.wall_ms"
     internal const val METRIC_FALLBACK_TO_FULL: String = "ic.fallback_to_full"
+    // Stale IC state was cleared because the output dir held no compiled
+    // classes — the IC-desync recovery path (see executeCompile).
+    internal const val METRIC_OUTPUT_DESYNC_RECOVERED: String = "ic.output_desync_recovered"
     internal const val METRIC_LOG_ERROR: String = "ic.log.error"
     internal const val METRIC_LOG_WARN: String = "ic.log.warn"
     internal const val METRIC_LOG_INFO: String = "ic.log.info"

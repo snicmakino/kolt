@@ -31,7 +31,7 @@ permissions:
   contents: write
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.20.0
+  KOLT_BOOTSTRAP_TAG: v0.22.1
   # Run the bootstrap kolt from inside the extracted release tree so
   # `DaemonJarResolver` can find `libexec/<daemon>/*.jar` siblings and
   # spawn the warm daemon. Copying the binary out (as the original
@@ -146,7 +146,17 @@ jobs:
       - name: Cache kolt toolchains
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
+          # The JVM compiler daemon's incremental-compilation state under
+          # daemon/ic/ is deliberately NOT cached. build/ is wiped on every
+          # fresh checkout, but a restored IC snapshot still records the
+          # prior outputs as up to date, so BTA emits zero classes and the
+          # daemon thin jar ships empty (the v0.21.0/v0.22.0 regression: the
+          # bundled JVM daemon failed to engage). Toolchains and the
+          # dependency cache stay cached; only the per-run IC state is
+          # excluded so each release cold-compiles the daemons from scratch.
+          path: |
+            ~/.kolt
+            !~/.kolt/daemon/ic
           key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
           restore-keys: |
             kolt-${{ runner.os }}-
@@ -165,6 +175,17 @@ jobs:
             -C "$BOOTSTRAP_DIR" --strip-components=1
           "$BOOTSTRAP_KOLT" --version
 
+      # Drop any daemon IC state before assembling. The cache step above no
+      # longer saves daemon/ic, but restore-keys can still hydrate an older
+      # cache that predates that change. A stale IC snapshot paired with the
+      # fresh-checkout (empty) build/ makes the bootstrap daemon emit zero
+      # classes into the daemon thin jar (the v0.21.0/v0.22.0 empty-jar
+      # regression). Bootstraps that carry the BtaIncrementalCompiler
+      # output-desync guard self-heal this, but the pin trails HEAD, so the
+      # wipe stays until every reachable bootstrap has the guard.
+      - name: Drop stale daemon IC state
+        run: rm -rf ~/.kolt/daemon/ic
+
       # assemble-dist.sh runs the 3 × kolt build --release internally and
       # emits both the tarball and .sha256. The KOLT env var points the
       # script at the prebuilt bootstrap kexe instead of its default
@@ -175,67 +196,12 @@ jobs:
           KOLT="$BOOTSTRAP_KOLT" \
             ./scripts/assemble-dist.sh
 
-      # Cross-compile kolt.kexe for linuxArm64 on this x64 runner.
-      # Requires arm64 dev libraries for cinterop (libcurl + libarchive).
-      # The daemon JARs are JVM (arch-independent) and are reused from the
-      # x64 dist assembled above.
-      - name: Install arm64 multiarch packages for cross-compilation
-        run: |
-          sudo dpkg --add-architecture arm64
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libcurl4-openssl-dev:arm64 \
-            libarchive-dev:arm64
-
-      - name: Cross-compile kolt.kexe for linux-arm64
-        run: |
-          set -euo pipefail
-          # Temporarily switch the build target to linuxArm64 so the bootstrap
-          # kolt invokes konanc with -target linux_arm64. The trap restores the
-          # original kolt.toml on ANY exit, so a failed build never leaves the
-          # working tree mutated for the assemble step that follows.
-          cp kolt.toml kolt.toml.x64
-          trap 'mv kolt.toml.x64 kolt.toml' EXIT
-          sed -i 's/^target = "linuxX64"/target = "linuxArm64"/' kolt.toml
-          # Fail loud if the substitution did not take (e.g. the target line was
-          # reformatted): otherwise we would silently ship an x64 binary as arm64.
-          grep -q '^target = "linuxArm64"' kolt.toml || {
-            echo "ERROR: failed to switch build target to linuxArm64 in kolt.toml" >&2
-            exit 1
-          }
-          "$BOOTSTRAP_KOLT" build --release
-          cp build/release/kolt.kexe /tmp/kolt-arm64.kexe
-          # The smoke job runs on x64 and cannot execute an arm64 binary, so this
-          # ELF-arch assertion is the only pre-publish gate that the artifact is
-          # actually aarch64.
-          file /tmp/kolt-arm64.kexe
-          file /tmp/kolt-arm64.kexe | grep -q 'aarch64' || {
-            echo "ERROR: expected an aarch64 ELF binary at /tmp/kolt-arm64.kexe" >&2
-            exit 1
-          }
-
-      - name: Assemble linux-arm64 tarball + sha256
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          set -euo pipefail
-          # Gate 2 already asserts TAG == "v<kolt.toml version>", so derive the
-          # version from the tag rather than re-parsing kolt.toml (which carries
-          # multiple `version =` lines across daemon subprojects).
-          VERSION="${TAG#v}"
-          X64_DIST="dist/kolt-${VERSION}-linux-x64"
-          ARM64_DIST="dist/kolt-${VERSION}-linux-arm64"
-
-          # Copy x64 dist (JVM daemon jars, argfiles, BTA impl, VERSION) and
-          # replace only the architecture-specific binary.
-          cp -r "$X64_DIST" "$ARM64_DIST"
-          cp /tmp/kolt-arm64.kexe "$ARM64_DIST/bin/kolt"
-          chmod +x "$ARM64_DIST/bin/kolt"
-
-          ARM64_TARBALL="dist/kolt-${VERSION}-linux-arm64.tar.gz"
-          tar czf "$ARM64_TARBALL" -C dist "kolt-${VERSION}-linux-arm64"
-          (cd dist && sha256sum "kolt-${VERSION}-linux-arm64.tar.gz" > "kolt-${VERSION}-linux-arm64.tar.gz.sha256")
-          echo "assembled $ARM64_TARBALL"
+      # linux-arm64 is NOT shipped in this release. Cross-compiling arm64 here
+      # needs a bootstrap kolt that already supports the linuxArm64 target, but
+      # every published release predates #83 (linuxArm64 support landed after
+      # v0.21.0), so the bootstrap cannot produce the arm64 cinterop klibs — a
+      # cold-start problem. Tracked as a #83 follow-up; this release is linux-x64
+      # only. The worked-out multiarch-apt fix lives in this branch's history.
 
       - name: Publish to GitHub Release
         if: github.event_name == 'push' || !inputs.dry_run
@@ -246,7 +212,6 @@ jobs:
           set -euo pipefail
           VERSION="${TAG#v}"
           X64_TARBALL="dist/kolt-${VERSION}-linux-x64.tar.gz"
-          ARM64_TARBALL="dist/kolt-${VERSION}-linux-arm64.tar.gz"
 
           PRERELEASE_FLAG=""
           case "$TAG" in
@@ -266,9 +231,7 @@ jobs:
             --notes-file "$NOTES_FILE" \
             $PRERELEASE_FLAG \
             "$X64_TARBALL" \
-            "${X64_TARBALL}.sha256" \
-            "$ARM64_TARBALL" \
-            "${ARM64_TARBALL}.sha256"
+            "${X64_TARBALL}.sha256"
 
   smoke:
     name: Smoke
