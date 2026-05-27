@@ -326,9 +326,10 @@ internal fun installKotlincToolchain(
 }
 
 // Maps a uname -m machine string to the architecture label used in Kotlin/Native
-// prebuilt archive names. `amd64` is an alias for `x86_64` on some kernels.
+// prebuilt archive names. `amd64` is an alias for `x86_64` on some kernels; macOS
+// reports `arm64` where Linux reports `aarch64`, both of which map to `aarch64`.
 internal fun konancArchFromMachine(machine: String): String =
-  if (machine == "aarch64") "aarch64" else "x86_64"
+  if (machine == "aarch64" || machine == "arm64") "aarch64" else "x86_64"
 
 // Maps a uname sysname to the OS segment of Kotlin/Native prebuilt archive names.
 // Only Darwin diverges; everything else is treated as Linux.

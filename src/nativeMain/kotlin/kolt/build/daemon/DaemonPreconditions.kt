@@ -89,10 +89,12 @@ internal fun resolveDaemonPreconditions(
     )
   }
 
-  // sun_path length check is pure string math, do it before any disk
-  // probe. `setup.socketPath` gets a `-<fingerprint>` suffix added later
-  // by `applyPluginsFingerprintToFile`; we over-estimate with the
-  // longer `-noplugins` variant so the gate is plugin-set-agnostic.
+  // sun_path length check is pure string math, do it before any disk probe
+  // or toolchain spend: otherwise an over-long path only surfaces as a bind()
+  // failure after we have installed toolchains and launched the JVM (#146).
+  // `setup.socketPath` gets a `-<fingerprint>` suffix added later by
+  // `applyPluginsFingerprintToFile`; we over-estimate with the longer
+  // `-noplugins` variant so the gate is plugin-set-agnostic.
   val projectHash = projectHashOf(absProjectPath)
   val baseSocketPath = paths.daemonSocketPath(projectHash, kotlincVersion)
   val projectedSocketBytes = baseSocketPath.length + MAX_FINGERPRINT_SUFFIX_BYTES

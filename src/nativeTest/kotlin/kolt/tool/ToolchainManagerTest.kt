@@ -357,6 +357,14 @@ class ToolchainManagerTest {
     assertEquals("aarch64", konancArchFromMachine("aarch64"))
   }
 
+  // macOS `uname -m` reports `arm64`, not `aarch64`; both must select the
+  // aarch64 Kotlin/Native distribution so an Apple Silicon host does not
+  // download the x86_64 toolchain.
+  @Test
+  fun konancArchFromMachineArm64MapsToAarch64() {
+    assertEquals("aarch64", konancArchFromMachine("arm64"))
+  }
+
   @Test
   fun konancDownloadUrlHasVersionInTagAndFilename() {
     val url = konancDownloadUrl("2.1.0", "x86_64", "linux")
