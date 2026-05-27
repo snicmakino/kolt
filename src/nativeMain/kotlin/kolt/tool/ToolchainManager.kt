@@ -330,6 +330,11 @@ internal fun installKotlincToolchain(
 internal fun konancArchFromMachine(machine: String): String =
   if (machine == "aarch64") "aarch64" else "x86_64"
 
+// Maps a uname sysname to the OS segment of Kotlin/Native prebuilt archive names.
+// Only Darwin diverges; everything else is treated as Linux.
+internal fun konancOsFromSysname(sysname: String): String =
+  if (sysname == "Darwin") "macos" else "linux"
+
 @OptIn(ExperimentalForeignApi::class)
 internal fun konancHostArch(): String = memScoped {
   val buf = alloc<utsname>()
@@ -340,11 +345,28 @@ internal fun konancHostArch(): String = memScoped {
   konancArchFromMachine(buf.machine.toKString())
 }
 
-internal fun konancDownloadUrl(version: String, arch: String = konancHostArch()): String =
-  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-linux-$arch-$version.tar.gz"
+@OptIn(ExperimentalForeignApi::class)
+internal fun konancHostOs(): String = memScoped {
+  val buf = alloc<utsname>()
+  if (uname(buf.ptr) != 0) {
+    eprintln("warning: uname() failed; assuming linux toolchain (wrong on a macOS host)")
+    return@memScoped "linux"
+  }
+  konancOsFromSysname(buf.sysname.toKString())
+}
 
-internal fun konancSha256Url(version: String, arch: String = konancHostArch()): String =
-  "${konancDownloadUrl(version, arch)}.sha256"
+internal fun konancDownloadUrl(
+  version: String,
+  arch: String = konancHostArch(),
+  os: String = konancHostOs(),
+): String =
+  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-$os-$arch-$version.tar.gz"
+
+internal fun konancSha256Url(
+  version: String,
+  arch: String = konancHostArch(),
+  os: String = konancHostOs(),
+): String = "${konancDownloadUrl(version, arch, os)}.sha256"
 
 internal fun resolveKonancPath(version: String, paths: KoltPaths): String? {
   val binPath = paths.konancBin(version)
@@ -367,6 +389,7 @@ internal fun installKonancToolchain(
   paths: KoltPaths,
   progressSink: (String) -> Unit = ::println,
   arch: String = konancHostArch(),
+  os: String = konancHostOs(),
 ): Result<Unit, ToolchainError> {
   val finalPath = paths.konancPath(version)
   val binPath = paths.konancBin(version)
@@ -384,14 +407,14 @@ internal fun installKonancToolchain(
   val tarPath = "$konancBaseDir/$version.tar.gz"
   val sha256Path = "$konancBaseDir/$version.tar.gz.sha256"
   val extractTempDir = "$konancBaseDir/${version}_extract"
-  val archiveTopLevelDir = "kotlin-native-prebuilt-linux-$arch-$version"
+  val archiveTopLevelDir = "kotlin-native-prebuilt-$os-$arch-$version"
 
   progressSink("downloading konanc $version...")
-  downloadFile(konancDownloadUrl(version, arch), tarPath).getOrElse { error ->
+  downloadFile(konancDownloadUrl(version, arch, os), tarPath).getOrElse { error ->
     return Err(ToolchainError(formatDownloadError("konanc", version, tarPath, error)))
   }
 
-  downloadFile(konancSha256Url(version, arch), sha256Path).getOrElse { error ->
+  downloadFile(konancSha256Url(version, arch, os), sha256Path).getOrElse { error ->
     deleteFile(tarPath)
     val msg =
       when (error) {

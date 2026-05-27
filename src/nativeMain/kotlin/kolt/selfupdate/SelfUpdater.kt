@@ -55,12 +55,25 @@ private fun hostUname(): Pair<String, String> = memScoped {
 
 // Maps (sysname, machine) to the kolt release platform label, or null if the
 // host is unsupported. `amd64` is accepted as an alias for `x86_64` because
-// some kernels report it instead.
+// some kernels report it instead; Darwin reports `arm64` where Linux reports
+// `aarch64`, so both are accepted for the arm case.
 internal fun koltReleasePlatform(sysname: String, machine: String): String? =
-  when {
-    sysname != "Linux" -> null
-    machine == "x86_64" || machine == "amd64" -> "linux-x64"
-    machine == "aarch64" -> "linux-arm64"
+  when (sysname) {
+    "Linux" ->
+      when (machine) {
+        "x86_64",
+        "amd64" -> "linux-x64"
+        "aarch64" -> "linux-arm64"
+        else -> null
+      }
+    "Darwin" ->
+      when (machine) {
+        "x86_64",
+        "amd64" -> "macos-x64"
+        "arm64",
+        "aarch64" -> "macos-arm64"
+        else -> null
+      }
     else -> null
   }
 
@@ -87,7 +100,7 @@ class SelfUpdater(
   // compare. No layout probe, no staging, no symlink — those belong to the
   // write-bearing update() path only.
   fun check(): Result<CheckOutcome, SelfUpdateError> {
-    ensureLinuxPlatform().getError()?.let {
+    ensureSupportedPlatform().getError()?.let {
       return Err(it)
     }
 
@@ -114,7 +127,7 @@ class SelfUpdater(
   // release is confirmed does the staged download/verify/extract/swap run.
   fun update(): Result<UpdateOutcome, SelfUpdateError> {
     val platform =
-      ensureLinuxPlatform().getOrElse {
+      ensureSupportedPlatform().getOrElse {
         return Err(it)
       }
     val layout =
@@ -282,7 +295,7 @@ class SelfUpdater(
 
   // Returns the kolt release platform string for the current host, or an error
   // if the host is not a supported Linux architecture.
-  internal fun ensureLinuxPlatform(): Result<String, SelfUpdateError> {
+  internal fun ensureSupportedPlatform(): Result<String, SelfUpdateError> {
     val (sysname, machine) = uname()
     val platform = koltReleasePlatform(sysname, machine)
     return if (platform != null) {

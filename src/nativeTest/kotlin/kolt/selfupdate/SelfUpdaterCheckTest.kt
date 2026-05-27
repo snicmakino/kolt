@@ -118,7 +118,7 @@ class SelfUpdaterCheckTest {
   // the old loopback access-log heuristic: the gate must reject before the
   // downloader is ever touched.
   @Test
-  fun nonLinuxPlatformShortCircuitsBeforeFetch() {
+  fun unsupportedPlatformShortCircuitsBeforeFetch() {
     remove(tempPath())
     try {
       val error =
@@ -126,20 +126,20 @@ class SelfUpdaterCheckTest {
             Downloader { _, _, _ ->
               fail("platform gate must reject before fetchLatest touches the metadata downloader")
             },
-            uname = { "Darwin" to "arm64" },
+            uname = { "Windows" to "x86_64" },
           )
           .check()
-          .getError() ?: fail("check must fail on a non-Linux platform")
+          .getError() ?: fail("check must fail on an unsupported platform")
       val platform = assertIs<SelfUpdateError.Platform>(error)
-      assertEquals("Darwin", platform.sysname)
-      assertEquals("arm64", platform.machine)
+      assertEquals("Windows", platform.sysname)
+      assertEquals("x86_64", platform.machine)
     } finally {
       remove(tempPath())
     }
   }
 
-  // Arm64 Linux is a supported platform; the gate must pass and check must
-  // return a version-comparison outcome, not a Platform error.
+  // Arm64 Linux and arm64 macOS are supported platforms; the gate must pass
+  // and check must return a version-comparison outcome, not a Platform error.
   @Test
   fun linuxArm64PassesPlatformGate() {
     remove(tempPath())
@@ -156,6 +156,28 @@ class SelfUpdaterCheckTest {
       assertFalse(
         error is SelfUpdateError.Platform,
         "linuxArm64 (aarch64) must pass the platform gate, got: $error",
+      )
+    } finally {
+      remove(tempPath())
+    }
+  }
+
+  @Test
+  fun macosArm64PassesPlatformGate() {
+    remove(tempPath())
+    val json =
+      GithubReleasesFixture.releasesLatestJson(
+        version = "0.21.0",
+        assetBaseUrl = "https://example.test/dl",
+      )
+    try {
+      val result =
+        updater(GithubReleasesFixture.metadataDownloader(json), uname = { "Darwin" to "arm64" })
+          .check()
+      val error = result.getError()
+      assertFalse(
+        error is SelfUpdateError.Platform,
+        "macosArm64 (Darwin/arm64) must pass the platform gate, got: $error",
       )
     } finally {
       remove(tempPath())

@@ -49,10 +49,10 @@ class SelfUpdateErrorTest {
 
   @Test
   fun platformCarriesSysnameAndMachine() {
-    val error: SelfUpdateError = SelfUpdateError.Platform("Darwin", "arm64")
+    val error: SelfUpdateError = SelfUpdateError.Platform("Windows", "x86_64")
     val platform = assertIs<SelfUpdateError.Platform>(error)
-    assertEquals("Darwin", platform.sysname)
-    assertEquals("arm64", platform.machine)
+    assertEquals("Windows", platform.sysname)
+    assertEquals("x86_64", platform.machine)
   }
 
   @Test

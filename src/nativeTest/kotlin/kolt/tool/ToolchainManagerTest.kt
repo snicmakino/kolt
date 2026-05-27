@@ -359,7 +359,7 @@ class ToolchainManagerTest {
 
   @Test
   fun konancDownloadUrlHasVersionInTagAndFilename() {
-    val url = konancDownloadUrl("2.1.0", "x86_64")
+    val url = konancDownloadUrl("2.1.0", "x86_64", "linux")
 
     assertEquals(
       "https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-native-prebuilt-linux-x86_64-2.1.0.tar.gz",
@@ -369,7 +369,7 @@ class ToolchainManagerTest {
 
   @Test
   fun konancDownloadUrlDifferentVersion() {
-    val url = konancDownloadUrl("2.3.20", "x86_64")
+    val url = konancDownloadUrl("2.3.20", "x86_64", "linux")
 
     assertEquals(
       "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-linux-x86_64-2.3.20.tar.gz",
@@ -379,7 +379,7 @@ class ToolchainManagerTest {
 
   @Test
   fun konancDownloadUrlArm64() {
-    val url = konancDownloadUrl("2.3.20", "aarch64")
+    val url = konancDownloadUrl("2.3.20", "aarch64", "linux")
 
     assertEquals(
       "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-linux-aarch64-2.3.20.tar.gz",
@@ -388,8 +388,38 @@ class ToolchainManagerTest {
   }
 
   @Test
+  fun konancOsFromSysnameLinux() {
+    assertEquals("linux", konancOsFromSysname("Linux"))
+  }
+
+  @Test
+  fun konancOsFromSysnameDarwin() {
+    assertEquals("macos", konancOsFromSysname("Darwin"))
+  }
+
+  @Test
+  fun konancDownloadUrlMacosArm64() {
+    val url = konancDownloadUrl("2.3.20", "aarch64", "macos")
+
+    assertEquals(
+      "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-macos-aarch64-2.3.20.tar.gz",
+      url,
+    )
+  }
+
+  @Test
+  fun konancDownloadUrlMacosX64() {
+    val url = konancDownloadUrl("2.3.20", "x86_64", "macos")
+
+    assertEquals(
+      "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-macos-x86_64-2.3.20.tar.gz",
+      url,
+    )
+  }
+
+  @Test
   fun konancSha256UrlIsTarGzUrlWithSha256Suffix() {
-    val url = konancSha256Url("2.1.0", "x86_64")
+    val url = konancSha256Url("2.1.0", "x86_64", "linux")
 
     assertEquals(
       "https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-native-prebuilt-linux-x86_64-2.1.0.tar.gz.sha256",
