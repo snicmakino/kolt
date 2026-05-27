@@ -220,6 +220,14 @@ jobs:
             echo "ERROR: failed to switch build target to linuxArm64 in kolt.toml" >&2
             exit 1
           }
+          # Wipe the x64 build/ before cross-compiling. The bootstrap kolt's
+          # cinterop up-to-date stamp keys on def mtime + Kotlin version but NOT
+          # the build target, so a target switch reuses the stale x64 cinterop
+          # klib and the arm64 link fails with `KLIB resolver: Could not find
+          # build/libcurl.klib`. Forcing a clean build re-runs cinterop for
+          # linux_arm64. Drop this once a bootstrap carrying the #473 fix
+          # (target-aware cinterop) is pinned.
+          rm -rf build
           "$BOOTSTRAP_KOLT" build --release
           cp build/release/kolt.kexe /tmp/kolt-arm64.kexe
           # The smoke job runs on x64 and cannot execute an arm64 binary, so this
