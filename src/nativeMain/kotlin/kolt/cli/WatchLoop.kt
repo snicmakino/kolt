@@ -13,8 +13,6 @@ import kolt.infra.output.eprintError
 import kolt.infra.output.eprintWarning
 import kotlin.concurrent.AtomicInt
 import kotlinx.cinterop.*
-import platform.linux.IN_CREATE
-import platform.linux.IN_ISDIR
 import platform.posix.*
 
 internal fun collectWatchPaths(config: KoltConfig, command: String): List<String> {
@@ -58,7 +56,7 @@ internal enum class WatchKind {
   RESOURCE_DIR,
 }
 
-private data class WatchSetup(val watcher: InotifyWatcher, val wdKinds: Map<Int, WatchKind>)
+private data class WatchSetup(val watcher: FileWatcher, val wdKinds: Map<Int, WatchKind>)
 
 private data class InnerLoopOutcome(val shouldRebuild: Boolean, val shouldRespawnOnly: Boolean)
 
@@ -70,8 +68,8 @@ private data class KoltTomlEffect(
 
 private fun setupWatches(watchDirs: List<String>, config: KoltConfig): WatchSetup? {
   val watcher =
-    InotifyWatcher.create().getOrElse { err ->
-      eprintError("failed to initialize inotify: $err")
+    createFileWatcher().getOrElse { err ->
+      eprintError("failed to initialize file watcher: $err")
       return null
     }
   val wdKinds = mutableMapOf<Int, WatchKind>()
@@ -82,7 +80,7 @@ private fun setupWatches(watchDirs: List<String>, config: KoltConfig): WatchSetu
     if (dir == ".") {
       // Invariant: "." is only watched for kolt.toml changes (non-recursive).
       val wd =
-        watcher.addWatch(dir, DEFAULT_WATCH_MASK).getOrElse { err ->
+        watcher.addWatch(dir).getOrElse { err ->
           reportWatchError(err)
           watcher.close()
           return null
@@ -104,18 +102,15 @@ private fun setupWatches(watchDirs: List<String>, config: KoltConfig): WatchSetu
   return WatchSetup(watcher, wdKinds)
 }
 
-private fun reportWatchError(err: InotifyError) {
+private fun reportWatchError(err: WatchError) {
   when (err) {
-    is InotifyError.WatchLimitExceeded ->
-      eprintError(
-        "inotify watch limit exceeded on ${err.path}\n" +
-          "hint: increase with: sudo sysctl -w fs.inotify.max_user_watches=65536"
-      )
-    else -> eprintError("inotify watch failed: $err")
+    is WatchError.WatchLimitExceeded ->
+      eprintError("file watch limit exceeded on ${err.path}\n" + watchLimitHint())
+    else -> eprintError("file watch failed: $err")
   }
 }
 
-private fun hasRelevantEvents(events: List<InotifyEvent>, wdKinds: Map<Int, WatchKind>): Boolean {
+private fun hasRelevantEvents(events: List<WatchEvent>, wdKinds: Map<Int, WatchKind>): Boolean {
   for (event in events) {
     when (wdKinds[event.wd]) {
       WatchKind.ROOT_DIR -> {
@@ -134,17 +129,17 @@ private fun hasRelevantEvents(events: List<InotifyEvent>, wdKinds: Map<Int, Watc
   return false
 }
 
-internal fun hasKoltTomlEvent(events: List<InotifyEvent>, wdKinds: Map<Int, WatchKind>): Boolean =
+internal fun hasKoltTomlEvent(events: List<WatchEvent>, wdKinds: Map<Int, WatchKind>): Boolean =
   events.any { wdKinds[it.wd] == WatchKind.ROOT_DIR && it.name == "kolt.toml" }
 
 private fun autoAddNewDirs(
-  events: List<InotifyEvent>,
+  events: List<WatchEvent>,
   wdKinds: MutableMap<Int, WatchKind>,
-  watcher: InotifyWatcher,
+  watcher: FileWatcher,
 ) {
   for (event in events) {
-    if (event.mask and IN_CREATE.toUInt() == 0u) continue
-    if (event.mask and IN_ISDIR.toUInt() == 0u) continue
+    if (!event.isCreate) continue
+    if (!event.isDirectory) continue
     if (wdKinds[event.wd] == WatchKind.ROOT_DIR) continue
     if (event.name in EXCLUDED_DIRS) continue
     val parentPath = watcher.pathForWd(event.wd) ?: continue
@@ -161,7 +156,7 @@ private fun autoAddNewDirs(
   }
 }
 
-private fun settleAndDrain(watcher: InotifyWatcher, wdKinds: MutableMap<Int, WatchKind>): Boolean {
+private fun settleAndDrain(watcher: FileWatcher, wdKinds: MutableMap<Int, WatchKind>): Boolean {
   var relevant = false
   while (true) {
     val more =
@@ -249,7 +244,7 @@ internal fun watchCommandLoop(
   while (!shouldExit()) {
     val events =
       watcher.pollEvents(timeoutMs = 500).getOrElse {
-        if (!shouldExit()) eprintWarning("inotify read failed")
+        if (!shouldExit()) eprintWarning("file watch read failed")
         break
       }
     if (shouldExit()) break
@@ -535,7 +530,7 @@ internal fun watchRunLoop(
   eprintln("\nwatch mode stopped")
 }
 
-private fun waitForRelevantChange(watcher: InotifyWatcher, wdKinds: MutableMap<Int, WatchKind>) {
+private fun waitForRelevantChange(watcher: FileWatcher, wdKinds: MutableMap<Int, WatchKind>) {
   while (!shouldExit()) {
     val events =
       watcher.pollEvents(timeoutMs = 500).getOrElse {

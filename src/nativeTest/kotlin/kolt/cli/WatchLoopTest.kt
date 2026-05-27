@@ -1,6 +1,6 @@
 package kolt.cli
 
-import kolt.infra.InotifyEvent
+import kolt.infra.WatchEvent
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -123,7 +123,8 @@ class HasKoltTomlEventTest {
   @Test
   fun koltTomlEventInRootDirIsDetected() {
     val wdKinds = mapOf(1 to WatchKind.ROOT_DIR)
-    val events = listOf(InotifyEvent(wd = 1, mask = 0u, name = "kolt.toml"))
+    val events =
+      listOf(WatchEvent(wd = 1, name = "kolt.toml", isCreate = false, isDirectory = false))
     assertTrue(hasKoltTomlEvent(events, wdKinds))
   }
 
@@ -132,8 +133,8 @@ class HasKoltTomlEventTest {
     val wdKinds = mapOf(1 to WatchKind.ROOT_DIR, 2 to WatchKind.SOURCE_DIR)
     val events =
       listOf(
-        InotifyEvent(wd = 2, mask = 0u, name = "Main.kt"),
-        InotifyEvent(wd = 2, mask = 0u, name = "Lib.kts"),
+        WatchEvent(wd = 2, name = "Main.kt", isCreate = false, isDirectory = false),
+        WatchEvent(wd = 2, name = "Lib.kts", isCreate = false, isDirectory = false),
       )
     assertFalse(hasKoltTomlEvent(events, wdKinds))
   }
@@ -141,7 +142,8 @@ class HasKoltTomlEventTest {
   @Test
   fun koltTomlInSourceDirIsNotMatched() {
     val wdKinds = mapOf(2 to WatchKind.SOURCE_DIR)
-    val events = listOf(InotifyEvent(wd = 2, mask = 0u, name = "kolt.toml"))
+    val events =
+      listOf(WatchEvent(wd = 2, name = "kolt.toml", isCreate = false, isDirectory = false))
     assertFalse(hasKoltTomlEvent(events, wdKinds))
   }
 
@@ -150,8 +152,8 @@ class HasKoltTomlEventTest {
     val wdKinds = mapOf(1 to WatchKind.ROOT_DIR, 2 to WatchKind.SOURCE_DIR)
     val events =
       listOf(
-        InotifyEvent(wd = 2, mask = 0u, name = "Main.kt"),
-        InotifyEvent(wd = 1, mask = 0u, name = "kolt.toml"),
+        WatchEvent(wd = 2, name = "Main.kt", isCreate = false, isDirectory = false),
+        WatchEvent(wd = 1, name = "kolt.toml", isCreate = false, isDirectory = false),
       )
     assertTrue(hasKoltTomlEvent(events, wdKinds))
   }

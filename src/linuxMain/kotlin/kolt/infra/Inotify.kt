@@ -28,8 +28,6 @@ private const val EVENT_HEADER_SIZE = 16
 internal val DEFAULT_WATCH_MASK: UInt =
   (IN_MODIFY or IN_CREATE or IN_DELETE or IN_MOVED_FROM or IN_MOVED_TO).toUInt()
 
-internal val EXCLUDED_DIRS = setOf("build", ".git", ".gradle", "node_modules", ".idea")
-
 class InotifyWatcher private constructor(private var fd: Int) {
 
   private val wdToPath = mutableMapOf<Int, String>()
