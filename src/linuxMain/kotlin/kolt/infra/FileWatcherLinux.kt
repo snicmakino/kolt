@@ -6,7 +6,7 @@ import com.github.michaelbull.result.mapError
 import platform.linux.IN_CREATE
 import platform.linux.IN_ISDIR
 
-class InotifyFileWatcher(private val inner: InotifyWatcher) : FileWatcher {
+internal class InotifyFileWatcher(private val inner: InotifyWatcher) : FileWatcher {
   override fun addWatch(path: String): Result<Int, WatchError> =
     inner.addWatch(path, DEFAULT_WATCH_MASK).mapError { it.toWatchError() }
 
@@ -40,8 +40,8 @@ private fun InotifyError.toWatchError(): WatchError =
     is InotifyError.ReadFailed -> WatchError.ReadFailed(errno)
   }
 
-actual fun createFileWatcher(): Result<FileWatcher, WatchError> =
+internal actual fun createFileWatcher(): Result<FileWatcher, WatchError> =
   InotifyWatcher.create().map { InotifyFileWatcher(it) }.mapError { it.toWatchError() }
 
-actual fun watchLimitHint(): String =
+internal actual fun watchLimitHint(): String =
   "hint: increase with: sudo sysctl -w fs.inotify.max_user_watches=65536"

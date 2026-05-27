@@ -16,7 +16,7 @@ private val VNODE_FFLAGS: UInt = (NOTE_WRITE or NOTE_DELETE or NOTE_RENAME or NO
 
 private class FileEntry(val parentDirWd: Int, val name: String)
 
-class KqueueFileWatcher private constructor(private var kq: Int) : FileWatcher {
+internal class KqueueFileWatcher private constructor(private var kq: Int) : FileWatcher {
 
   // dir wd (== dir fd) -> path. Only these wds are ever exposed in WatchEvent.wd.
   private val dirWdToPath = mutableMapOf<Int, String>()
@@ -99,7 +99,13 @@ class KqueueFileWatcher private constructor(private var kq: Int) : FileWatcher {
   }
 
   // Open + register a directory fd, return its wd (== fd). Does NOT register children.
+  // Idempotent on path: if the directory is already watched, returns the existing wd without
+  // opening a second fd. This keeps parity with inotify (inotify_add_watch returns the same wd for
+  // an already-watched path), so a freshly created dir that diffDirectory registers AND the common
+  // loop's autoAddNewDirs subsequently re-adds via addWatchRecursive is not double-watched (which
+  // would leak an fd and double-emit every later change under it).
   private fun registerDir(path: String): Result<Int, WatchError> {
+    wdForDirPath(path)?.let { return Ok(it) }
     val fd =
       openEvtOnly(path).getOrElse {
         return Err(it)
@@ -250,9 +256,9 @@ class KqueueFileWatcher private constructor(private var kq: Int) : FileWatcher {
       events.add(WatchEvent(wd = dirWd, name = name, isCreate = true, isDirectory = childIsDir))
       if (childIsDir) {
         if (name !in EXCLUDED_DIRS) {
-          // Register the new directory's own fd so subsequent changes under it are observed. The
-          // common loop's autoAddNewDirs also calls addWatchRecursive on creates, so children are
-          // covered there; here we just ensure the new dir fd exists.
+          // Register the new directory's own fd so a change under it between now and the common
+          // loop's autoAddNewDirs (which re-adds it recursively) is not missed. registerDir is
+          // idempotent on path, so that subsequent re-add does not double-watch.
           registerDir(childPath).get()?.let { registerDirChildren(it, childPath) }
         }
       } else if (isRegularFile(childPath)) {
@@ -274,12 +280,27 @@ class KqueueFileWatcher private constructor(private var kq: Int) : FileWatcher {
     dirSnapshots[dirWd] = current
   }
 
+  // Release a directory's fd plus every descendant dir/file fd under it. inotify invalidates the
+  // whole subtree's wds automatically when a watched dir is removed or renamed; kqueue raw fds do
+  // not, so a recursive delete would otherwise leak the descendant fds. Close them explicitly.
   @OptIn(ExperimentalForeignApi::class)
   private fun releaseDir(path: String) {
-    val wd = wdForDirPath(path) ?: return
-    dirWdToPath.remove(wd)
-    dirSnapshots.remove(wd)
-    platform.posix.close(wd)
+    val prefix = "$path/"
+    val releasedDirWds =
+      dirWdToPath.filterValues { it == path || it.startsWith(prefix) }.keys.toList()
+    if (releasedDirWds.isEmpty()) return
+    val releasedSet = releasedDirWds.toSet()
+    val fileFdsToRelease = fileFds.filterValues { it.parentDirWd in releasedSet }.keys.toList()
+    for (fd in fileFdsToRelease) {
+      val entry = fileFds.remove(fd) ?: continue
+      fileFdByKey.remove("${entry.parentDirWd}/${entry.name}")
+      platform.posix.close(fd)
+    }
+    for (wd in releasedDirWds) {
+      dirWdToPath.remove(wd)
+      dirSnapshots.remove(wd)
+      platform.posix.close(wd)
+    }
   }
 
   @OptIn(ExperimentalForeignApi::class)
@@ -297,6 +318,6 @@ class KqueueFileWatcher private constructor(private var kq: Int) : FileWatcher {
   }
 }
 
-actual fun createFileWatcher(): Result<FileWatcher, WatchError> = KqueueFileWatcher.create()
+internal actual fun createFileWatcher(): Result<FileWatcher, WatchError> = KqueueFileWatcher.create()
 
-actual fun watchLimitHint(): String = "hint: raise the open-file limit with: ulimit -n 4096"
+internal actual fun watchLimitHint(): String = "hint: raise the open-file limit with: ulimit -n 4096"
