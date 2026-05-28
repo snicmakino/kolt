@@ -15,9 +15,11 @@ test_sources = ["src/nativeTest/kotlin"]
 
 [build.targets.linuxX64]
 sources = ["src/linuxMain/kotlin"]
+test_sources = ["src/linuxTest/kotlin"]
 
 [build.targets.linuxArm64]
 sources = ["src/linuxMain/kotlin"]
+test_sources = ["src/linuxTest/kotlin"]
 
 [build.targets.macosArm64]
 sources = ["src/darwinMain/kotlin"]
