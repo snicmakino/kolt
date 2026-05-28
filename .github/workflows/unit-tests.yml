@@ -381,14 +381,21 @@ jobs:
           echo "libarchive prefix: $(brew --prefix libarchive)"
           test -f /opt/homebrew/opt/curl/include/curl/curl.h
           test -f /opt/homebrew/opt/libarchive/include/archive.h
+          echo "=== /opt/homebrew/opt/curl resolution ==="
+          ls -la /opt/homebrew/opt/curl
+          ls -la /opt/homebrew/opt/curl/include
+          ls -la /opt/homebrew/opt/curl/include/curl | head -5
 
+      # Cache key bumped (`v2`) to bust a poisoned ~/.kolt state inherited
+      # from PR #485's earlier failed runs (the JDK exec-fail and bundle-fail
+      # ones left toolchain dirs in inconsistent shape).
       - name: Cache kolt toolchains
         uses: actions/cache@v4
         with:
           path: ~/.kolt
-          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          key: kolt-macos-v2-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
           restore-keys: |
-            kolt-macos-${{ runner.os }}-
+            kolt-macos-v2-${{ runner.os }}-
 
       - name: Download bootstrap kolt (macos)
         env:
