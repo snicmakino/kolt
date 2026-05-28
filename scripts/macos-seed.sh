@@ -61,6 +61,13 @@ for name in libcurl libarchive un; do
   cinterop_klibs+=("build/$TARGET/$name.klib")
 done
 
+# DIAGNOSTIC (temporary, #478): the headerFilter fix did not surface
+# sockaddr_un on macOS, so dump the full un.klib metadata to learn what
+# cinterop actually emitted. Remove once resolved.
+echo "=== FULL un.klib metadata ==="
+"$KONAN_HOME/bin/klib" dump-metadata "build/$TARGET/un.klib" 2>&1 | head -120 || true
+echo "=== end un.klib metadata ==="
+
 # --- dependency klibs: every macosArm64 variant the resolve job downloaded. ---
 dep_klibs=()
 while IFS= read -r k; do dep_klibs+=("$k"); done \
