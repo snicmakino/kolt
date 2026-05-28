@@ -360,9 +360,27 @@ jobs:
           java-version: '21'
 
       # Homebrew keg-only curl + libarchive that the cinterop .def files
-      # reference under /opt/homebrew/opt/{curl,libarchive}.
+      # reference under /opt/homebrew/opt/{curl,libarchive}. brew install
+      # sometimes silently skips creating the opt/<formula> symlink when the
+      # formula is already installed by the runner image baseline; in that
+      # case the cinterop step later fails with "curl/curl.h file not found".
+      # Verify the include paths exist (and reinstall on miss) so the breakage
+      # surfaces here with a clear log line instead of at konanc.
       - name: Install cinterop libraries
-        run: brew install curl libarchive
+        run: |
+          set -euo pipefail
+          brew install curl libarchive
+          for f in curl libarchive; do
+            include="/opt/homebrew/opt/$f/include"
+            if [ ! -d "$include" ]; then
+              echo "::warning::$include missing; reinstalling $f"
+              brew reinstall "$f"
+            fi
+          done
+          echo "curl prefix: $(brew --prefix curl)"
+          echo "libarchive prefix: $(brew --prefix libarchive)"
+          test -f /opt/homebrew/opt/curl/include/curl/curl.h
+          test -f /opt/homebrew/opt/libarchive/include/archive.h
 
       - name: Cache kolt toolchains
         uses: actions/cache@v4
