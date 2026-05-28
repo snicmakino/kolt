@@ -104,6 +104,98 @@ class SourceSetsTest {
   }
 
   @Test
+  fun leafTestSourceDirsAreTheActiveTargetTestLeaves() {
+    val config =
+      splitConfig(target = "linuxX64").let {
+        it.copy(
+          build =
+            it.build.copy(
+              targets =
+                mapOf(
+                  "linuxX64" to
+                    BuildTargetConfig(
+                      sources = listOf("src/linuxMain/kotlin"),
+                      testSources = listOf("src/linuxTest/kotlin"),
+                    ),
+                  "macosArm64" to BuildTargetConfig(sources = listOf("src/darwinMain/kotlin")),
+                )
+            )
+        )
+      }
+    assertEquals(listOf("src/linuxTest/kotlin"), leafTestSourceDirs(config))
+  }
+
+  @Test
+  fun leafTestSourceDirsAreEmptyForTargetWithoutTestSources() {
+    val config =
+      splitConfig(target = "macosArm64").let {
+        it.copy(
+          build =
+            it.build.copy(
+              targets =
+                mapOf(
+                  "linuxX64" to
+                    BuildTargetConfig(
+                      sources = listOf("src/linuxMain/kotlin"),
+                      testSources = listOf("src/linuxTest/kotlin"),
+                    ),
+                  "macosArm64" to BuildTargetConfig(sources = listOf("src/darwinMain/kotlin")),
+                )
+            )
+        )
+      }
+    assertEquals(emptyList(), leafTestSourceDirs(config))
+  }
+
+  @Test
+  fun effectiveTestSourceDirsAreCommonPlusActiveLeaf() {
+    val base = testConfig(target = "linuxX64", sources = listOf("src/nativeMain/kotlin"))
+    val config =
+      base.copy(
+        build =
+          base.build.copy(
+            testSources = listOf("src/nativeTest/kotlin"),
+            targets =
+              mapOf(
+                "linuxX64" to
+                  BuildTargetConfig(
+                    sources = listOf("src/linuxMain/kotlin"),
+                    testSources = listOf("src/linuxTest/kotlin"),
+                  )
+              ),
+          )
+      )
+    assertEquals(
+      listOf("src/nativeTest/kotlin", "src/linuxTest/kotlin"),
+      effectiveTestSourceDirs(config),
+    )
+  }
+
+  @Test
+  fun effectiveTestSourceDirsExcludeNonActiveLeaves() {
+    val base = testConfig(target = "macosArm64", sources = listOf("src/nativeMain/kotlin"))
+    val config =
+      base.copy(
+        build =
+          base.build.copy(
+            testSources = listOf("src/nativeTest/kotlin"),
+            targets =
+              mapOf(
+                "linuxX64" to
+                  BuildTargetConfig(
+                    sources = listOf("src/linuxMain/kotlin"),
+                    testSources = listOf("src/linuxTest/kotlin"),
+                  ),
+                "macosArm64" to BuildTargetConfig(sources = listOf("src/darwinMain/kotlin")),
+              ),
+          )
+      )
+    val dirs = effectiveTestSourceDirs(config)
+    assertFalse("src/linuxTest/kotlin" in dirs)
+    assertEquals(listOf("src/nativeTest/kotlin"), dirs)
+  }
+
+  @Test
   fun emptyTargetSourcesDoNotCountAsSplit() {
     // A [build.targets.X] table that declares an empty sources list is not an
     // opt-in to the split (isPlatformSplit keys on a non-empty declaration).

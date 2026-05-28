@@ -102,12 +102,20 @@ data class BuildSection(
   @Transient val targets: Map<String, BuildTargetConfig> = emptyMap(),
 )
 
-// Per-target leaf declaration. ADR 0035 §5: only `sources` is admitted at v1;
-// per-target dependencies / cinterop / test_sources are rejected as unknown keys.
-data class BuildTargetConfig(val sources: List<String>)
+// Per-target leaf declaration. ADR 0035 §5 (amended #463): `sources` and
+// `test_sources` are admitted; per-target dependencies / cinterop are still
+// rejected as unknown keys.
+data class BuildTargetConfig(
+  val sources: List<String>,
+  val testSources: List<String> = emptyList(),
+)
 
-// Wire shape of a `[build.targets.X]` table (ADR 0035 §5: `sources` only).
-@Serializable internal data class BuildTargetEntry(val sources: List<String> = emptyList())
+// Wire shape of a `[build.targets.X]` table.
+@Serializable
+internal data class BuildTargetEntry(
+  val sources: List<String> = emptyList(),
+  @SerialName("test_sources") val testSources: List<String> = emptyList(),
+)
 
 @Serializable data class FmtSection(val style: String = "google")
 
@@ -1018,7 +1026,7 @@ private fun liftBuildTargets(
         )
       )
     }
-    out[key] = BuildTargetConfig(sources = entry.sources)
+    out[key] = BuildTargetConfig(sources = entry.sources, testSources = entry.testSources)
   }
   return Ok(out)
 }

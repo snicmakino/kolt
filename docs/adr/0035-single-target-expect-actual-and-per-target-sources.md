@@ -11,7 +11,7 @@ date: 2026-05-26
 - `[build] target = "X"` (scalar) is the sole selector of the one active target per invocation. `[build.targets.Y] sources = [...]` tables declare per-target leaf source dirs and may coexist with the scalar; multiple tables are allowed. This supersedes ADR 0023 §3's "scalar XOR tables" exclusion and its ">1 table is not yet implemented" rejection (§2).
 - Effective source dirs for a build are `[build] sources` (common) plus the active target's leaf dirs. A single pure function supplies this list to both the compiler invocation and the mtime cache, so excluded leaves never invalidate the cache and selected sources always do (§3).
 - A build is in "platform-split" mode when any `[build.targets.*] sources` is declared. Only then does kolt pass `-Xmulti-platform` plus `-Xcommon-sources=<common dir>` to konanc; non-split projects compile with byte-identical args to today (§4).
-- Per-target `dependencies`, `cinterop`, and `test_sources` remain out of scope; `[build.targets.X]` admits only `sources` at v1 (§5).
+- `[build.targets.X]` admits `sources` and `test_sources` (the latter added #463 with the same compose-pattern); per-target `dependencies` / `cinterop` remain out of scope (§5).
 
 ## Context and Problem Statement
 
@@ -73,9 +73,11 @@ A split project whose active target has no `[build.targets.<active>]` table, or 
 
 `-Xexpect-actual-classes` (Beta) is added only if a consumer needs expect/actual *classes*; the v1 seam is exercised with top-level `expect`/`actual` functions.
 
-### §5 `[build.targets.X]` admits only `sources` at v1
+### §5 `[build.targets.X]` admits `sources` and `test_sources`
 
-The per-target table vocabulary is `sources`. Per-target `dependencies`, `cinterop`, `test_sources`, and other overrides are out of scope and rejected as unknown keys. A later ADR may widen the vocabulary; doing so must re-check §3's cache/daemon reasoning.
+The per-target table vocabulary is `sources` and `test_sources`. Per-target `dependencies` / `cinterop` / other overrides are out of scope and rejected as unknown keys. Future widenings of the vocabulary must re-check §3's cache/daemon reasoning.
+
+`test_sources` (added #463) follows the same compose-pattern as `sources`: the active target's leaf list is concatenated with `[build] test_sources` to form the effective test source set. A Linux-only fixture lives in the linux leaf and stays out of the macOS test compile by virtue of being absent from macOS's leaf, mirroring how `sources` keeps linux/darwin actuals apart. §3's reasoning carries over unchanged: the active target's leaf test dirs feed the same effective set that drives mtime cache keying and the daemon project key, so a target switch invalidates the per-target test klib for the same reason it invalidates the main klib.
 
 ### Consequences
 

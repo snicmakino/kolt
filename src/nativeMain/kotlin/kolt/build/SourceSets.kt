@@ -32,3 +32,14 @@ fun isPlatformSplit(config: KoltConfig): Boolean =
 fun commonSourceArgs(config: KoltConfig): List<String> =
   if (isPlatformSplit(config)) commonSourceDirs(config).map { "-Xcommon-sources=$it" }
   else emptyList()
+
+// The active target's leaf test source dirs (per-target `test_sources`).
+// Empty when the active target declares no entry or no `test_sources`.
+fun leafTestSourceDirs(config: KoltConfig): List<String> =
+  config.build.targets[config.build.target]?.testSources ?: emptyList()
+
+// Shared + active leaf for tests. Same compose-pattern as effectiveSourceDirs:
+// common tests always compile; only the active target's leaf tests join them,
+// so a Linux-only fixture stays out of the macOS test compile.
+fun effectiveTestSourceDirs(config: KoltConfig): List<String> =
+  config.build.testSources + leafTestSourceDirs(config)

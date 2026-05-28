@@ -216,7 +216,7 @@ internal fun nativeTestLibraryCommand(
     add("-target")
     add(nativeTarget)
     addAll(effectiveSourceDirs(config))
-    addAll(config.build.testSources)
+    addAll(effectiveTestSourceDirs(config))
     add("-p")
     add("library")
     add("-nopack")
