@@ -53,6 +53,11 @@ CINTEROP="$KONAN_HOME/bin/cinterop"
 # point at /opt/homebrew/opt/{curl,libarchive}. un.def reads <sys/un.h> from
 # the default SDK include path and declares no macos compilerOpts. ---
 mkdir -p "build/$TARGET"
+# macOS sys/un.h lives inside the SDK sysroot. konan cinterop's bundled clang
+# needs SDKROOT to resolve <sys/*.h>; without it, the `un` cinterop silently
+# parses nothing and emits an empty klib.
+export SDKROOT="$(xcrun --show-sdk-path)"
+echo "SDKROOT=$SDKROOT"
 cinterop_klibs=()
 for name in libcurl libarchive un; do
   "$CINTEROP" -target "$KONAN_TARGET" \
@@ -61,11 +66,9 @@ for name in libcurl libarchive un; do
   cinterop_klibs+=("build/$TARGET/$name.klib")
 done
 
-# DIAGNOSTIC (temporary, #478): the headerFilter fix did not surface
-# sockaddr_un on macOS, so dump the full un.klib metadata to learn what
-# cinterop actually emitted. Remove once resolved.
-echo "=== FULL un.klib metadata ==="
-"$KONAN_HOME/bin/klib" dump-metadata "build/$TARGET/un.klib" 2>&1 | head -120 || true
+# DIAGNOSTIC (temporary, #478): confirm un.klib now has sockaddr_un.
+echo "=== un.klib metadata ==="
+"$KONAN_HOME/bin/klib" dump-metadata "build/$TARGET/un.klib" 2>&1 | head -40 || true
 echo "=== end un.klib metadata ==="
 
 # --- dependency klibs: every macosArm64 variant the resolve job downloaded. ---
