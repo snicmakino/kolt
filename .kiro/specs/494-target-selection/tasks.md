@@ -4,7 +4,7 @@
 
 ## Phase 1: Foundation
 
-- [ ] 1. Host detection モジュールを kolt.tool 層に追加する
+- [x] 1. Host detection モジュールを kolt.tool 層に追加する
   - `mapHostTargetPure(os: String, arch: String): String?` を pure helper として exposed する
   - whitelist 方式で (linux, x86_64) → linuxX64、 (linux, aarch64) → linuxArm64、 (macos, x86_64) → macosX64、 (macos, aarch64) → macosArm64 を返し、 それ以外は null
   - `detectHostTarget()` は既存 `konancHostOs()` / `konancHostArch()` を呼んで `mapHostTargetPure` を委譲する
