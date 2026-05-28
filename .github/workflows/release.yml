@@ -295,6 +295,157 @@ jobs:
             "$ARM64_TARBALL" \
             "${ARM64_TARBALL}.sha256"
 
+      # The macos job (separate runner) needs the x64 dist tree to assemble
+      # the macos tarball — same pattern as linux-arm64 reuses it for daemon
+      # jars / argfiles / BTA impl / VERSION.
+      - name: Upload linux-x64 dist (for macos job)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64-dist
+          path: dist/kolt-*-linux-x64/
+          retention-days: 1
+
+      # Seed path only: when no macos bootstrap exists yet, warm the macos
+      # dep cache on this Linux runner (resolution is host-independent HTTP)
+      # and ship it to the macos job. Once KOLT_MACOS_BOOTSTRAP_TAG is set
+      # after the first macos release, this and the seed branch in the macos
+      # job become dead code and get removed.
+      - name: Resolve macosArm64 dependencies (seed path)
+        if: vars.KOLT_MACOS_BOOTSTRAP_TAG == ''
+        run: |
+          set -euo pipefail
+          cp kolt.toml kolt.toml.orig
+          trap 'mv kolt.toml.orig kolt.toml' EXIT
+          sed -i 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
+          grep -q '^target = "macosArm64"' kolt.toml || {
+            echo "ERROR: failed to switch build target to macosArm64 in kolt.toml" >&2
+            exit 1
+          }
+          # cinterop fails on Linux (no macos_arm64 konan platform); that is
+          # the expected failure point — resolution completes before it,
+          # which is the cache we want.
+          "$BOOTSTRAP_KOLT" build --release || true
+          find "$HOME/.kolt/cache" -name '*-macosarm64-*.klib' | grep -q . || {
+            echo "ERROR: no macosArm64 dependency klibs in ~/.kolt/cache after resolve" >&2
+            exit 1
+          }
+
+      - name: Pack resolved macos cache (seed path)
+        if: vars.KOLT_MACOS_BOOTSTRAP_TAG == ''
+        run: tar -czf kolt-macos-cache.tar.gz -C "$HOME/.kolt" cache
+
+      - name: Upload resolved macos cache (seed path)
+        if: vars.KOLT_MACOS_BOOTSTRAP_TAG == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-kolt-macos-cache
+          path: kolt-macos-cache.tar.gz
+          retention-days: 1
+
+  build-macos-arm64:
+    name: Build macOS arm64
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      # Drives the seed-vs-self-host branch below. Empty until the first
+      # macos release publishes a kolt-*-macos-arm64.tar.gz; after that, set
+      # the repo variable to that tag.
+      KOLT_MACOS_BOOTSTRAP_TAG: ${{ vars.KOLT_MACOS_BOOTSTRAP_TAG }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install cinterop libraries
+        run: brew install curl libarchive
+
+      - name: Download linux-x64 dist
+        uses: actions/download-artifact@v4
+        with:
+          name: release-linux-x64-dist
+          path: dist/
+
+      # ---- Seed path (first macos release only) ----
+      - name: Download resolved macos cache (seed path)
+        if: env.KOLT_MACOS_BOOTSTRAP_TAG == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: release-kolt-macos-cache
+
+      - name: Unpack resolved macos cache (seed path)
+        if: env.KOLT_MACOS_BOOTSTRAP_TAG == ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.kolt"
+          tar -xzf kolt-macos-cache.tar.gz -C "$HOME/.kolt"
+
+      - name: Seed macosArm64 kolt.kexe (seed path)
+        if: env.KOLT_MACOS_BOOTSTRAP_TAG == ''
+        run: ./scripts/macos-seed.sh
+
+      # ---- Self-host path (subsequent macos releases) ----
+      - name: Download macos bootstrap kolt (self-host path)
+        if: env.KOLT_MACOS_BOOTSTRAP_TAG != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BD=/tmp/kolt-macos-bootstrap
+          mkdir -p "$BD"
+          gh release download "$KOLT_MACOS_BOOTSTRAP_TAG" \
+            --repo snicmakino/kolt \
+            --pattern 'kolt-*-macos-arm64.tar.gz' \
+            --dir "$BD"
+          tar -xzf "$BD"/kolt-*-macos-arm64.tar.gz -C "$BD" --strip-components=1
+          echo "BOOTSTRAP_MACOS_KOLT=$BD/bin/kolt" >> "$GITHUB_ENV"
+          "$BD/bin/kolt" --version
+
+      - name: Self-host build macosArm64 (self-host path)
+        if: env.KOLT_MACOS_BOOTSTRAP_TAG != ''
+        run: |
+          set -euo pipefail
+          "$BOOTSTRAP_MACOS_KOLT" build --release
+          file build/release/kolt.kexe
+          file build/release/kolt.kexe | grep -q 'Mach-O.*arm64' || {
+            echo "ERROR: expected a Mach-O arm64 binary at build/release/kolt.kexe" >&2
+            exit 1
+          }
+
+      # ---- Common: assemble + publish ----
+      - name: Assemble macos-arm64 tarball + sha256
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          X64_DIST="dist/kolt-${VERSION}-linux-x64"
+          MACOS_DIST="dist/kolt-${VERSION}-macos-arm64"
+          cp -r "$X64_DIST" "$MACOS_DIST"
+          cp build/release/kolt.kexe "$MACOS_DIST/bin/kolt"
+          chmod +x "$MACOS_DIST/bin/kolt"
+          MACOS_TARBALL="dist/kolt-${VERSION}-macos-arm64.tar.gz"
+          tar czf "$MACOS_TARBALL" -C dist "kolt-${VERSION}-macos-arm64"
+          # macOS BSD coreutils: shasum, not sha256sum.
+          (cd dist && shasum -a 256 "kolt-${VERSION}-macos-arm64.tar.gz" > "kolt-${VERSION}-macos-arm64.tar.gz.sha256")
+          echo "assembled $MACOS_TARBALL"
+
+      - name: Append macos asset to GitHub Release
+        if: github.event_name == 'push' || !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          MACOS_TARBALL="dist/kolt-${VERSION}-macos-arm64.tar.gz"
+          gh release upload "$TAG" "$MACOS_TARBALL" "${MACOS_TARBALL}.sha256"
+
   smoke:
     name: Smoke
     needs: release
