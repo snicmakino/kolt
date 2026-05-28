@@ -53,11 +53,6 @@ CINTEROP="$KONAN_HOME/bin/cinterop"
 # point at /opt/homebrew/opt/{curl,libarchive}. un.def reads <sys/un.h> from
 # the default SDK include path and declares no macos compilerOpts. ---
 mkdir -p "build/$TARGET"
-# macOS sys/un.h lives inside the SDK sysroot. konan cinterop's bundled clang
-# needs SDKROOT to resolve <sys/*.h>; without it, the `un` cinterop silently
-# parses nothing and emits an empty klib.
-export SDKROOT="$(xcrun --show-sdk-path)"
-echo "SDKROOT=$SDKROOT"
 cinterop_klibs=()
 for name in libcurl libarchive un; do
   "$CINTEROP" -target "$KONAN_TARGET" \
@@ -65,34 +60,6 @@ for name in libcurl libarchive un; do
     -o "build/$TARGET/$name"
   cinterop_klibs+=("build/$TARGET/$name.klib")
 done
-
-# DIAGNOSTIC (temporary, #478): the stock cinterop call yields an empty
-# un.klib on macOS. Try alternative compiler options in parallel to find
-# which one binds sockaddr_un.
-inspect_klib() {
-  local label="$1" path="$2"
-  echo "=== klib: $label ==="
-  "$KONAN_HOME/bin/klib" dump-metadata "$path" 2>&1 | grep -iE 'package name|class.*sockaddr_un|sun_family|sun_path' | head -10 || true
-  echo "=== end $label ==="
-}
-inspect_klib "stock (no extra opts)" "build/$TARGET/un.klib"
-
-mkdir -p /tmp/undiag
-"$CINTEROP" -target "$KONAN_TARGET" -def src/nativeInterop/cinterop/un.def \
-  -o /tmp/undiag/un-isysroot \
-  -compiler-option -isysroot -compiler-option "$SDKROOT" 2>&1 | tail -3 || true
-inspect_klib "+isysroot only" "/tmp/undiag/un-isysroot.klib"
-
-"$CINTEROP" -target "$KONAN_TARGET" -def src/nativeInterop/cinterop/un.def \
-  -o /tmp/undiag/un-I \
-  -compiler-option -I -compiler-option "$SDKROOT/usr/include" 2>&1 | tail -3 || true
-inspect_klib "+-I sysroot/usr/include" "/tmp/undiag/un-I.klib"
-
-"$CINTEROP" -target "$KONAN_TARGET" -def src/nativeInterop/cinterop/un.def \
-  -o /tmp/undiag/un-both \
-  -compiler-option -isysroot -compiler-option "$SDKROOT" \
-  -compiler-option -I -compiler-option "$SDKROOT/usr/include" 2>&1 | tail -3 || true
-inspect_klib "+isysroot +-I" "/tmp/undiag/un-both.klib"
 
 # --- dependency klibs: every macosArm64 variant the resolve job downloaded. ---
 dep_klibs=()
