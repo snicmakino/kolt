@@ -167,7 +167,7 @@ fun fileMtime(path: String): Long? {
   memScoped {
     val statBuf = alloc<stat>()
     if (stat(path, statBuf.ptr) != 0) return null
-    return statBuf.st_mtim.tv_sec
+    return statMtimeSeconds(statBuf)
   }
 }
 

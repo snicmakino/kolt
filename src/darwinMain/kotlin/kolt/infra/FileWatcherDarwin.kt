@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getOrElse
 import kotlinx.cinterop.*
+import platform.darwin.*
 import platform.posix.*
 
 // kqueue dir-fd NOTE_WRITE fires only on entry add/remove/rename of the directory itself, NOT on a
