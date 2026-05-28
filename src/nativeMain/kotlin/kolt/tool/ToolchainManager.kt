@@ -17,11 +17,31 @@ import platform.posix.utsname
 
 internal data class ToolchainError(val message: String)
 
-internal fun jdkDownloadUrl(version: String): String =
-  "https://api.adoptium.net/v3/binary/latest/$version/ga/linux/x64/jdk/hotspot/normal/eclipse"
+// Konan's host detection returns "macos" / "x86_64", but Adoptium's URL
+// scheme uses "mac" / "x64". The two mappers are split out for testability.
+internal fun jdkOsForAdoptium(konancOs: String): String =
+  if (konancOs == "macos") "mac" else "linux"
 
-internal fun jdkMetadataUrl(version: String): String =
-  "https://api.adoptium.net/v3/assets/latest/$version/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse"
+internal fun jdkArchForAdoptium(konancArch: String): String =
+  if (konancArch == "aarch64") "aarch64" else "x64"
+
+internal fun jdkHostOs(): String = jdkOsForAdoptium(konancHostOs())
+
+internal fun jdkHostArch(): String = jdkArchForAdoptium(konancHostArch())
+
+internal fun jdkDownloadUrl(
+  version: String,
+  arch: String = jdkHostArch(),
+  os: String = jdkHostOs(),
+): String =
+  "https://api.adoptium.net/v3/binary/latest/$version/ga/$os/$arch/jdk/hotspot/normal/eclipse"
+
+internal fun jdkMetadataUrl(
+  version: String,
+  arch: String = jdkHostArch(),
+  os: String = jdkHostOs(),
+): String =
+  "https://api.adoptium.net/v3/assets/latest/$version/hotspot?architecture=$arch&image_type=jdk&os=$os&vendor=eclipse"
 
 internal fun parseJdkChecksum(json: String): String? =
   try {
