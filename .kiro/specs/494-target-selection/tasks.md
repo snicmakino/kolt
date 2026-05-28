@@ -15,7 +15,7 @@
 ## Phase 2: Core
 
 - [ ] 2. flag parser と policy を独立に実装する
-- [ ] 2.1 (P) `--target` subcommand-level フラグの抽出と値検証を実装する
+- [x] 2.1 (P) `--target` subcommand-level フラグの抽出と値検証を実装する
   - `parseTargetFlag(args)` が `--target X` と `--target=X` の両形式を順序保存で抽出する
   - 値検証は `NATIVE_TARGETS ∪ {"jvm"}` の membership で行う
   - missing value（最終位置の `--target` 単独、 次トークンが `--` で始まる場合も含む）と重複指定を sealed error として返す
