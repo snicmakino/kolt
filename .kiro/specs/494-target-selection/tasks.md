@@ -23,7 +23,7 @@
   - _Requirements: 1.1, 1.2, 1.6, 2.1, 2.2, 2.3_
   - _Boundary: kolt.cli.TargetFlag_
 
-- [ ] 2.2 (P) effective target policy を pure 関数として実装する
+- [x] 2.2 (P) effective target policy を pure 関数として実装する
   - `resolveEffectiveTarget(configTarget, override, command, hostTarget): EffectiveTarget` を実装
   - override 明示時は policy をバイパスして noticeText も warningText も null
   - command == Test かつ override 無 かつ configTarget != "jvm" かつ hostTarget が non-null かつ host != configTarget → host を effective とし noticeText に文言
