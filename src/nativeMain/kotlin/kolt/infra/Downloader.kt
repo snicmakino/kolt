@@ -183,7 +183,7 @@ private fun cleanupStaleTemps(cacheDir: String, olderThanSeconds: Long = STALE_T
       memScoped {
         val st = alloc<stat>()
         if (stat(full, st.ptr) == 0) {
-          val mtime = st.st_mtim.tv_sec
+          val mtime = statMtimeSeconds(st)
           if (nowSec - mtime > olderThanSeconds) {
             remove(full)
           }

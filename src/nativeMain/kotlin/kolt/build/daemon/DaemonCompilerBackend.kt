@@ -21,6 +21,7 @@ import kolt.infra.output.Stream
 import kolt.infra.spawnDetached
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import platform.posix.CLOCK_MONOTONIC
@@ -227,7 +228,9 @@ internal val defaultSleeper: (Int) -> Unit = { ms -> usleep((ms * 1000).toUInt()
 @OptIn(ExperimentalForeignApi::class)
 internal fun monotonicMs(): Long = memScoped {
   val ts = alloc<timespec>()
-  clock_gettime(CLOCK_MONOTONIC, ts.ptr)
+  // clock_gettime's clockid_t is Int on Linux but UInt on macOS; .convert()
+  // adapts the CLOCK_MONOTONIC constant to whichever the target expects.
+  clock_gettime(CLOCK_MONOTONIC.convert(), ts.ptr)
   ts.tv_sec * 1000L + ts.tv_nsec / 1_000_000L
 }
 
