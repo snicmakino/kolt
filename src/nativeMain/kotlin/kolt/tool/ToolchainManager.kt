@@ -190,7 +190,17 @@ internal fun installJdkToolchain(
     )
   }
 
-  executeCommand(listOf("mv", "$extractTempDir/$topLevelDir", finalPath)).getOrElse { error ->
+  // macOS Adoptium tarballs wrap the JDK in an Apple bundle
+  // (`<top>/Contents/Home/bin/java` + `Contents/MacOS/libjli.dylib` for
+  // Finder launch). The kolt-managed install convention is that
+  // `<v>/bin/java` exists, matching Linux. Detect the bundle and move
+  // `Contents/Home` instead of the top-level dir so JAVA_HOME = `<v>`
+  // on both platforms. `Contents/MacOS/` is dropped — `Contents/Home/lib`
+  // has its own libjli.dylib that the command-line launcher uses.
+  val bundleRoot = "$extractTempDir/$topLevelDir/Contents/Home"
+  val moveSource =
+    if (fileExists("$bundleRoot/bin/java")) bundleRoot else "$extractTempDir/$topLevelDir"
+  executeCommand(listOf("mv", moveSource, finalPath)).getOrElse { error ->
     removeDirectoryRecursive(extractTempDir).getOrElse { e ->
       eprintln("warning: could not remove temp directory ${e.path}")
     }
