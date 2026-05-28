@@ -651,3 +651,74 @@ jobs:
           if [ -n "${HTTP_PID:-}" ]; then
             kill "$HTTP_PID" 2>/dev/null || true
           fi
+
+  macos-self-host:
+    name: macOS self-host build
+    # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
+    # repo variable (Settings → Variables) after the first macos release ships.
+    if: vars.KOLT_MACOS_BOOTSTRAP_TAG != ''
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      MACOS_BOOTSTRAP_DIR: /tmp/kolt-macos-bootstrap
+      MACOS_BOOTSTRAP_KOLT: /tmp/kolt-macos-bootstrap/bin/kolt
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Homebrew keg-only curl + libarchive that the cinterop .def files
+      # reference under /opt/homebrew/opt/{curl,libarchive}.
+      - name: Install cinterop libraries
+        run: brew install curl libarchive
+
+      - name: Cache kolt toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.kolt
+          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          restore-keys: |
+            kolt-macos-${{ runner.os }}-
+
+      - name: Download bootstrap kolt (macos)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$MACOS_BOOTSTRAP_DIR"
+          gh release download "${{ vars.KOLT_MACOS_BOOTSTRAP_TAG }}" \
+            --repo snicmakino/kolt \
+            --pattern 'kolt-*-macos-arm64.tar.gz' \
+            --dir "$MACOS_BOOTSTRAP_DIR"
+          tar -xzf "$MACOS_BOOTSTRAP_DIR"/kolt-*-macos-arm64.tar.gz \
+            -C "$MACOS_BOOTSTRAP_DIR" --strip-components=1
+          "$MACOS_BOOTSTRAP_KOLT" --version
+
+      # Mirrors the linux self-host canary: assert both that the native daemon
+      # spawn path was reached and that the daemon actually engaged, so a
+      # silent macos regression to subprocess fallback fails the build.
+      - name: Self-host build (kolt builds itself from kolt.toml)
+        run: |
+          set -euo pipefail
+          "$MACOS_BOOTSTRAP_KOLT" build 2> >(tee kolt-build.stderr >&2)
+          if ! grep -q 'starting native compiler daemon' kolt-build.stderr; then
+            echo "Canary failed: bootstrap kolt did not reach the native daemon spawn path" >&2
+            exit 1
+          fi
+          if grep -q 'falling back to subprocess' kolt-build.stderr; then
+            echo "Canary failed: native daemon was reached but did not engage (fell back to subprocess)" >&2
+            exit 1
+          fi
+          echo "Canary OK: native daemon engaged"
+
+      - name: Verify self-hosted binary
+        run: |
+          set -euo pipefail
+          version=$(./build/debug/kolt.kexe --version)
+          echo "$version"
+          echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'
