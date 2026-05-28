@@ -1,3 +1,9 @@
 headers = sys/un.h
+# Without headerFilter, konan cinterop drops sysroot-resident headers — fine on
+# Linux because compilerOpts adds -I/usr/include (a user include path), but on
+# macOS sys/un.h lives inside the SDK sysroot and gets filtered out, yielding
+# a klib that declares only `package un` with no struct binding. Explicitly
+# including sys/un.h forces the sockaddr_un emission on both targets.
+headerFilter = sys/un.h
 compilerOpts.linux_x64 = -I/usr/include -I/usr/include/x86_64-linux-gnu
 compilerOpts.linux_arm64 = -I/usr/include -I/usr/include/aarch64-linux-gnu

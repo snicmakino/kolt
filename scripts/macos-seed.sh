@@ -61,13 +61,6 @@ for name in libcurl libarchive un; do
   cinterop_klibs+=("build/$TARGET/$name.klib")
 done
 
-# DIAGNOSTIC (temporary, #478): show what the macOS `un` cinterop emitted, to
-# explain why `import un.sockaddr_un` was unresolved. Remove once understood.
-echo "=== un.klib metadata (diagnostic) ==="
-"$KONAN_HOME/bin/klib" dump-metadata "build/$TARGET/un.klib" 2>&1 \
-  | grep -iE 'package name|class name|sockaddr_un|sun_family|sun_path|sun_len' | head -30 || true
-echo "=== end un.klib metadata ==="
-
 # --- dependency klibs: every macosArm64 variant the resolve job downloaded. ---
 dep_klibs=()
 while IFS= read -r k; do dep_klibs+=("$k"); done \
