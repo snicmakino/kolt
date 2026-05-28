@@ -723,6 +723,16 @@ jobs:
             -C "$MACOS_BOOTSTRAP_DIR" --strip-components=1
           "$MACOS_BOOTSTRAP_KOLT" --version
 
+      # Phase 1 hypothesis probe (#494): see the matching comment in
+      # unit-tests.yml's macosArm64-test job for the full rationale.
+      # Pinning to macosArm64 here removes the cross-target invocation; if
+      # the self-host build goes green, the hypothesis is confirmed.
+      - name: Pin target to macosArm64 (#494 Phase 1 probe)
+        run: |
+          set -euo pipefail
+          sed -i.bak 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
+          grep '^target' kolt.toml
+
       # Mirrors the linux self-host canary: assert both that the native daemon
       # spawn path was reached and that the daemon actually engaged, so a
       # silent macos regression to subprocess fallback fails the build.

@@ -411,6 +411,22 @@ jobs:
             -C "$MACOS_BOOTSTRAP_DIR" --strip-components=1
           "$MACOS_BOOTSTRAP_KOLT" --version
 
+      # Phase 1 hypothesis probe (#494): kolt has no --target flag and no
+      # host-target auto-detection, so `kolt test`/`kolt build` use the
+      # literal `[build] target = "linuxX64"` from kolt.toml even when the
+      # host is macos. That triggers cross-compile to linuxX64, which makes
+      # cinterop pick `compilerOpts.linux_x64 = -I/usr/include ...` — paths
+      # that don't exist on macos, hence "curl/curl.h file not found".
+      # Pinning target to macosArm64 here removes the cross-target invocation
+      # entirely; if these jobs go green, the hypothesis is confirmed and the
+      # next step is to add `--target` + host-default semantics in kolt.
+      # Delete this step once that lands.
+      - name: Pin target to macosArm64 (#494 Phase 1 probe)
+        run: |
+          set -euo pipefail
+          sed -i.bak 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
+          grep '^target' kolt.toml
+
       - name: Run kolt test
         run: |
           set -euo pipefail
