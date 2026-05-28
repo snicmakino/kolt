@@ -141,8 +141,28 @@ class ToolchainManagerTest {
   }
 
   @Test
-  fun jdkDownloadUrlContainsMajorVersion() {
-    val url = jdkDownloadUrl("21")
+  fun jdkOsForAdoptiumMapsKonancMacosToMac() {
+    assertEquals("mac", jdkOsForAdoptium("macos"))
+  }
+
+  @Test
+  fun jdkOsForAdoptiumPassesLinuxThrough() {
+    assertEquals("linux", jdkOsForAdoptium("linux"))
+  }
+
+  @Test
+  fun jdkArchForAdoptiumMapsKonancX86_64ToX64() {
+    assertEquals("x64", jdkArchForAdoptium("x86_64"))
+  }
+
+  @Test
+  fun jdkArchForAdoptiumPassesAarch64Through() {
+    assertEquals("aarch64", jdkArchForAdoptium("aarch64"))
+  }
+
+  @Test
+  fun jdkDownloadUrlLinuxX64() {
+    val url = jdkDownloadUrl("21", "x64", "linux")
 
     assertEquals(
       "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse",
@@ -151,8 +171,38 @@ class ToolchainManagerTest {
   }
 
   @Test
+  fun jdkDownloadUrlLinuxAarch64() {
+    val url = jdkDownloadUrl("21", "aarch64", "linux")
+
+    assertEquals(
+      "https://api.adoptium.net/v3/binary/latest/21/ga/linux/aarch64/jdk/hotspot/normal/eclipse",
+      url,
+    )
+  }
+
+  @Test
+  fun jdkDownloadUrlMacAarch64() {
+    val url = jdkDownloadUrl("21", "aarch64", "mac")
+
+    assertEquals(
+      "https://api.adoptium.net/v3/binary/latest/21/ga/mac/aarch64/jdk/hotspot/normal/eclipse",
+      url,
+    )
+  }
+
+  @Test
+  fun jdkDownloadUrlMacX64() {
+    val url = jdkDownloadUrl("21", "x64", "mac")
+
+    assertEquals(
+      "https://api.adoptium.net/v3/binary/latest/21/ga/mac/x64/jdk/hotspot/normal/eclipse",
+      url,
+    )
+  }
+
+  @Test
   fun jdkDownloadUrlDifferentVersion() {
-    val url = jdkDownloadUrl("17")
+    val url = jdkDownloadUrl("17", "x64", "linux")
 
     assertEquals(
       "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse",
@@ -161,8 +211,8 @@ class ToolchainManagerTest {
   }
 
   @Test
-  fun jdkMetadataUrlContainsMajorVersion() {
-    val url = jdkMetadataUrl("21")
+  fun jdkMetadataUrlLinuxX64() {
+    val url = jdkMetadataUrl("21", "x64", "linux")
 
     assertEquals(
       "https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse",
@@ -171,8 +221,18 @@ class ToolchainManagerTest {
   }
 
   @Test
+  fun jdkMetadataUrlMacAarch64() {
+    val url = jdkMetadataUrl("21", "aarch64", "mac")
+
+    assertEquals(
+      "https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=aarch64&image_type=jdk&os=mac&vendor=eclipse",
+      url,
+    )
+  }
+
+  @Test
   fun jdkMetadataUrlDifferentVersion() {
-    val url = jdkMetadataUrl("17")
+    val url = jdkMetadataUrl("17", "x64", "linux")
 
     assertEquals(
       "https://api.adoptium.net/v3/assets/latest/17/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse",
