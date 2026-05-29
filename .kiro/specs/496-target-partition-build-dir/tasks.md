@@ -48,7 +48,7 @@
   - _Boundary: Self-host lockstep_
   - _Depends: 2.1_
 
-- [ ] 3.2 (P) macOS seed スクリプトを target partition する
+- [x] 3.2 (P) macOS seed スクリプトを target partition する
   - `macos-seed.sh` の `PROFILE_DIR="build/release"` を `PROFILE_DIR="build/release/$TARGET"`（`TARGET="macosArm64"` 定義済み）に 1 行変更。kexe/klib/`.ic-cache` は派生で追従。
   - 観測可能完了: スクリプトの出力 kexe/klib/IC パスが `build/release/macosArm64/…` を指す（diff 上で確認）。
   - _Requirements: 6.1_
