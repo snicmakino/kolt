@@ -36,7 +36,7 @@
 ## Phase 3: Integration
 
 - [ ] 3. CLI dispatch から下流まで targetOverride を thread する
-- [ ] 3.1 doBuild / doTest / doNativeTest が `targetOverride: String?` を受理し effective config を適用する
+- [x] 3.1 doBuild / doTest / doNativeTest が `targetOverride: String?` を受理し effective config を適用する
   - `doBuild` / `doTest` / `doNativeTest` の signature に `targetOverride: String? = null` を追加（既存呼び出し非破壊）
   - `loadProjectConfig()` 直後・`rejectCliSysPropsOnNative` の **前** に `resolveEffectiveTarget` を呼び、 返り値の target で `config.copy(build = config.build.copy(target = ...))` を作って以後 shadow する（effective target が cliSysProps validation の入力になる）
   - `noticeText` / `warningText` を既存の `eprintNote` 経路（または kolt.cli の標準 stderr ヘルパ）で 1 行ずつ出力する
