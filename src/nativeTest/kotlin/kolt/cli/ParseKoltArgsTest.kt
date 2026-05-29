@@ -258,4 +258,38 @@ class ParseKoltArgsTest {
     val parsed = parseKoltArgs(listOf("--xxx", "init", "--lib"))
     assertEquals(listOf("--xxx"), parsed.unknownFlags)
   }
+
+  @Test
+  fun targetFlagAfterBuildSubcommandSurvivesParseKoltArgs() {
+    // `--target` is a subcommand-level flag handled by Main.kt's dispatch,
+    // not by parseKoltArgs. parseKoltArgs must (a) NOT classify it as an
+    // unknown flag and (b) preserve it (and its value) in filteredArgs so
+    // extractTargetFlagFromSubcommand can pick it up downstream. If the
+    // unknownFlags scan ever widens past the subcommand boundary, this
+    // contract breaks and `kolt build --target X` dies with exit 127.
+    val parsed = parseKoltArgs(listOf("build", "--target", "macosArm64"))
+    assertEquals(emptyList(), parsed.unknownFlags)
+    assertEquals(listOf("build", "--target", "macosArm64"), parsed.filteredArgs)
+  }
+
+  @Test
+  fun targetFlagEqualsFormAfterTestSubcommandSurvivesParseKoltArgs() {
+    val parsed = parseKoltArgs(listOf("test", "--target=linuxArm64", "--", "--ktest_logger=SILENT"))
+    assertEquals(emptyList(), parsed.unknownFlags)
+    assertEquals(
+      listOf("test", "--target=linuxArm64", "--", "--ktest_logger=SILENT"),
+      parsed.filteredArgs,
+    )
+  }
+
+  @Test
+  fun targetFlagBeforeSubcommandIsClassifiedAsUnknown() {
+    // `--target` is intentionally subcommand-level only, so writing it before
+    // the subcommand (`kolt --target X build`) must surface as an unknown
+    // flag. This locks the "subcommand-level only" contract called out in
+    // the PR description and prevents a future widening of value-taking
+    // kolt-level flags from silently accepting it.
+    val parsed = parseKoltArgs(listOf("--target", "macosArm64", "build"))
+    assertEquals(listOf("--target"), parsed.unknownFlags)
+  }
 }

@@ -303,11 +303,6 @@ private fun printUsage() {
   for (line in usageLines()) eprintln(line)
 }
 
-// EX_USAGE from sysexits.h: command was used incorrectly (bad flag value,
-// missing argument). Kept local because only the `--target` flag path on
-// build / test currently exits with this code.
-internal const val EXIT_USAGE_ERROR = 64
-
 // `testArgs == null` means the caller's argv did not contain a `--`
 // passthrough separator (e.g. `kolt build` or `kolt test --target X`).
 // `emptyList` means `--` was present but had no tokens after it.

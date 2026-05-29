@@ -170,6 +170,36 @@ private fun settleAndDrain(watcher: FileWatcher, wdKinds: MutableMap<Int, WatchK
   return relevant
 }
 
+// targetOverride is captured by closure so the one-shot CLI intent survives
+// re-trigger iterations and mid-watch [build] target edits. Extracted as a
+// factory (rather than inlined) so tests can drive it with fake build / test
+// actions without unblocking the real file watcher in watchCommandLoop.
+internal fun defaultWatchCommandRunner(
+  profile: Profile,
+  cliSysProps: List<Pair<String, String>>,
+  targetOverride: String?,
+  buildAction: (Boolean, Profile, String?) -> Result<*, Int> = { daemon, prof, target ->
+    doBuild(useDaemon = daemon, profile = prof, targetOverride = target)
+  },
+  testAction:
+    (List<String>, Boolean, Profile, List<Pair<String, String>>, String?) -> Result<*, Int> =
+    { args, daemon, prof, props, target ->
+      doTest(
+        testArgs = args,
+        useDaemon = daemon,
+        profile = prof,
+        cliSysProps = props,
+        targetOverride = target,
+      )
+    },
+): (String, Boolean, List<String>) -> Result<*, Int> = { cmd, daemon, args ->
+  when (cmd) {
+    "build" -> buildAction(daemon, profile, targetOverride)
+    "test" -> testAction(args, daemon, profile, cliSysProps, targetOverride)
+    else -> buildAction(daemon, profile, targetOverride)
+  }
+}
+
 internal fun watchCommandLoop(
   command: String,
   useDaemon: Boolean,
@@ -177,22 +207,8 @@ internal fun watchCommandLoop(
   profile: Profile = Profile.Debug,
   cliSysProps: List<Pair<String, String>> = emptyList(),
   targetOverride: String? = null,
-  commandRunner: (String, Boolean, List<String>) -> Result<*, Int> = { cmd, daemon, args ->
-    // targetOverride captured by closure: one-shot CLI intent that survives
-    // re-trigger iterations and mid-watch [build] target edits.
-    when (cmd) {
-      "build" -> doBuild(useDaemon = daemon, profile = profile, targetOverride = targetOverride)
-      "test" ->
-        doTest(
-          testArgs = args,
-          useDaemon = daemon,
-          profile = profile,
-          cliSysProps = cliSysProps,
-          targetOverride = targetOverride,
-        )
-      else -> doBuild(useDaemon = daemon, profile = profile, targetOverride = targetOverride)
-    }
-  },
+  commandRunner: (String, Boolean, List<String>) -> Result<*, Int> =
+    defaultWatchCommandRunner(profile, cliSysProps, targetOverride),
 ) {
   var currentConfig =
     loadProjectConfig().getOrElse {

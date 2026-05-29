@@ -1157,7 +1157,7 @@ private fun doTestInner(
     return Err(it)
   }
   if (config.build.target in NATIVE_TARGETS) {
-    return doNativeTest(config, testArgs, useDaemon, profile, lock, targetOverride = targetOverride)
+    return doNativeTest(config, testArgs, useDaemon, profile, lock)
   }
   // doBuildInner (not doBuild) — the outer lock acquired by doTest
   // already covers the build; calling doBuild would attempt a second
@@ -1377,18 +1377,12 @@ private fun doTestInner(
   return Ok(Unit)
 }
 
-// `targetOverride` is accepted for signature parity with the test entry stack;
-// the caller (doTestInner) has already applied it via applyEffectiveTarget so
-// `config.build.target` here already reflects the effective target. The
-// parameter is kept so future direct callers cannot accidentally bypass the
-// rewrite seam.
 private fun doNativeTest(
   config: KoltConfig,
   testArgs: List<String>,
   useDaemon: Boolean,
   profile: Profile,
   lock: LockHandle,
-  @Suppress("UNUSED_PARAMETER") targetOverride: String? = null,
 ): Result<Unit, Int> {
   val existingTestSources = filterExistingDirs(config.build.testSources, "test source")
   if (existingTestSources.isEmpty()) {
