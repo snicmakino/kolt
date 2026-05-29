@@ -51,7 +51,7 @@
   - _Requirements: 1.1, 1.2_
   - _Boundary: kolt.cli.WatchLoop_
 
-- [ ] 3.3 Main.kt の build / test dispatch を parseTargetFlag 経由に変更する
+- [x] 3.3 Main.kt の build / test dispatch を parseTargetFlag 経由に変更する
   - filteredArgs から subcommand 名直後〜`--` 直前の slice を抽出して `parseTargetFlag` に渡す（test の testArgs 抽出と co-exist）
   - parse error は accepted 値一覧 / value-required メッセージを stderr に出して `EXIT_USAGE_ERROR` で即終了
   - 抽出後の `targetOverride` を `doBuild` / `doTest` / `watchCommandLoop` に渡す

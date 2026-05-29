@@ -1,5 +1,8 @@
 package kolt.cli
 
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.getOrElse
 import kolt.build.Profile
@@ -39,9 +42,18 @@ fun main(args: Array<String>) {
   when (filteredArgs[0]) {
     "init" -> doInit(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
     "new" -> doNew(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
-    "build" ->
-      if (watch) watchCommandLoop("build", useDaemon, profile = profile)
-      else doBuild(useDaemon = useDaemon, profile = profile).getOrElse { exitProcess(it) }
+    "build" -> {
+      val extracted =
+        extractTargetFlagFromSubcommand(filteredArgs).getOrElse { exitOnTargetFlagError(it) }
+      val targetOverride = extracted.targetOverride
+      if (watch)
+        watchCommandLoop("build", useDaemon, profile = profile, targetOverride = targetOverride)
+      else {
+        val build =
+          doBuild(useDaemon = useDaemon, profile = profile, targetOverride = targetOverride)
+        build.getOrElse { exitProcess(it) }
+      }
+    }
     "check" ->
       if (watch) exitProcess(rejectCheckWatch())
       else doCheck(useDaemon = useDaemon, profile = profile).getOrElse { exitProcess(it) }
@@ -78,15 +90,27 @@ fun main(args: Array<String>) {
       }
     }
     "test" -> {
-      val testArgs =
-        filteredArgs.let { all ->
-          val sep = all.indexOf("--")
-          if (sep >= 0) all.subList(sep + 1, all.size) else emptyList()
-        }
+      val extracted =
+        extractTargetFlagFromSubcommand(filteredArgs).getOrElse { exitOnTargetFlagError(it) }
+      val targetOverride = extracted.targetOverride
+      val testArgs = extracted.testArgs ?: emptyList()
       if (watch)
-        watchCommandLoop("test", useDaemon, testArgs, profile = profile, cliSysProps = cliSysProps)
+        watchCommandLoop(
+          "test",
+          useDaemon,
+          testArgs,
+          profile = profile,
+          cliSysProps = cliSysProps,
+          targetOverride = targetOverride,
+        )
       else
-        doTest(testArgs, useDaemon = useDaemon, profile = profile, cliSysProps = cliSysProps)
+        doTest(
+            testArgs,
+            useDaemon = useDaemon,
+            profile = profile,
+            cliSysProps = cliSysProps,
+            targetOverride = targetOverride,
+          )
           .getOrElse { exitProcess(it) }
     }
     "fmt" -> doFmt(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
@@ -274,4 +298,65 @@ internal fun usageLines(): List<String> =
 
 private fun printUsage() {
   for (line in usageLines()) eprintln(line)
+}
+
+// EX_USAGE from sysexits.h: command was used incorrectly (bad flag value,
+// missing argument). Kept local because only the `--target` flag path on
+// build / test currently exits with this code.
+internal const val EXIT_USAGE_ERROR = 64
+
+// `testArgs == null` means the caller's argv did not contain a `--`
+// passthrough separator (e.g. `kolt build` or `kolt test --target X`).
+// `emptyList` means `--` was present but had no tokens after it.
+internal data class SubcommandTargetExtraction(
+  val targetOverride: String?,
+  val testArgs: List<String>?,
+)
+
+// Slices a kolt subcommand argv into the pre-`--` block (where `--target`
+// lives) and the post-`--` passthrough block (kolt test's testArgs). The
+// first token of `args` is the subcommand name and is dropped before being
+// fed to parseTargetFlag.
+internal fun extractTargetFlagFromSubcommand(
+  args: List<String>
+): Result<SubcommandTargetExtraction, TargetFlagError> {
+  val passthroughStart = args.indexOf("--")
+  val preDoubleDash = if (passthroughStart >= 0) args.subList(1, passthroughStart) else args.drop(1)
+  val testArgs: List<String>? =
+    if (passthroughStart >= 0) args.subList(passthroughStart + 1, args.size) else null
+  val parsed =
+    parseTargetFlag(preDoubleDash).getOrElse {
+      return Err(it)
+    }
+  return Ok(SubcommandTargetExtraction(targetOverride = parsed.targetOverride, testArgs = testArgs))
+}
+
+internal data class RenderedTargetFlagError(val headline: String, val hint: String?)
+
+// Maps each TargetFlagError variant to the stderr line(s) the user sees
+// when `kolt build` / `kolt test` rejects a bad `--target`. The Duplicate
+// wording is held in lockstep with `kolt new --target` so the user sees
+// the same surface across subcommands.
+internal fun renderTargetFlagError(error: TargetFlagError): RenderedTargetFlagError =
+  when (error) {
+    is TargetFlagError.UnknownTarget ->
+      RenderedTargetFlagError(
+        headline = "unknown target '${error.value}'",
+        hint = "accepted: ${error.accepted.joinToString(", ")}",
+      )
+    TargetFlagError.MissingValue ->
+      RenderedTargetFlagError(headline = "--target requires a value", hint = null)
+    is TargetFlagError.Duplicate ->
+      RenderedTargetFlagError(
+        headline = "--target already set to '${error.first}'; cannot also set '${error.second}'",
+        hint = null,
+      )
+  }
+
+// `Nothing` return marks this branch as unreachable from the caller's
+// perspective — exitProcess(64) terminates before getOrElse returns.
+private fun exitOnTargetFlagError(error: TargetFlagError): Nothing {
+  val rendered = renderTargetFlagError(error)
+  eprintError(rendered.headline, hint = rendered.hint)
+  exitProcess(EXIT_USAGE_ERROR)
 }
