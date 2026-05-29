@@ -31,7 +31,7 @@ permissions:
   contents: write
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.23.2
+  KOLT_BOOTSTRAP_TAG: v0.24.0
   # Run the bootstrap kolt from inside the extracted release tree so
   # `DaemonJarResolver` can find `libexec/<daemon>/*.jar` siblings and
   # spawn the warm daemon. Copying the binary out (as the original
@@ -410,21 +410,7 @@ jobs:
         if: env.KOLT_MACOS_BOOTSTRAP_TAG != ''
         run: |
           set -euo pipefail
-          # The macos bootstrap kolt predates v0.24.0 and does not know `--target`
-          # or the kolt-test host-default introduced in #494/#497. On a macos
-          # runner it reads `[build] target = "linuxX64"` verbatim and dies at
-          # cinterop (linux compilerOpts.linux_x64 paths don't exist on Darwin —
-          # the same #494 cross-target failure mode). Pin the target so the
-          # bootstrap takes the macosArm64 path. Delete this sed once
-          # KOLT_MACOS_BOOTSTRAP_TAG points at a release containing #497 (then
-          # the bootstrap kolt's own kolt-test host-default handles it).
-          sed -i.bak 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
-          grep -q '^target = "macosArm64"' kolt.toml || {
-            echo "ERROR: failed to switch build target to macosArm64 in kolt.toml" >&2
-            exit 1
-          }
           "$BOOTSTRAP_MACOS_KOLT" build --release
-          mv kolt.toml.bak kolt.toml
           file build/release/kolt.kexe
           file build/release/kolt.kexe | grep -q 'Mach-O.*arm64' || {
             echo "ERROR: expected a Mach-O arm64 binary at build/release/kolt.kexe" >&2

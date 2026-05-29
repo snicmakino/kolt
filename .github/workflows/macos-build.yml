@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.23.2
+  KOLT_BOOTSTRAP_TAG: v0.24.0
   BOOTSTRAP_DIR: /tmp/kolt-bootstrap
   BOOTSTRAP_KOLT: /tmp/kolt-bootstrap/bin/kolt
 
