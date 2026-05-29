@@ -146,5 +146,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kolt-macos-arm64-kexe
-          path: build/release/kolt.kexe
+          path: build/release/macosArm64/kolt.kexe
           retention-days: 7

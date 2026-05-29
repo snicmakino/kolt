@@ -168,7 +168,7 @@ jobs:
       # assemble-dist.sh runs the 3 × kolt build --release internally and
       # emits both the tarball and .sha256. The KOLT env var points the
       # script at the prebuilt bootstrap kexe instead of its default
-      # `build/release/kolt.kexe` lookup.
+      # `build/release/linuxX64/kolt.kexe` lookup.
       - name: Assemble linux-x64 tarball + sha256
         run: |
           set -euo pipefail
@@ -229,7 +229,7 @@ jobs:
           # (target-aware cinterop) is pinned.
           rm -rf build
           "$BOOTSTRAP_KOLT" build --release
-          cp build/release/kolt.kexe /tmp/kolt-arm64.kexe
+          cp build/release/linuxArm64/kolt.kexe /tmp/kolt-arm64.kexe
           # The smoke job runs on x64 and cannot execute an arm64 binary, so this
           # ELF-arch assertion is the only pre-publish gate that the artifact is
           # actually aarch64.
@@ -416,9 +416,9 @@ jobs:
           # bootstrap. `--target macosArm64` is what the bootstrap-bump PR
           # promised in lieu of the sed pin the previous bootstrap needed.
           "$BOOTSTRAP_MACOS_KOLT" build --release --target macosArm64
-          file build/release/kolt.kexe
-          file build/release/kolt.kexe | grep -q 'Mach-O.*arm64' || {
-            echo "ERROR: expected a Mach-O arm64 binary at build/release/kolt.kexe" >&2
+          file build/release/macosArm64/kolt.kexe
+          file build/release/macosArm64/kolt.kexe | grep -q 'Mach-O.*arm64' || {
+            echo "ERROR: expected a Mach-O arm64 binary at build/release/macosArm64/kolt.kexe" >&2
             exit 1
           }
 
@@ -432,7 +432,7 @@ jobs:
           X64_DIST="dist/kolt-${VERSION}-linux-x64"
           MACOS_DIST="dist/kolt-${VERSION}-macos-arm64"
           cp -r "$X64_DIST" "$MACOS_DIST"
-          cp build/release/kolt.kexe "$MACOS_DIST/bin/kolt"
+          cp build/release/macosArm64/kolt.kexe "$MACOS_DIST/bin/kolt"
           chmod +x "$MACOS_DIST/bin/kolt"
           MACOS_TARBALL="dist/kolt-${VERSION}-macos-arm64.tar.gz"
           tar czf "$MACOS_TARBALL" -C dist "kolt-${VERSION}-macos-arm64"

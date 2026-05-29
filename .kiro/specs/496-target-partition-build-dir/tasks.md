@@ -55,7 +55,7 @@
   - _Boundary: Self-host lockstep_
   - _Depends: 2.1, 2.2_
 
-- [ ] 3.3 (P) CI ワークフローのネイティブパスを per-OS target で更新する
+- [x] 3.3 (P) CI ワークフローのネイティブパスを per-OS target で更新する
   - `self-host-smoke.yml`: linux job の `build/debug/kolt.kexe` → `build/debug/linuxX64/kolt.kexe`、macOS job（:780、`--target macosArm64`）→ `build/debug/macosArm64/kolt.kexe`。
   - `release.yml`: linux x64 → `linuxX64`、arm64 cross-build（:232）→ `linuxArm64`、macos → `macosArm64`。`macos-build.yml`: → `build/release/macosArm64/kolt.kexe`。`unit-tests.yml`: `build/debug/kolt-test.kexe` → 各 job の実 target セグメント。
   - daemon thin jar（`KOLT_DAEMON_JAR` 等）・`runtime.classpath`・`smoke.jar` は jvm/fixture なので不変。
