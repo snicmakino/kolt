@@ -73,7 +73,7 @@
   - _Boundary: Self-host lockstep_
 
 - [ ] 4. Validation: 回帰テストと self-host 検証
-- [ ] 4.1 target/profile 分離の load-bearing 回帰テストを追加する
+- [x] 4.1 target/profile 分離の load-bearing 回帰テストを追加する
   - 実 linuxX64 で `kolt build`（debug）→ `kolt build --release` → 再度 `kolt build`（debug）の順に実行し、最後の debug が **up-to-date** と判定されることを assert（共有状態ファイルでは release が debug 状態を上書きし得たため、これが固有の回帰捕捉）。
   - クロス target の実バイナリ共存（macosArm64/linuxArm64）は linux で実証不可のためパス文字列分離 assertion に留め、実バイナリ共存は multi-OS CI に委譲する旨をテストコメントに明記。
   - 観測可能完了: 新規統合テストが green。debug→release→debug で再ビルドがスキップされる（konanc 実走を正当化する唯一の統合テスト）。
