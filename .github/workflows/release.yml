@@ -410,7 +410,12 @@ jobs:
         if: env.KOLT_MACOS_BOOTSTRAP_TAG != ''
         run: |
           set -euo pipefail
-          "$BOOTSTRAP_MACOS_KOLT" build --release
+          # `kolt build` honors `[build] target` verbatim and does not apply
+          # the kolt-test host-default (Req 3.4 / 6.2 of #494), so on a macOS
+          # runner the override has to be explicit even with a v0.24.0+
+          # bootstrap. `--target macosArm64` is what the bootstrap-bump PR
+          # promised in lieu of the sed pin the previous bootstrap needed.
+          "$BOOTSTRAP_MACOS_KOLT" build --release --target macosArm64
           file build/release/kolt.kexe
           file build/release/kolt.kexe | grep -q 'Mach-O.*arm64' || {
             echo "ERROR: expected a Mach-O arm64 binary at build/release/kolt.kexe" >&2
