@@ -498,6 +498,7 @@ private fun doBuildInner(
     return doNativeBuildInner(config, useDaemon, profile)
   }
 
+  val stateFile = buildStateFile(config, profile)
   val currentState =
     BuildState(
       configMtime = fileMtime(KOLT_TOML) ?: 0L,
@@ -508,8 +509,7 @@ private fun doBuildInner(
         if (config.build.resources.isEmpty()) null
         else config.build.resources.maxOf { newestMtimeAll(it) },
     )
-  val cachedState =
-    readFileAsString(BUILD_STATE_FILE).getOrElse { null }?.let { parseBuildState(it) }
+  val cachedState = readFileAsString(stateFile).getOrElse { null }?.let { parseBuildState(it) }
 
   val paths =
     resolveKoltPaths().getOrElse {
@@ -563,7 +563,7 @@ private fun doBuildInner(
   }
   // Out of date → rebuild. Drop the state file first so any failure
   // below leaves cached=null for the next run (#50).
-  if (fileExists(BUILD_STATE_FILE)) deleteFile(BUILD_STATE_FILE)
+  if (fileExists(stateFile)) deleteFile(stateFile)
   val managedKotlincBin =
     ensureKotlincBin(config.kotlin.effectiveCompiler, paths).getOrElse {
       eprintError("${it.message}")
@@ -697,7 +697,7 @@ private fun doBuildInner(
       classpath = mainClasspath,
       testClasspath = testClasspath,
     )
-  writeFileAsString(BUILD_STATE_FILE, serializeBuildState(newState)).getOrElse {
+  writeFileAsString(stateFile, serializeBuildState(newState)).getOrElse {
     eprintWarning("could not write build state file")
   }
 
@@ -721,6 +721,7 @@ private fun doNativeBuildInner(
   profile: Profile,
 ): Result<BuildResult, Int> {
   val startMark = TimeSource.Monotonic.markNow()
+  val stateFile = buildStateFile(config, profile)
 
   val paths =
     resolveKoltPaths().getOrElse {
@@ -753,8 +754,7 @@ private fun doNativeBuildInner(
       resourcesNewestMtime = null,
       defNewestMtime = defNewestMtime,
     )
-  val cachedState =
-    readFileAsString(BUILD_STATE_FILE).getOrElse { null }?.let { parseBuildState(it) }
+  val cachedState = readFileAsString(stateFile).getOrElse { null }?.let { parseBuildState(it) }
 
   if (isBuildUpToDate(current = currentState, cached = cachedState)) {
     val elapsed = startMark.elapsedNow()
@@ -763,7 +763,7 @@ private fun doNativeBuildInner(
   }
   // Out of date → rebuild. Drop the state file first so any failure
   // below leaves cached=null for the next run (#50).
-  if (fileExists(BUILD_STATE_FILE)) deleteFile(BUILD_STATE_FILE)
+  if (fileExists(stateFile)) deleteFile(stateFile)
 
   // run_konan / cinterop are shell wrappers that resolve `java` through
   // `$JAVA_HOME/bin/java` first and fall back to PATH; on a clean host
@@ -888,7 +888,7 @@ private fun doNativeBuildInner(
   handleRuntimeClasspathManifest(config, emptyList(), profile)
 
   val newState = currentState.copy(classesDirMtime = fileMtime(artifactPath))
-  writeFileAsString(BUILD_STATE_FILE, serializeBuildState(newState)).getOrElse {
+  writeFileAsString(stateFile, serializeBuildState(newState)).getOrElse {
     eprintWarning("could not write build state file")
   }
 
@@ -1161,6 +1161,7 @@ private fun doTestInner(
   if (config.build.target in NATIVE_TARGETS) {
     return doNativeTest(config, testArgs, useDaemon, profile, lock)
   }
+  val testStateFile = testBuildStateFile(config, profile)
   // doBuildInner (not doBuild) — the outer lock acquired by doTest
   // already covers the build; calling doBuild would attempt a second
   // flock(2) acquire on a fresh OFD and deadlock against ourselves.
@@ -1214,7 +1215,7 @@ private fun doTestInner(
       lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
     )
   val cachedState =
-    readFileAsString(TEST_BUILD_STATE_FILE).getOrElse { null }?.let { parseTestBuildState(it) }
+    readFileAsString(testStateFile).getOrElse { null }?.let { parseTestBuildState(it) }
 
   if (isTestBuildUpToDate(current = currentState, cached = cachedState)) {
     val elapsed = testStartMark.elapsedNow()
@@ -1226,7 +1227,7 @@ private fun doTestInner(
   // Out of date → rebuild. Drop the state file first so any failure
   // below leaves cached=null for the next run (mirror of BuildCache's
   // delete-then-write pattern).
-  if (fileExists(TEST_BUILD_STATE_FILE)) deleteFile(TEST_BUILD_STATE_FILE)
+  if (fileExists(testStateFile)) deleteFile(testStateFile)
 
   val paths =
     resolveKoltPaths().getOrElse {
@@ -1339,7 +1340,7 @@ private fun doTestInner(
       testArtifactMtime =
         if (fileExists(TEST_CLASSES_DIR)) newestMtimeAll(TEST_CLASSES_DIR) else null
     )
-  writeFileAsString(TEST_BUILD_STATE_FILE, serializeTestBuildState(newState)).getOrElse {
+  writeFileAsString(testStateFile, serializeTestBuildState(newState)).getOrElse {
     eprintWarning("could not write test state file")
   }
 
@@ -1393,6 +1394,7 @@ private fun doNativeTest(
   }
 
   val testStartMark = TimeSource.Monotonic.markNow()
+  val testStateFile = testBuildStateFile(config, profile)
   val testConfig = config.copy(build = config.build.copy(testSources = existingTestSources))
   val testKexePath = outputNativeTestKexePath(testConfig, profile)
 
@@ -1406,7 +1408,7 @@ private fun doNativeTest(
       lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
     )
   val cachedState =
-    readFileAsString(TEST_BUILD_STATE_FILE).getOrElse { null }?.let { parseTestBuildState(it) }
+    readFileAsString(testStateFile).getOrElse { null }?.let { parseTestBuildState(it) }
 
   // Cache hit short-circuits compile *and* the kexe entirely — same
   // semantics as `kolt build` and the JVM test path: input-unchanged ⇒
@@ -1422,7 +1424,7 @@ private fun doNativeTest(
 
   // Out of date → rebuild. Drop the state file first so any failure
   // below leaves cached=null for the next run (mirror of #50).
-  if (fileExists(TEST_BUILD_STATE_FILE)) deleteFile(TEST_BUILD_STATE_FILE)
+  if (fileExists(testStateFile)) deleteFile(testStateFile)
 
   val paths =
     resolveKoltPaths().getOrElse {
@@ -1520,7 +1522,7 @@ private fun doNativeTest(
   }
 
   val newState = currentState.copy(testArtifactMtime = fileMtime(linkCmd.outputPath))
-  writeFileAsString(TEST_BUILD_STATE_FILE, serializeTestBuildState(newState)).getOrElse {
+  writeFileAsString(testStateFile, serializeTestBuildState(newState)).getOrElse {
     eprintWarning("could not write test state file")
   }
 

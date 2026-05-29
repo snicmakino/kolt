@@ -30,7 +30,7 @@
   - _Boundary: Native path helpers, IcStateCleanup_
   - _Depends: 1.1_
 
-- [ ] 2.3 ネイティブビルド状態ファイルを target/profile partition する
+- [x] 2.3 ネイティブビルド状態ファイルを target/profile partition する
   - `BUILD_STATE_FILE` / `TEST_BUILD_STATE_FILE` const を関数 `buildStateFile(config, profile)` / `testBuildStateFile(config, profile)` に置換。native は `nativeTargetDir/.kolt-(test-)state.json`、`config.build.target == "jvm"` は現状 `build/.kolt-(test-)state.json`（単一 chokepoint の jvm 分岐、冗長として削除しない）。
   - `BuildCommands` の状態ファイル参照 12 箇所を関数呼び出しに更新。
   - 同コミットで、const 削除で compile-break するテストを関数形に更新: `TestBuildCacheTest`（`TEST_BUILD_STATE_FILE`/`BUILD_STATE_FILE` を直接参照、:271-281）を `testBuildStateFile(jvmConfig)`/`buildStateFile(...)` 形に書き換え。`JvmTestUpToDateNoiseIT` の `build/.kolt-test-state.json` 参照は jvm fixture なので据え置き（jvm 不変アンカー）。

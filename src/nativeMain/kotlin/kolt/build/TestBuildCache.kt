@@ -1,13 +1,20 @@
 package kolt.build
 
+import kolt.config.KoltConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-// Separate from BUILD_STATE_FILE so a test-cache invalidation does not
-// wipe the build-cache entry and vice versa (#59).
-internal const val TEST_BUILD_STATE_FILE = "$BUILD_DIR/.kolt-test-state.json"
+// Separate from buildStateFile so a test-cache invalidation does not
+// wipe the build-cache entry and vice versa (#59). Native state is
+// partitioned per (profile, target); JVM stays at the legacy flat path.
+internal fun testBuildStateFile(config: KoltConfig, profile: Profile = Profile.Debug): String =
+  if (config.build.target == "jvm") {
+    "$BUILD_DIR/.kolt-test-state.json"
+  } else {
+    "${nativeTargetDir(config, profile)}/.kolt-test-state.json"
+  }
 
 // `testArtifactMtime` is target-neutral by design: Native stores the test
 // kexe file's mtime, JVM stores `newestMtimeAll(TEST_CLASSES_DIR)`. The

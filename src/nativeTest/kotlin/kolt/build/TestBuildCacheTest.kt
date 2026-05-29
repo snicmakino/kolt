@@ -1,5 +1,6 @@
 package kolt.build
 
+import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -266,20 +267,40 @@ class TestBuildCacheTest {
   }
 
   @Test
-  fun testStateFilePathLivesUnderBuildDir() {
-    assertTrue(
-      TEST_BUILD_STATE_FILE.startsWith("$BUILD_DIR/"),
-      "TEST_BUILD_STATE_FILE=$TEST_BUILD_STATE_FILE must live under BUILD_DIR=$BUILD_DIR",
+  fun jvmTestStateFilePathLivesDirectlyUnderBuildDir() {
+    val config = testConfig(target = "jvm")
+    assertEquals(
+      "$BUILD_DIR/.kolt-test-state.json",
+      testBuildStateFile(config),
+      "jvm test state file must stay at the legacy path",
     )
   }
 
   @Test
-  fun testStateFilePathDiffersFromBuildStateFile() {
+  fun jvmTestStateFilePathDiffersFromBuildStateFile() {
     // Separate from build state so test-cache invalidation does not
     // wipe the build-cache entry and vice versa (#59).
+    val config = testConfig(target = "jvm")
     assertFalse(
-      TEST_BUILD_STATE_FILE == BUILD_STATE_FILE,
+      testBuildStateFile(config) == buildStateFile(config),
       "test state file must not collide with build state file",
+    )
+  }
+
+  @Test
+  fun nativeTestStateFilePathIsPartitionedByProfileAndTarget() {
+    val config = testConfig(target = "linuxX64")
+    assertEquals(
+      "$BUILD_DIR/${Profile.Debug.dirName}/linuxX64/.kolt-test-state.json",
+      testBuildStateFile(config, Profile.Debug),
+    )
+    assertEquals(
+      "$BUILD_DIR/${Profile.Release.dirName}/linuxX64/.kolt-test-state.json",
+      testBuildStateFile(config, Profile.Release),
+    )
+    assertFalse(
+      testBuildStateFile(config) == buildStateFile(config),
+      "native test state file must not collide with native build state file",
     )
   }
 }
