@@ -10,6 +10,26 @@ import kotlin.test.assertTrue
 class BuilderTest {
 
   @Test
+  fun nativeTargetDirComposesProfileAndRawTarget() {
+    assertEquals(
+      "build/debug/linuxX64",
+      nativeTargetDir(testConfig(target = "linuxX64"), Profile.Debug),
+    )
+    assertEquals(
+      "build/release/linuxX64",
+      nativeTargetDir(testConfig(target = "linuxX64"), Profile.Release),
+    )
+    assertEquals(
+      "build/debug/macosArm64",
+      nativeTargetDir(testConfig(target = "macosArm64"), Profile.Debug),
+    )
+    assertEquals(
+      "build/release/macosArm64",
+      nativeTargetDir(testConfig(target = "macosArm64"), Profile.Release),
+    )
+  }
+
+  @Test
   fun checkCommandDoesNotIncludeRuntimeOrOutput() {
     val cmd = checkCommand(testConfig())
 

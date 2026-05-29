@@ -2,8 +2,8 @@
 
 > パス文字列を変えると、それを assert する既存テストが同一コミットで赤化する。各コア実装タスクは「そのヘルパが壊す test assertion の更新」を同梱し、各タスク完了時点で `kolt test` が green を保つ（TDD 駆動）。セグメント識別子は raw `config.build.target`（`linuxX64`/`macosArm64`）。
 
-- [ ] 1. Foundation: target セグメント基点ヘルパ
-- [ ] 1.1 `nativeTargetDir` 共有ヘルパを導入する
+- [x] 1. Foundation: target セグメント基点ヘルパ
+- [x] 1.1 `nativeTargetDir` 共有ヘルパを導入する
   - `kolt.build` に `internal fun nativeTargetDir(config, profile)` を追加し `build/<profile.dirName>/<config.build.target>`（raw target、例 `build/debug/linuxX64`）を返す（BuildCache/TestBuildCache から参照するため `internal`、private 不可）。
   - `profileDir` を基点に合成。`konanTargetGradleName`（snake_case）は使わない。
   - 観測可能完了: 単体テストで `(Debug/Release) × (linuxX64/macosArm64)` の 4 組が期待文字列を返す。

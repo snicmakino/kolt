@@ -20,6 +20,13 @@ internal fun nativeIcCacheDir(profile: Profile): String = "$BUILD_DIR/${profile.
 
 private fun profileDir(profile: Profile): String = "$BUILD_DIR/${profile.dirName}"
 
+// Native artifacts/IC-cache/state are partitioned per (profile, target). The
+// segment is the raw `config.build.target` (camelCase, e.g. `linuxX64`) to match
+// cinterop output (`build/<target>/`) and CI paths — not `konanTargetGradleName`
+// (snake_case `linux_x64`, which is konanc's `-target` flag, not a dir segment).
+internal fun nativeTargetDir(config: KoltConfig, profile: Profile): String =
+  "${profileDir(profile)}/${config.build.target}"
+
 internal fun outputJarPath(config: KoltConfig, profile: Profile = Profile.Debug): String =
   "${profileDir(profile)}/${config.name}.jar"
 
