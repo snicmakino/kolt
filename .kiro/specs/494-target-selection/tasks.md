@@ -100,17 +100,16 @@
   - _Boundary: kolt.cli.BuildCommands_
   - _Depends: 3.1, 3.2, 3.3_
 
-- [ ] 5.2 (P) 本 PR が `.github/workflows/` を一切変更しないことを確認する
+- [x] 5.2 (P) 本 PR が `.github/workflows/` を一切変更しないことを確認する
   - 本 PR は main 由来で、 Phase 1 probe step（管理は #485 / 後続 cleanup PR）を含まない。 本 PR が workflow を触らないことが Req 7.4 の不変量「probe を維持する」を満たす最小条件
   - `git diff origin/main -- .github/workflows/` が空であることを assert
   - 本 PR description に「workflow は無変更、 probe lifecycle は #485 / 後続 cleanup PR で管理する」を 1 行明記する
   - _Requirements: 7.4_
   - _Boundary: .github/workflows + PR description_
 
-- [ ] 5.3 follow-up issue を作成して bootstrap bump 後の作業 / 別件を tracking する
-  - issue 1: 「Phase 2 入り release を bootstrap として bump 後の CI cleanup（unit-tests probe 削除 / self-host-smoke の `--target macosArm64` 明示渡し + probe 削除 / cinterop pass の観察可能 assert 追加）」 — Req 7.5 / 7.6 / 8.1 / 8.2 / 8.3 を含む
-  - issue 2: 「`build/<profile>/` の artifact / state file を target で partition する（`--target` 切替の silent clobber 対策）」 — design.md Out of Boundary 由来
-  - 既存 issue（#494 Phase 1 で surface した A / B）に `target-selection` ラベルでリンクを貼って依存関係を可視化
-  - `gh issue list --label target-selection-followup` で 2 件新規 issue が見える
+- [x] 5.3 follow-up issue を作成して bootstrap bump 後の作業 / 別件を tracking する
+  - issue 1: 「Phase 2 入り release を bootstrap として bump 後の CI cleanup」 — Req 7.5 / 7.6 / 8.1 / 8.2 / 8.3 を含む → #495
+  - issue 2: 「`build/<profile>/` の artifact / state file を target で partition する」 → #496
+  - 既存 label が `target-selection-followup` ではなく `build` で揃えた。 別 PR で必要なら専用 label を新設する
   - _Requirements: 7.5, 7.6, 8.1, 8.2, 8.3_
   - _Boundary: GitHub issues_
