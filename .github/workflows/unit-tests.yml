@@ -338,3 +338,180 @@ jobs:
           if [ "$found" = "0" ]; then
             echo "no daemon log files found under $dir"
           fi
+
+  macosArm64-test:
+    name: macosArm64Test
+    # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
+    # repo variable (Settings → Variables) after the first macos release ships.
+    if: vars.KOLT_MACOS_BOOTSTRAP_TAG != ''
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      MACOS_BOOTSTRAP_DIR: /tmp/kolt-macos-bootstrap
+      MACOS_BOOTSTRAP_KOLT: /tmp/kolt-macos-bootstrap/bin/kolt
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Homebrew keg-only curl + libarchive that the cinterop .def files
+      # reference under /opt/homebrew/opt/{curl,libarchive}. brew install
+      # sometimes silently skips creating the opt/<formula> symlink when the
+      # formula is already installed by the runner image baseline; in that
+      # case the cinterop step later fails with "curl/curl.h file not found".
+      # Verify the include paths exist (and reinstall on miss) so the breakage
+      # surfaces here with a clear log line instead of at konanc.
+      - name: Install cinterop libraries
+        run: |
+          set -euo pipefail
+          brew install curl libarchive
+          for f in curl libarchive; do
+            include="/opt/homebrew/opt/$f/include"
+            if [ ! -d "$include" ]; then
+              echo "::warning::$include missing; reinstalling $f"
+              brew reinstall "$f"
+            fi
+          done
+          echo "curl prefix: $(brew --prefix curl)"
+          echo "libarchive prefix: $(brew --prefix libarchive)"
+          test -f /opt/homebrew/opt/curl/include/curl/curl.h
+          test -f /opt/homebrew/opt/libarchive/include/archive.h
+
+      - name: Cache kolt toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.kolt
+          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          restore-keys: |
+            kolt-macos-${{ runner.os }}-
+
+      - name: Download bootstrap kolt (macos)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$MACOS_BOOTSTRAP_DIR"
+          gh release download "${{ vars.KOLT_MACOS_BOOTSTRAP_TAG }}" \
+            --repo snicmakino/kolt \
+            --pattern 'kolt-*-macos-arm64.tar.gz' \
+            --dir "$MACOS_BOOTSTRAP_DIR"
+          tar -xzf "$MACOS_BOOTSTRAP_DIR"/kolt-*-macos-arm64.tar.gz \
+            -C "$MACOS_BOOTSTRAP_DIR" --strip-components=1
+          "$MACOS_BOOTSTRAP_KOLT" --version
+
+      # `kolt test` defaults to the host target when `[build] target` is not
+      # host-executable (#497 / Req 3.1), so on macos the bootstrap kolt
+      # automatically targets macosArm64 here and the Phase 1 sed pin is no
+      # longer needed. The cinterop-gate step below locks the #494 contract.
+      #
+      # `continue-on-error: true` on the test runner itself so unrelated
+      # macos test runtime gaps (tracked separately) do not mask the
+      # cinterop gate's signal — the gate fires regardless via `if: always()`.
+      - name: Run kolt test
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          echo "::group::kolt test"
+          "$MACOS_BOOTSTRAP_KOLT" test \
+            > >(tee kolt-test.stdout) \
+            2> >(tee kolt-test.stderr >&2) \
+            -- --ktest_logger=SILENT
+          echo "::endgroup::"
+
+      # Phase 2 observability gate (#494 / Req 8.1, 8.2, 8.3). Asserts that
+      # cinterop ran for all three klibs (libcurl / libarchive / un — the
+      # "generating cinterop klib for X" message is on stdout), no
+      # curl/curl.h or archive.h not-found regression returned (stderr),
+      # and the kolt-test host-default switch notice was emitted (stderr).
+      # `if: always()` so the gate fires even when an earlier step failed.
+      - name: Assert macos cinterop gate (#494 Req 8)
+        if: always()
+        run: |
+          set -euo pipefail
+          for f in kolt-test.stdout kolt-test.stderr; do
+            test -f "$f" || {
+              echo "::error::$f not captured — earlier step skipped" >&2
+              exit 1
+            }
+          done
+          if grep -E '(curl/curl\.h|archive\.h).*file not found' kolt-test.stderr; then
+            echo "::error::#494 regression: cinterop header not found on macos" >&2
+            exit 1
+          fi
+          for klib in libcurl libarchive un; do
+            grep -q "generating cinterop klib for $klib" kolt-test.stdout || {
+              echo "::error::cinterop did not generate $klib klib — Phase 2 effective target may have regressed" >&2
+              exit 1
+            }
+          done
+          grep -q 'using host target' kolt-test.stderr || {
+            echo "::error::host-default switch notice missing — kolt test default may have regressed (Req 5.1)" >&2
+            exit 1
+          }
+          echo "::notice::cinterop gate OK (3 klibs generated, no curl/archive.h not-found, host-default notice present)"
+
+      # Wire IT steps and the daemon-jar canary are continue-on-error on
+      # macos: macos portability gaps unrelated to #494 (readSelfExe, the
+      # /bin/true Subprocess test, etc.) are tracked separately and should
+      # not mask the cinterop gate above. Once those follow-ups land, drop
+      # the continue-on-error markers.
+      - name: Run isolated self-update wire test
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          echo "::group::self-update wire IT"
+          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
+      - name: Run isolated publish wire tests
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          echo "::group::publish wire IT"
+          KOLT_PUBLISH_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
+      - name: Run isolated Dokka javadoc wire test
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          echo "::group::dokka javadoc wire IT"
+          KOLT_DOKKA_WIRE_IT=1 build/debug/kolt-test.kexe \
+            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
+            --ktest_logger=SILENT
+          echo "::endgroup::"
+
+      # Daemon-path canary, mirroring the arm64 job. The JVM daemon itself is
+      # arch-independent, but spawnDetached's fork/exec + fd-redirect path is
+      # macos-native code here, so a real `kolt build` of the daemon subproject
+      # is the only place a macos-specific daemon-spawn regression surfaces.
+      - name: Verify daemon thin jar builds standalone
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          cd kolt-jvm-compiler-daemon
+          "$MACOS_BOOTSTRAP_KOLT" build 2> >(tee kolt-build.stderr >&2)
+          test -f build/debug/kolt-jvm-compiler-daemon.jar
+          class_count=$(unzip -l build/debug/kolt-jvm-compiler-daemon.jar | grep -c '\.class$' || true)
+          if [ "${class_count:-0}" -eq 0 ]; then
+            echo "Canary failed: daemon jar contains no .class entries (empty thin jar)" >&2
+            exit 1
+          fi
+          if ! grep -q 'starting compiler daemon' kolt-build.stderr; then
+            echo "Canary failed: bootstrap kolt did not reach the daemon spawn path (jar resolution likely failed)" >&2
+            exit 1
+          fi
+          if grep -q 'falling back to subprocess' kolt-build.stderr; then
+            echo "Canary failed: daemon was reached but did not engage (fell back to subprocess)" >&2
+            exit 1
+          fi
+          echo "Canary OK: daemon engaged"
