@@ -77,7 +77,7 @@
   - _Requirements: 7.1_
   - _Boundary: kolt-usage skill_
 
-- [ ] 4.3 (P) `docs/release-notes/v0.24.md` を新規作成する
+- [x] 4.3 (P) `docs/release-notes/v0.24.md` を新規作成する
   - breaking change: 「`kolt test` のデフォルトターゲットは `[build] target` ではなく host になりました。 cross-target で test したい場合は `--target <name>` を渡してください」
   - 新フラグ: 「`kolt build --target <name>` / `kolt test --target <name>` を追加しました」
   - スコープ note: 「`--target` は `kolt build` と `kolt test` のみ受け付けます。 `kolt run` / `check` / `publish` 等で `--target` を渡しても無視されます」
