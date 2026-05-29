@@ -231,9 +231,9 @@ mkdir -p "$DIST_ROOT/bin" "$DIST_ROOT/libexec/classpath"
 
 # `bin/kolt` is the kolt.kexe produced by the root `kolt build --release`
 # above (self-hosted). `KOLT` (used to drive the three builds) may point at
-# the Gradle-built binary; `./build/release/kolt.kexe` is always the
+# the Gradle-built binary; `./build/release/linuxX64/kolt.kexe` is always the
 # self-host release-profile output.
-ROOT_KEXE="$ROOT_DIR/build/release/kolt.kexe"
+ROOT_KEXE="$ROOT_DIR/build/release/linuxX64/kolt.kexe"
 if [[ ! -x "$ROOT_KEXE" ]]; then
   echo "assemble-dist: root kolt.kexe not found at $ROOT_KEXE" >&2
   exit 1

@@ -40,7 +40,7 @@
   - _Depends: 1.1_
 
 - [ ] 3. Integration: self-host 配布・CI・docs の lockstep 更新
-- [ ] 3.1 (P) 配布スクリプトとドリフトガードを新パスに整合する
+- [x] 3.1 (P) 配布スクリプトとドリフトガードを新パスに整合する
   - `assemble-dist.sh` の `ROOT_KEXE` を `build/release/linuxX64/kolt.kexe` に。`$KOLT` 既定値（legacy ドライバ）は触らない。
   - `DriftGuardsTest` の `expectedRootKexe` を新リテラルに更新（assemble-dist と突き合わせ、linux で検証可能な範囲）。両者は同タスクで原子的に更新（ガードが dist リテラルを lock するため）。
   - 観測可能完了: `DriftGuardsTest` が新 `build/release/linuxX64/kolt.kexe` リテラルで pass。
