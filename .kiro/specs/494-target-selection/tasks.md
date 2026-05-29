@@ -91,7 +91,7 @@
 ## Phase 5: End-to-end verification と follow-up 起票
 
 - [ ] 5. 結合テストと follow-up issue
-- [ ] 5.1 doBuild / doTest 入口で config.copy が下流に伝播することを IT で assert する
+- [x] 5.1 doBuild / doTest 入口で config.copy が下流に伝播することを IT で assert する
   - `kolt build --target macosArm64` を loopback で動かし、 cinterop コマンド構築 / sourceset 解決 / artifact path などが override target に整合することを観察する 2 ケースを追加
   - `kolt test` の host-default 切替を loopback host 情報を inject して assert する 1 ケースを追加
   - `[build.targets.<override>]` overlay が定義されていない target を `--target` 指定しても base sources のみで build が通り（error でも warning でもない）、 全体 behavior が overlay 有り project と区別不能なことを assert する 1 ケースを追加
