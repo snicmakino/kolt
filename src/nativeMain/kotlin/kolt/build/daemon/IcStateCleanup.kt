@@ -7,6 +7,7 @@ import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.build.Profile
 import kolt.build.nativeIcCacheDir
+import kolt.config.KoltConfig
 import kolt.config.KoltPaths
 import kolt.infra.RemoveFailed
 import kolt.infra.eprintln
@@ -53,8 +54,8 @@ internal fun cleanDaemonIcStateForProject(
 // profile only; the inactive profile's cache is preserved. Used by the
 // link-stage retry path when konanc returns a non-zero exit code (which
 // can be cache corruption indistinguishable from a real source error).
-internal fun wipeNativeIcCache(profile: Profile): Boolean {
-  val cacheDir = nativeIcCacheDir(profile)
+internal fun wipeNativeIcCache(config: KoltConfig, profile: Profile): Boolean {
+  val cacheDir = nativeIcCacheDir(config, profile)
   if (!fileExists(cacheDir)) return true
   val result = removeDirectoryRecursive(cacheDir)
   if (result.isOk) return true

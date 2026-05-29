@@ -21,7 +21,7 @@
   - _Boundary: Native path helpers_
   - _Depends: 1.1_
 
-- [ ] 2.2 ネイティブ IC キャッシュを target partition する
+- [x] 2.2 ネイティブ IC キャッシュを target partition する
   - `nativeIcCacheDir(profile)` を `(config, profile)` 化し `nativeTargetDir/.ic-cache` を返す。呼び出し側 `-Xic-cache-dir`（link command 内）と `BuildCommands` の ensureDirectory 側に config を渡す。
   - 連鎖シグネチャ変更: `IcStateCleanup` の `wipeNativeIcCache(profile)` を `(config, profile)` 化し、`BuildCommands` の呼び出し側（config 在圏）から forward。
   - 同コミットで `IcStateCleanupTest`・`BuildCommandsTest`（IC の BUILD_DIR 包含ガード）・`BuildProfileIT`（IC assertion）をシグネチャ/パス変更に追従。

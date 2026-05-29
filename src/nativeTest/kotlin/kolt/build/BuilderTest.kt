@@ -292,7 +292,7 @@ class BuilderTest {
         "-g",
         "-Xinclude=build/debug/linuxX64/my-app-klib",
         "-Xenable-incremental-compilation",
-        "-Xic-cache-dir=build/debug/.ic-cache",
+        "-Xic-cache-dir=build/debug/linuxX64/.ic-cache",
         "-o",
         "build/debug/linuxX64/my-app",
       ),
@@ -319,7 +319,7 @@ class BuilderTest {
         "-g",
         "-Xinclude=build/debug/linuxX64/hello-klib",
         "-Xenable-incremental-compilation",
-        "-Xic-cache-dir=build/debug/.ic-cache",
+        "-Xic-cache-dir=build/debug/linuxX64/.ic-cache",
         "-o",
         "build/debug/linuxX64/hello",
       ),
@@ -369,7 +369,7 @@ class BuilderTest {
         "-g",
         "-Xinclude=build/debug/linuxX64/my-app-klib",
         "-Xenable-incremental-compilation",
-        "-Xic-cache-dir=build/debug/.ic-cache",
+        "-Xic-cache-dir=build/debug/linuxX64/.ic-cache",
         "-o",
         "build/debug/linuxX64/my-app",
       ),
@@ -705,7 +705,7 @@ class BuilderTest {
     assertFalse(cmd.args.contains("-g"))
     assertEquals("build/release/linuxX64/my-app.kexe", cmd.outputPath)
     assertTrue(cmd.args.contains("-Xinclude=build/release/linuxX64/my-app-klib"))
-    assertTrue(cmd.args.contains("-Xic-cache-dir=build/release/.ic-cache"))
+    assertTrue(cmd.args.contains("-Xic-cache-dir=build/release/linuxX64/.ic-cache"))
   }
 
   @Test

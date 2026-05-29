@@ -851,7 +851,7 @@ private fun doNativeBuildInner(
   // ADR 0014 stage 2 × ADR 0023 §1: skip the native link step for library
   // kind; stage 1 already produced the `.klib` artifact.
   if (stagePlan.linkMain != null) {
-    ensureDirectoryRecursive(nativeIcCacheDir(profile)).getOrElse { error ->
+    ensureDirectoryRecursive(nativeIcCacheDir(config, profile)).getOrElse { error ->
       eprintError("could not create directory ${error.path}")
       return Err(EXIT_BUILD_ERROR)
     }
@@ -865,7 +865,9 @@ private fun doNativeBuildInner(
         profile = profile,
       )
     println("linking ${config.name} (native)...")
-    runNativeLinkWithIcFallback(backend, linkCmd.args.drop(1)) { wipeNativeIcCache(profile) }
+    runNativeLinkWithIcFallback(backend, linkCmd.args.drop(1)) {
+        wipeNativeIcCache(config, profile)
+      }
       .getOrElse { error ->
         reportNativeCompileError(error, "linking")
         return Err(EXIT_BUILD_ERROR)

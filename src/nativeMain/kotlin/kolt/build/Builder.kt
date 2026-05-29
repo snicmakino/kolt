@@ -16,7 +16,8 @@ internal const val CLASSES_DIR = "$BUILD_DIR/classes"
 // Native IC cache. Wiped by `kolt clean` (it lives under BUILD_DIR).
 // Spike #160: touch/abi-neutral wall-time -30–39% at 25–50 files; cold
 // builds also speed up from konanc's IC strategy. Issue #168.
-internal fun nativeIcCacheDir(profile: Profile): String = "$BUILD_DIR/${profile.dirName}/.ic-cache"
+internal fun nativeIcCacheDir(config: KoltConfig, profile: Profile): String =
+  "${nativeTargetDir(config, profile)}/.ic-cache"
 
 private fun profileDir(profile: Profile): String = "$BUILD_DIR/${profile.dirName}"
 
@@ -202,7 +203,7 @@ internal fun nativeLinkCommand(
     }
     add("-Xinclude=$klibPath")
     add("-Xenable-incremental-compilation")
-    add("-Xic-cache-dir=${nativeIcCacheDir(profile)}")
+    add("-Xic-cache-dir=${nativeIcCacheDir(config, profile)}")
     add("-o")
     add(outputBase)
   }
