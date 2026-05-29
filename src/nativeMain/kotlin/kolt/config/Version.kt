@@ -1,5 +1,5 @@
 package kolt.config
 
-const val KOLT_VERSION = "0.23.2"
+const val KOLT_VERSION = "0.24.0"
 
 fun versionString(): String = "kolt $KOLT_VERSION"
