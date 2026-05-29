@@ -64,7 +64,7 @@
   - _Boundary: Self-host lockstep_
   - _Depends: 2.1, 2.3_
 
-- [ ] 3.4 (P) ドキュメントを新パスに更新し回避策を撤去する
+- [x] 3.4 (P) ドキュメントを新パスに更新し回避策を撤去する
   - `README.md` / `README.ja.md` のインストール手順を `build/debug/linuxX64/kolt.kexe` に。`kolt-dev/SKILL.md` の native binary パス更新。`kolt-usage/SKILL.md` の native パス例（kexe/IC）更新。
   - ADR 0030 に target 軸の contract delta を 1–2 行 fold（native は `build/<profile>/<target>/`）。
   - `docs/release-notes/v0.24.0.md` の `kolt clean` 回避策行と `kolt-usage/SKILL.md` の回避策段落を撤去。

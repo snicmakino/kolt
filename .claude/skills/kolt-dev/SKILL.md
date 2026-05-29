@@ -15,7 +15,7 @@ cd kolt-jvm-compiler-daemon && kolt build        # Build JVM daemon thin jar
 cd kolt-native-compiler-daemon && kolt build     # Build Native daemon thin jar
 ```
 
-Binary: `build/debug/kolt.kexe`
+Binary: `build/debug/linuxX64/kolt.kexe`
 
 ## Tech Stack
 

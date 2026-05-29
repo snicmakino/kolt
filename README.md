@@ -416,10 +416,10 @@ cd kolt
 kolt build
 ```
 
-The binary is produced at `build/debug/kolt.kexe`. Copy it to a directory on your PATH:
+The binary is produced at `build/debug/linuxX64/kolt.kexe`. Copy it to a directory on your PATH:
 
 ```sh
-cp build/debug/kolt.kexe ~/.local/bin/kolt
+cp build/debug/linuxX64/kolt.kexe ~/.local/bin/kolt
 ```
 
 ## Claude Code Integration
