@@ -3,10 +3,7 @@ package kolt.build
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kolt.infra.ProcessError
-import kolt.infra.fileExists
 import kolt.infra.output.ColorPolicy
-import kolt.infra.removeDirectoryRecursive
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -213,29 +210,26 @@ class FormatCompileErrorWordingTest {
 
 class SubprocessCompilerBackendIntegrationTest {
 
-  private val scratchDir = "build/tmp/kolt_subprocess_backend_test_out"
-
-  private val trivialRequest =
+  // Drive the exit-code paths through `sh -c` rather than an absolute binary
+  // such as /bin/true: execvp of an absolute /bin path fails on the macos CI
+  // runner and the child exits 127 (#503), whereas a PATH-resolved `sh` execs
+  // reliably on every target. subprocessArgv appends `-d <outputPath>` after
+  // sources, but sh consumes those trailing words as $0/$1 positional args, so
+  // the `-c <script>` exit code still governs the child.
+  private fun shExitRequest(script: String) =
     CompileRequest(
       workingDir = "",
       classpath = emptyList(),
-      sources = emptyList(),
-      outputPath = scratchDir,
-      moduleName = "test",
+      sources = listOf("-c", script),
+      outputPath = "/dev/null",
+      moduleName = "probe",
       extraArgs = emptyList(),
     )
 
-  @AfterTest
-  fun cleanup() {
-    if (fileExists(scratchDir)) {
-      removeDirectoryRecursive(scratchDir)
-    }
-  }
-
   @Test
   fun compileReturnsOkWhenBinaryExitsZero() {
-    val backend = SubprocessCompilerBackend(kotlincBin = "/bin/true")
-    val result = backend.compile(trivialRequest)
+    val backend = SubprocessCompilerBackend(kotlincBin = "sh")
+    val result = backend.compile(shExitRequest("exit 0"))
     val outcome = assertNotNull(result.get())
     // Subprocess backend returns "" because kotlinc inherits our stdout/stderr directly.
     assertEquals("", outcome.stdout)
@@ -244,8 +238,8 @@ class SubprocessCompilerBackendIntegrationTest {
 
   @Test
   fun compileReturnsCompilationFailedWhenBinaryExitsNonZero() {
-    val backend = SubprocessCompilerBackend(kotlincBin = "/bin/false")
-    val result = backend.compile(trivialRequest)
+    val backend = SubprocessCompilerBackend(kotlincBin = "sh")
+    val result = backend.compile(shExitRequest("exit 1"))
     val error = assertNotNull(result.getError())
     val failure = assertIs<CompileError.CompilationFailed>(error)
     assertEquals(1, failure.exitCode)
