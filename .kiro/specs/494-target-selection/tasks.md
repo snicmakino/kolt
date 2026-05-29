@@ -64,7 +64,7 @@
 ## Phase 4: Documentation surface
 
 - [ ] 4. user-facing surface を更新する
-- [ ] 4.1 (P) `usageLines()` の flags セクションに `--target <name>` を追加する
+- [x] 4.1 (P) `usageLines()` の flags セクションに `--target <name>` を追加する
   - 1 行 helper text を追加（accepted 値 5 個 + jvm をブラケット表記で示唆）
   - 既存の `usageLines()` snapshot / assertion test に `--target` が現れることを assert する一行を追加
   - `kolt --help` 出力に `--target <name>` が表示される

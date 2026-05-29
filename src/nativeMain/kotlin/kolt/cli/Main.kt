@@ -292,6 +292,9 @@ internal fun usageLines(): List<String> =
     "  --watch         Watch source files and re-run on change",
     "  --no-daemon     Skip the warm compiler daemon for this invocation",
     "  --release       Build under the release profile (Native: -opt; JVM: no-op)",
+    "  --target <name> Override the effective target for `kolt build` / `kolt test`. " +
+      "Accepted: jvm, linuxArm64, linuxX64, macosArm64, macosX64, mingwX64. " +
+      "`kolt test` defaults to the host target when [build] target is not host-executable.",
     "  -D<key>=<value> JVM system property for kolt test/run; third overlay layer (kolt.toml <- kolt.local.toml <- -D) over [test|run.sys_props]",
     "  kolt.local.toml Optional per-project overlay file; allowed sections: [test.sys_props], [run.sys_props], [repositories.<name>]",
   )
