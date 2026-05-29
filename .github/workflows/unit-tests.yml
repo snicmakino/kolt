@@ -381,21 +381,14 @@ jobs:
           echo "libarchive prefix: $(brew --prefix libarchive)"
           test -f /opt/homebrew/opt/curl/include/curl/curl.h
           test -f /opt/homebrew/opt/libarchive/include/archive.h
-          echo "=== /opt/homebrew/opt/curl resolution ==="
-          ls -la /opt/homebrew/opt/curl
-          ls -la /opt/homebrew/opt/curl/include
-          ls -la /opt/homebrew/opt/curl/include/curl | head -5
 
-      # Cache key bumped (`v2`) to bust a poisoned ~/.kolt state inherited
-      # from PR #485's earlier failed runs (the JDK exec-fail and bundle-fail
-      # ones left toolchain dirs in inconsistent shape).
       - name: Cache kolt toolchains
         uses: actions/cache@v4
         with:
           path: ~/.kolt
-          key: kolt-macos-v2-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
           restore-keys: |
-            kolt-macos-v2-${{ runner.os }}-
+            kolt-macos-${{ runner.os }}-
 
       - name: Download bootstrap kolt (macos)
         env:
@@ -411,28 +404,48 @@ jobs:
             -C "$MACOS_BOOTSTRAP_DIR" --strip-components=1
           "$MACOS_BOOTSTRAP_KOLT" --version
 
-      # Phase 1 hypothesis probe (#494): kolt has no --target flag and no
-      # host-target auto-detection, so `kolt test`/`kolt build` use the
-      # literal `[build] target = "linuxX64"` from kolt.toml even when the
-      # host is macos. That triggers cross-compile to linuxX64, which makes
-      # cinterop pick `compilerOpts.linux_x64 = -I/usr/include ...` — paths
-      # that don't exist on macos, hence "curl/curl.h file not found".
-      # Pinning target to macosArm64 here removes the cross-target invocation
-      # entirely; if these jobs go green, the hypothesis is confirmed and the
-      # next step is to add `--target` + host-default semantics in kolt.
-      # Delete this step once that lands.
-      - name: Pin target to macosArm64 (#494 Phase 1 probe)
-        run: |
-          set -euo pipefail
-          sed -i.bak 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
-          grep '^target' kolt.toml
-
+      # `kolt test` defaults to the host target when `[build] target` is not
+      # host-executable (#497 / Req 3.1), so on macos the bootstrap kolt
+      # automatically targets macosArm64 here and the Phase 1 sed pin is no
+      # longer needed. The cinterop-gate step below locks the contract.
       - name: Run kolt test
         run: |
           set -euo pipefail
           echo "::group::kolt test"
-          "$MACOS_BOOTSTRAP_KOLT" test -- --ktest_logger=SILENT
+          "$MACOS_BOOTSTRAP_KOLT" test 2> >(tee kolt-test.stderr >&2) -- --ktest_logger=SILENT
           echo "::endgroup::"
+
+      # Phase 2 observability gate (#494 / Req 8.1, 8.2, 8.3). Independently
+      # of whether `kolt test` itself passes — separate follow-up issues track
+      # macos-portable test sources and the daemon-jar bundle — assert that
+      # the cinterop step ran for all three klibs (libcurl / libarchive / un),
+      # that none of them re-introduced the curl/curl.h or archive.h
+      # not-found regression from #494, and that the host-default switch
+      # notice was emitted. `if: always()` so the gate fires even when a
+      # later step (e.g. test compile from follow-up A) fails.
+      - name: Assert macos cinterop gate (#494 Req 8)
+        if: always()
+        run: |
+          set -euo pipefail
+          test -f kolt-test.stderr || {
+            echo "::error::kolt-test.stderr not captured — earlier step skipped" >&2
+            exit 1
+          }
+          if grep -E '(curl/curl\.h|archive\.h).*file not found' kolt-test.stderr; then
+            echo "::error::#494 regression: cinterop header not found on macos" >&2
+            exit 1
+          fi
+          for klib in libcurl libarchive un; do
+            grep -q "generating cinterop klib for $klib" kolt-test.stderr || {
+              echo "::error::cinterop did not generate $klib klib — Phase 2 effective target may have regressed" >&2
+              exit 1
+            }
+          done
+          grep -q 'using host target' kolt-test.stderr || {
+            echo "::error::host-default switch notice missing — kolt test default may have regressed (Req 5.1)" >&2
+            exit 1
+          }
+          echo "::notice::cinterop gate OK (3 klibs generated, no curl/archive.h not-found, host-default notice present)"
 
       - name: Run isolated self-update wire test
         run: |

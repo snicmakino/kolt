@@ -694,20 +694,14 @@ jobs:
           echo "libarchive prefix: $(brew --prefix libarchive)"
           test -f /opt/homebrew/opt/curl/include/curl/curl.h
           test -f /opt/homebrew/opt/libarchive/include/archive.h
-          echo "=== /opt/homebrew/opt/curl resolution ==="
-          ls -la /opt/homebrew/opt/curl
-          ls -la /opt/homebrew/opt/curl/include
-          ls -la /opt/homebrew/opt/curl/include/curl | head -5
 
-      # Cache key bumped (`v2`) to bust a poisoned ~/.kolt state inherited
-      # from PR #485's earlier failed runs.
       - name: Cache kolt toolchains
         uses: actions/cache@v4
         with:
           path: ~/.kolt
-          key: kolt-macos-v2-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
           restore-keys: |
-            kolt-macos-v2-${{ runner.os }}-
+            kolt-macos-${{ runner.os }}-
 
       - name: Download bootstrap kolt (macos)
         env:
@@ -723,23 +717,19 @@ jobs:
             -C "$MACOS_BOOTSTRAP_DIR" --strip-components=1
           "$MACOS_BOOTSTRAP_KOLT" --version
 
-      # Phase 1 hypothesis probe (#494): see the matching comment in
-      # unit-tests.yml's macosArm64-test job for the full rationale.
-      # Pinning to macosArm64 here removes the cross-target invocation; if
-      # the self-host build goes green, the hypothesis is confirmed.
-      - name: Pin target to macosArm64 (#494 Phase 1 probe)
-        run: |
-          set -euo pipefail
-          sed -i.bak 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
-          grep '^target' kolt.toml
-
-      # Mirrors the linux self-host canary: assert both that the native daemon
-      # spawn path was reached and that the daemon actually engaged, so a
-      # silent macos regression to subprocess fallback fails the build.
+      # `kolt build` does NOT apply the kolt-test host-default (Req 3.4 /
+      # 6.2 — [build] target is the release-artifact contract). On a macos
+      # runner we therefore pass --target macosArm64 explicitly. The
+      # cinterop-gate step below asserts the override actually propagated.
+      #
+      # Daemon-path canary mirrors the linux self-host canary: assert both
+      # that the native daemon spawn path was reached and that the daemon
+      # actually engaged, so a silent macos regression to subprocess
+      # fallback fails the build.
       - name: Self-host build (kolt builds itself from kolt.toml)
         run: |
           set -euo pipefail
-          "$MACOS_BOOTSTRAP_KOLT" build 2> >(tee kolt-build.stderr >&2)
+          "$MACOS_BOOTSTRAP_KOLT" build --target macosArm64 2> >(tee kolt-build.stderr >&2)
           if ! grep -q 'starting native compiler daemon' kolt-build.stderr; then
             echo "Canary failed: bootstrap kolt did not reach the native daemon spawn path" >&2
             exit 1
@@ -749,6 +739,30 @@ jobs:
             exit 1
           fi
           echo "Canary OK: native daemon engaged"
+
+      # Phase 2 observability gate (#494 / Req 8.1, 8.2). `kolt build` does
+      # not emit the host-default notice (Req 5.3 — explicit --target
+      # suppresses it), so only the cinterop-pass and not-found-regression
+      # invariants apply here.
+      - name: Assert macos cinterop gate (#494 Req 8)
+        if: always()
+        run: |
+          set -euo pipefail
+          test -f kolt-build.stderr || {
+            echo "::error::kolt-build.stderr not captured — earlier step skipped" >&2
+            exit 1
+          }
+          if grep -E '(curl/curl\.h|archive\.h).*file not found' kolt-build.stderr; then
+            echo "::error::#494 regression: cinterop header not found on macos" >&2
+            exit 1
+          fi
+          for klib in libcurl libarchive un; do
+            grep -q "generating cinterop klib for $klib" kolt-build.stderr || {
+              echo "::error::cinterop did not generate $klib klib — --target override may have regressed" >&2
+              exit 1
+            }
+          done
+          echo "::notice::cinterop gate OK (3 klibs generated, no curl/archive.h not-found)"
 
       - name: Verify self-hosted binary
         run: |
