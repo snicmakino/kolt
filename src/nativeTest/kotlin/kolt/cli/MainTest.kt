@@ -35,6 +35,21 @@ class MainTest {
   }
 
   @Test
+  fun flagsBlockMentionsTargetFlagWithAcceptedValuesAndHostDefault() {
+    val lines = usageLines()
+
+    val target = lines.firstOrNull { it.contains("--target <name>") }
+    assertNotNull(target, "expected a --target <name> line in usage output")
+    assertTrue(
+      target.contains("jvm") &&
+        target.contains("linuxX64") &&
+        target.contains("macosArm64") &&
+        target.contains("host"),
+      "expected --target line to list accepted values and mention host default, got: $target",
+    )
+  }
+
+  @Test
   fun flagsBlockMentionsKoltLocalTomlOverlay() {
     val lines = usageLines()
 

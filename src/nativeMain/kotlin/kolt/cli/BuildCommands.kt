@@ -27,6 +27,7 @@ import kolt.config.*
 import kolt.infra.*
 import kolt.infra.output.eprintDiagnostic
 import kolt.infra.output.eprintError
+import kolt.infra.output.eprintNote
 import kolt.infra.output.eprintWarning
 import kolt.infra.output.maybeStripAnsi
 import kolt.resolve.buildClasspath
@@ -337,6 +338,38 @@ internal fun parseProjectConfig(): Result<KoltConfig, ConfigError> {
   )
 }
 
+// Single rewrite seam for `--target` / host-default policy. Apply immediately
+// after loadProjectConfig and before any downstream consumer reads
+// `config.build.target` — rejectCliSysPropsOnNative, native-vs-jvm dispatch,
+// overlay resolution, cinterop, sysroot DL, and dependency variant selection
+// all follow the rewritten config.
+internal data class EffectiveConfigResult(
+  val config: KoltConfig,
+  val noticeText: String?,
+  val warningText: String?,
+)
+
+internal fun applyEffectiveTarget(
+  rawConfig: KoltConfig,
+  override: String?,
+  command: TargetCommand,
+  hostTarget: String? = detectHostTarget(),
+): EffectiveConfigResult {
+  val effective =
+    resolveEffectiveTarget(
+      configTarget = rawConfig.build.target,
+      override = override,
+      command = command,
+      hostTarget = hostTarget,
+    )
+  val rewritten = rawConfig.copy(build = rawConfig.build.copy(target = effective.target))
+  return EffectiveConfigResult(
+    config = rewritten,
+    noticeText = effective.noticeText,
+    warningText = effective.warningText,
+  )
+}
+
 internal fun doCheck(
   useDaemon: Boolean = true,
   profile: Profile = Profile.Debug,
@@ -424,7 +457,10 @@ internal fun doClean(): Result<Unit, Int> {
 internal fun doBuild(
   useDaemon: Boolean = true,
   profile: Profile = Profile.Debug,
-): Result<BuildResult, Int> = withProjectLock { doBuildInner(useDaemon, profile) }
+  targetOverride: String? = null,
+): Result<BuildResult, Int> = withProjectLock {
+  doBuildInner(useDaemon, profile, targetOverride = targetOverride)
+}
 
 // `quietUpToDate` suppresses the `<name> is up to date (Xms)` line when an
 // outer caller (e.g. doTest's JVM path) is about to print its own phase
@@ -436,13 +472,23 @@ private fun doBuildInner(
   useDaemon: Boolean,
   profile: Profile,
   quietUpToDate: Boolean = false,
+  targetOverride: String? = null,
 ): Result<BuildResult, Int> {
   StaleDaemonNotice.reset()
   val startMark = TimeSource.Monotonic.markNow()
-  val config =
+  val rawConfig =
     loadProjectConfig().getOrElse {
       return Err(it)
     }
+  val effective =
+    applyEffectiveTarget(
+      rawConfig = rawConfig,
+      override = targetOverride,
+      command = TargetCommand.Build,
+    )
+  effective.warningText?.let { eprintWarning(it) }
+  effective.noticeText?.let { eprintNote(it) }
+  val config = effective.config
 
   if (config.build.target in NATIVE_TARGETS) {
     // quietUpToDate is JVM-test-only — doTest routes native targets to
@@ -1080,8 +1126,9 @@ internal fun doTest(
   useDaemon: Boolean = true,
   profile: Profile = Profile.Debug,
   cliSysProps: List<Pair<String, String>> = emptyList(),
+  targetOverride: String? = null,
 ): Result<Unit, Int> = withProjectLock { lock ->
-  doTestInner(testArgs, useDaemon, profile, cliSysProps, lock)
+  doTestInner(testArgs, useDaemon, profile, cliSysProps, lock, targetOverride = targetOverride)
 }
 
 private fun doTestInner(
@@ -1090,12 +1137,22 @@ private fun doTestInner(
   profile: Profile,
   cliSysProps: List<Pair<String, String>>,
   lock: LockHandle,
+  targetOverride: String? = null,
 ): Result<Unit, Int> {
   StaleDaemonNotice.reset()
-  val config =
+  val rawConfig =
     loadProjectConfig().getOrElse {
       return Err(it)
     }
+  val effective =
+    applyEffectiveTarget(
+      rawConfig = rawConfig,
+      override = targetOverride,
+      command = TargetCommand.Test,
+    )
+  effective.warningText?.let { eprintWarning(it) }
+  effective.noticeText?.let { eprintNote(it) }
+  val config = effective.config
   rejectCliSysPropsOnNative(config, cliSysProps).getOrElse {
     return Err(it)
   }
@@ -1107,10 +1164,18 @@ private fun doTestInner(
   // flock(2) acquire on a fresh OFD and deadlock against ourselves.
   // quietUpToDate=true so the main-artifact "up to date" line does not
   // precede the test pipeline's own "compiling tests..." banner (#359).
+  // targetOverride threads through so the inner build sees the same
+  // effective target (Build command path emits no notice, so no duplicate).
   val buildResult =
-    doBuildInner(useDaemon = useDaemon, profile = profile, quietUpToDate = true).getOrElse {
-      return Err(it)
-    }
+    doBuildInner(
+        useDaemon = useDaemon,
+        profile = profile,
+        quietUpToDate = true,
+        targetOverride = targetOverride,
+      )
+      .getOrElse {
+        return Err(it)
+      }
   // R4.1: test compile/run classpath is main ∪ test. Fall through to the
   // main-only classpath if the resolver found no test origin deps (the
   // union collapses to the main closure).
