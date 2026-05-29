@@ -9,7 +9,6 @@ import kotlin.concurrent.AtomicInt
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.StableRef
-import kotlinx.cinterop.ULongVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.asStableRef
@@ -34,6 +33,8 @@ import platform.posix.getpid
 import platform.posix.listen
 import platform.posix.pthread_create
 import platform.posix.pthread_join
+import platform.posix.pthread_t
+import platform.posix.pthread_tVar
 import platform.posix.recv
 import platform.posix.send
 import platform.posix.sockaddr
@@ -54,10 +55,10 @@ class UnixEchoServer
 private constructor(
   val socketPath: String,
   private val listenFd: Int,
-  // pthread_t on linuxX64 glibc is `unsigned long`, so we carry it as
-  // ULong and reinterpret at the pthread_join call site; this keeps
-  // the opt-in surface small and the field type straightforward.
-  private val workerThread: ULong,
+  // pthread_t is `unsigned long` on glibc but an opaque pointer on Darwin;
+  // carry the handle as the posix typealias so the fixture compiles on every
+  // native target.
+  private val workerThread: pthread_t,
   private val workerRef: StableRef<EchoWorkerState>,
   private val state: EchoWorkerState,
 ) : AutoCloseable {
@@ -109,22 +110,18 @@ private constructor(
       val workerState = EchoWorkerState(listenFd = fd, handler = handler, shutdown = AtomicInt(0))
       val ref = StableRef.create(workerState)
 
-      var createdThread: ULong = 0uL
+      var createdThread: pthread_t? = null
       var createRc = 0
       memScoped {
-        val threadVar = alloc<ULongVar>()
+        val threadVar = alloc<pthread_tVar>()
         createRc =
-          pthread_create(
-            threadVar.ptr.reinterpret(),
-            null,
-            staticCFunction(::echoWorkerMain),
-            ref.asCPointer(),
-          )
+          pthread_create(threadVar.ptr, null, staticCFunction(::echoWorkerMain), ref.asCPointer())
         if (createRc == 0) {
           createdThread = threadVar.value
         }
       }
-      if (createRc != 0) {
+      val thread = createdThread
+      if (createRc != 0 || thread == null) {
         ref.dispose()
         platform.posix.close(fd)
         unlink(path)
@@ -141,7 +138,7 @@ private constructor(
         UnixEchoServer(
           socketPath = path,
           listenFd = fd,
-          workerThread = createdThread,
+          workerThread = thread,
           workerRef = ref,
           state = workerState,
         )

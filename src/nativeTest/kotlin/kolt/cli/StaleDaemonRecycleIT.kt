@@ -23,7 +23,6 @@ import kotlin.test.fail
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.StableRef
-import kotlinx.cinterop.ULongVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
@@ -50,6 +49,8 @@ import platform.posix.listen
 import platform.posix.mkdtemp
 import platform.posix.pthread_create
 import platform.posix.pthread_join
+import platform.posix.pthread_t
+import platform.posix.pthread_tVar
 import platform.posix.recv
 import platform.posix.send
 import platform.posix.sockaddr
@@ -260,7 +261,7 @@ private class FakeStaleDaemonServer
 private constructor(
   private val socketPath: String,
   private val listenFd: Int,
-  private val workerThread: ULong,
+  private val workerThread: pthread_t,
   private val workerRef: StableRef<FakeServerState>,
   private val state: FakeServerState,
 ) : AutoCloseable {
@@ -302,13 +303,13 @@ private constructor(
       val workerState = FakeServerState(listenFd = fd, shutdown = AtomicInt(0))
       val ref = StableRef.create(workerState)
 
-      var createdThread: ULong = 0uL
+      var createdThread: pthread_t? = null
       var createRc = 0
       memScoped {
-        val threadVar = alloc<ULongVar>()
+        val threadVar = alloc<pthread_tVar>()
         createRc =
           pthread_create(
-            threadVar.ptr.reinterpret(),
+            threadVar.ptr,
             null,
             staticCFunction(::fakeServerWorkerMain),
             ref.asCPointer(),
@@ -317,7 +318,8 @@ private constructor(
           createdThread = threadVar.value
         }
       }
-      if (createRc != 0) {
+      val thread = createdThread
+      if (createRc != 0 || thread == null) {
         ref.dispose()
         platform.posix.close(fd)
         unlink(socketPath)
@@ -328,7 +330,7 @@ private constructor(
         FakeStaleDaemonServer(
           socketPath = socketPath,
           listenFd = fd,
-          workerThread = createdThread,
+          workerThread = thread,
           workerRef = ref,
           state = workerState,
         )

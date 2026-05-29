@@ -21,8 +21,6 @@ import platform.posix.INADDR_LOOPBACK
 import platform.posix.SOCK_STREAM
 import platform.posix.connect
 import platform.posix.errno
-import platform.posix.htonl
-import platform.posix.htons
 import platform.posix.recv
 import platform.posix.send
 import platform.posix.sockaddr
@@ -99,8 +97,8 @@ private fun rawSocketPut(port: Int, path: String, authorization: String, body: S
     memScoped {
       val addr = alloc<sockaddr_in>()
       addr.sin_family = AF_INET.convert()
-      addr.sin_port = htons(port.toUShort())
-      addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK.convert())
+      addr.sin_port = byteSwap16(port.toUShort())
+      addr.sin_addr.s_addr = byteSwap32(INADDR_LOOPBACK)
       if (connect(fd, addr.ptr.reinterpret<sockaddr>(), sizeOf<sockaddr_in>().convert()) != 0) {
         fail("client connect() failed, errno=$errno (${strerror(errno)?.toKString()})")
       }

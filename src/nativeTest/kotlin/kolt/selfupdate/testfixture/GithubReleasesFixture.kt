@@ -14,6 +14,7 @@ import kolt.selfupdate.Downloader
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import platform.posix.chmod
@@ -94,7 +95,7 @@ object GithubReleasesFixture {
     if (writeFileAsString(fakeBinary, "#!/bin/sh\necho fake kolt $version\n").getError() != null) {
       fail("could not write fake binary at $fakeBinary")
     }
-    chmod(fakeBinary, FAKE_BINARY_MODE)
+    chmod(fakeBinary, FAKE_BINARY_MODE.convert())
 
     val tarball = tarballName(version, arch)
     val tarballPath = "$workDir/$tarball"
