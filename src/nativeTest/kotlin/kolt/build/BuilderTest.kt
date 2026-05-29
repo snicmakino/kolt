@@ -159,11 +159,11 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-klib",
+        "build/debug/linuxX64/my-app-klib",
       ),
       cmd.args,
     )
-    assertEquals("build/debug/my-app-klib", cmd.outputPath)
+    assertEquals("build/debug/linuxX64/my-app-klib", cmd.outputPath)
   }
 
   @Test
@@ -182,7 +182,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-klib",
+        "build/debug/linuxX64/my-app-klib",
       ),
       cmd.args,
     )
@@ -192,7 +192,7 @@ class BuilderTest {
   fun nativeLibraryCommandWithProjectName() {
     val cmd = nativeLibraryCommand(testConfig(name = "hello", target = "linuxX64"))
 
-    assertEquals("build/debug/hello-klib", cmd.outputPath)
+    assertEquals("build/debug/linuxX64/hello-klib", cmd.outputPath)
     assertEquals(
       listOf(
         "konanc",
@@ -203,7 +203,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/hello-klib",
+        "build/debug/linuxX64/hello-klib",
       ),
       cmd.args,
     )
@@ -232,7 +232,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-klib",
+        "build/debug/linuxX64/my-app-klib",
         "-Xplugin=foo.jar",
       ),
       cmd.args,
@@ -263,7 +263,7 @@ class BuilderTest {
         "-l",
         "/cache/c.klib",
         "-o",
-        "build/debug/my-app-klib",
+        "build/debug/linuxX64/my-app-klib",
       ),
       cmd.args,
     )
@@ -290,15 +290,15 @@ class BuilderTest {
         "-e",
         "com.example.main",
         "-g",
-        "-Xinclude=build/debug/my-app-klib",
+        "-Xinclude=build/debug/linuxX64/my-app-klib",
         "-Xenable-incremental-compilation",
         "-Xic-cache-dir=build/debug/.ic-cache",
         "-o",
-        "build/debug/my-app",
+        "build/debug/linuxX64/my-app",
       ),
       cmd.args,
     )
-    assertEquals("build/debug/my-app.kexe", cmd.outputPath)
+    assertEquals("build/debug/linuxX64/my-app.kexe", cmd.outputPath)
   }
 
   @Test
@@ -306,7 +306,7 @@ class BuilderTest {
     val cmd =
       nativeLinkCommand(testConfig(name = "hello", target = "linuxX64"), main = "com.example.main")
 
-    assertEquals("build/debug/hello.kexe", cmd.outputPath)
+    assertEquals("build/debug/linuxX64/hello.kexe", cmd.outputPath)
     assertEquals(
       listOf(
         "konanc",
@@ -317,11 +317,11 @@ class BuilderTest {
         "-e",
         "com.example.main",
         "-g",
-        "-Xinclude=build/debug/hello-klib",
+        "-Xinclude=build/debug/linuxX64/hello-klib",
         "-Xenable-incremental-compilation",
         "-Xic-cache-dir=build/debug/.ic-cache",
         "-o",
-        "build/debug/hello",
+        "build/debug/linuxX64/hello",
       ),
       cmd.args,
     )
@@ -367,11 +367,11 @@ class BuilderTest {
         "-l",
         "/cache/b.klib",
         "-g",
-        "-Xinclude=build/debug/my-app-klib",
+        "-Xinclude=build/debug/linuxX64/my-app-klib",
         "-Xenable-incremental-compilation",
         "-Xic-cache-dir=build/debug/.ic-cache",
         "-o",
-        "build/debug/my-app",
+        "build/debug/linuxX64/my-app",
       ),
       cmd.args,
     )
@@ -426,11 +426,11 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-test-klib",
+        "build/debug/linuxX64/my-app-test-klib",
       ),
       cmd.args,
     )
-    assertEquals("build/debug/my-app-test-klib", cmd.outputPath)
+    assertEquals("build/debug/linuxX64/my-app-test-klib", cmd.outputPath)
   }
 
   @Test
@@ -457,7 +457,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-test-klib",
+        "build/debug/linuxX64/my-app-test-klib",
       ),
       cmd.args,
     )
@@ -482,7 +482,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-test-klib",
+        "build/debug/linuxX64/my-app-test-klib",
         "-Xplugin=foo.jar",
         "-Xplugin=bar.jar",
       ),
@@ -513,7 +513,7 @@ class BuilderTest {
         "-l",
         "/cache/b.klib",
         "-o",
-        "build/debug/my-app-test-klib",
+        "build/debug/linuxX64/my-app-test-klib",
       ),
       cmd.args,
     )
@@ -540,13 +540,13 @@ class BuilderTest {
         "program",
         "-generate-test-runner",
         "-g",
-        "-Xinclude=build/debug/my-app-test-klib",
+        "-Xinclude=build/debug/linuxX64/my-app-test-klib",
         "-o",
-        "build/debug/my-app-test",
+        "build/debug/linuxX64/my-app-test",
       ),
       cmd.args,
     )
-    assertEquals("build/debug/my-app-test.kexe", cmd.outputPath)
+    assertEquals("build/debug/linuxX64/my-app-test.kexe", cmd.outputPath)
   }
 
   @Test
@@ -560,7 +560,7 @@ class BuilderTest {
   fun nativeTestLinkCommandWithProjectName() {
     val cmd = nativeTestLinkCommand(testConfig(name = "hello", target = "linuxX64"))
 
-    assertEquals("build/debug/hello-test.kexe", cmd.outputPath)
+    assertEquals("build/debug/linuxX64/hello-test.kexe", cmd.outputPath)
     assertEquals(
       listOf(
         "konanc",
@@ -570,9 +570,9 @@ class BuilderTest {
         "program",
         "-generate-test-runner",
         "-g",
-        "-Xinclude=build/debug/hello-test-klib",
+        "-Xinclude=build/debug/linuxX64/hello-test-klib",
         "-o",
-        "build/debug/hello-test",
+        "build/debug/linuxX64/hello-test",
       ),
       cmd.args,
     )
@@ -599,9 +599,9 @@ class BuilderTest {
         "-l",
         "/cache/b.klib",
         "-g",
-        "-Xinclude=build/debug/my-app-test-klib",
+        "-Xinclude=build/debug/linuxX64/my-app-test-klib",
         "-o",
-        "build/debug/my-app-test",
+        "build/debug/linuxX64/my-app-test",
       ),
       cmd.args,
     )
@@ -703,8 +703,8 @@ class BuilderTest {
 
     assertTrue(cmd.args.contains("-opt"))
     assertFalse(cmd.args.contains("-g"))
-    assertEquals("build/release/my-app.kexe", cmd.outputPath)
-    assertTrue(cmd.args.contains("-Xinclude=build/release/my-app-klib"))
+    assertEquals("build/release/linuxX64/my-app.kexe", cmd.outputPath)
+    assertTrue(cmd.args.contains("-Xinclude=build/release/linuxX64/my-app-klib"))
     assertTrue(cmd.args.contains("-Xic-cache-dir=build/release/.ic-cache"))
   }
 
@@ -738,7 +738,7 @@ class BuilderTest {
 
     assertTrue(cmd.args.contains("-opt"))
     assertFalse(cmd.args.contains("-g"))
-    assertEquals("build/release/my-app-test.kexe", cmd.outputPath)
+    assertEquals("build/release/linuxX64/my-app-test.kexe", cmd.outputPath)
   }
 
   // A split config: common src/commonMain plus per-target leaves. Active target
@@ -771,7 +771,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-klib",
+        "build/debug/linuxX64/my-app-klib",
         "-Xmulti-platform",
         "-Xcommon-sources=src/commonMain",
       ),
@@ -802,7 +802,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-test-klib",
+        "build/debug/linuxX64/my-app-test-klib",
         "-Xmulti-platform",
         "-Xcommon-sources=src/commonMain",
       ),
@@ -834,7 +834,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-klib",
+        "build/debug/linuxX64/my-app-klib",
       ),
       cmd.args,
     )
@@ -857,7 +857,7 @@ class BuilderTest {
         "library",
         "-nopack",
         "-o",
-        "build/debug/my-app-test-klib",
+        "build/debug/linuxX64/my-app-test-klib",
       ),
       cmd.args,
     )

@@ -166,7 +166,13 @@ class JvmTestUpToDateNoiseIT {
   // misconfigured run does not silently pass.
   private fun locateKoltKexe(): String? {
     val cwd = currentWorkingDir() ?: return null
-    val candidates = listOf("$cwd/build/debug/kolt.kexe", "$cwd/build/release/kolt.kexe")
+    val candidates =
+      listOf(
+        "$cwd/build/debug/linuxX64/kolt.kexe",
+        "$cwd/build/release/linuxX64/kolt.kexe",
+        "$cwd/build/debug/kolt.kexe",
+        "$cwd/build/release/kolt.kexe",
+      )
     val found = candidates.firstOrNull { fileExists(it) }
     if (found == null) {
       error(

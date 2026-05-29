@@ -75,20 +75,20 @@ private fun fileName(path: String): String {
 }
 
 internal fun outputKexePath(config: KoltConfig, profile: Profile = Profile.Debug): String =
-  "${profileDir(profile)}/${config.name}.kexe"
+  "${nativeTargetDir(config, profile)}/${config.name}.kexe"
 
 internal fun outputNativeTestKexePath(
   config: KoltConfig,
   profile: Profile = Profile.Debug,
-): String = "${profileDir(profile)}/${config.name}-test.kexe"
+): String = "${nativeTargetDir(config, profile)}/${config.name}-test.kexe"
 
 internal fun outputNativeKlibPath(config: KoltConfig, profile: Profile = Profile.Debug): String =
-  "${profileDir(profile)}/${config.name}-klib"
+  "${nativeTargetDir(config, profile)}/${config.name}-klib"
 
 internal fun outputNativeTestKlibPath(
   config: KoltConfig,
   profile: Profile = Profile.Debug,
-): String = "${profileDir(profile)}/${config.name}-test-klib"
+): String = "${nativeTargetDir(config, profile)}/${config.name}-test-klib"
 
 data class BuildCommand(val args: List<String>, val outputPath: String)
 
@@ -181,7 +181,7 @@ internal fun nativeLinkCommand(
   profile: Profile = Profile.Debug,
 ): BuildCommand {
   val outputPath = outputKexePath(config, profile)
-  val outputBase = "${profileDir(profile)}/${config.name}"
+  val outputBase = "${nativeTargetDir(config, profile)}/${config.name}"
   val klibPath = outputNativeKlibPath(config, profile)
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {
@@ -250,7 +250,7 @@ internal fun nativeTestLinkCommand(
   profile: Profile = Profile.Debug,
 ): BuildCommand {
   val outputPath = outputNativeTestKexePath(config, profile)
-  val outputBase = "${profileDir(profile)}/${config.name}-test"
+  val outputBase = "${nativeTargetDir(config, profile)}/${config.name}-test"
   val klibPath = outputNativeTestKlibPath(config, profile)
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {

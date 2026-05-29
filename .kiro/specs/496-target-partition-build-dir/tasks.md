@@ -11,7 +11,7 @@
   - _Boundary: Native path helpers_
 
 - [ ] 2. Core: ネイティブ出力・キャッシュ・状態ファイルの target partition
-- [ ] 2.1 ネイティブ成果物パスを target partition する
+- [x] 2.1 ネイティブ成果物パスを target partition する
   - `outputKexePath` / `outputNativeTestKexePath` / `outputNativeKlibPath` / `outputNativeTestKlibPath` と link/test の `outputBase` リテラルを `nativeTargetDir` 基点に変更。`outputJarPath` / `outputRuntimeClasspathPath` / `cinteropOutputKlibPath` は不変。
   - 同コミットで、これらが壊す全ネイティブパス assertion を新パスに更新: `BuilderTest`（native マトリクス）、`RunnerTest`（`BuildLibraryTest` / `TestLibraryNonRegressionTest` はヘルパ派生比較なので literal 破壊なし、確認のみ）。
   - self バイナリ参照の網羅的追従: `$cwd/build/debug/kolt.kexe` を候補に持つ **全 IT の `locateKoltKexe`**（grep `"build/debug/kolt.kexe"` で機械的に列挙 — `BuildProfileIT` / `MultiShapeDaemonTestCoverageIT` / `StaleDaemonRecycleIT` / `JvmTestSysPropIT` / `SubprocessColorForwardingE2EIT` / `JvmTestUpToDateNoiseIT` / `DidYouMeanE2EIT` / `InfoJsonAnsiE2EIT` / `NoColorE2EIT` / `ConcurrentBuildIT`）に `build/debug/linuxX64/kolt.kexe` を追加。これらは env-gated で default `kolt test` では skip されるが（よって境界での緑は保たれる）、CI gate（KOLT_*_IT/E2E）で実行されるため self kexe 移動に追従させる。

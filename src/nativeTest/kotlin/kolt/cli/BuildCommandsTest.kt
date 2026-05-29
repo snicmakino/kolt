@@ -209,7 +209,7 @@ class CinteropNativeBuildIntegrationTest {
     val linkCmd = nativeLinkCommand(config, main = "com.example.main", klibs = listOf(klibPath))
     val linkLIdx = linkCmd.args.indexOf("-l")
     assertEquals("build/linuxX64/libcurl.klib", linkCmd.args[linkLIdx + 1])
-    assertEquals("build/debug/myapp.kexe", linkCmd.outputPath)
+    assertEquals("build/debug/linuxX64/myapp.kexe", linkCmd.outputPath)
   }
 
   @Test

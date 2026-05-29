@@ -300,7 +300,13 @@ private fun locateKoltKexe(): String {
   val cwd =
     currentWorkingDir()
       ?: error("MultiShapeDaemonTestCoverageIT: getcwd() failed; cannot locate kolt.kexe")
-  val candidates = listOf("$cwd/build/debug/kolt.kexe", "$cwd/build/release/kolt.kexe")
+  val candidates =
+    listOf(
+      "$cwd/build/debug/linuxX64/kolt.kexe",
+      "$cwd/build/release/linuxX64/kolt.kexe",
+      "$cwd/build/debug/kolt.kexe",
+      "$cwd/build/release/kolt.kexe",
+    )
   return candidates.firstOrNull { fileExists(it) }
     ?: error(
       "MultiShapeDaemonTestCoverageIT: kolt.kexe not built; run `kolt build` first. " +
