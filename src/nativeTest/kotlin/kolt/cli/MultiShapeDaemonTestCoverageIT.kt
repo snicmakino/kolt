@@ -11,6 +11,7 @@ import kolt.infra.isRegularFile
 import kolt.infra.readFileAsString
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.sha256Hex
+import kolt.infra.statMtimeSeconds
 import kolt.infra.writeFileAsString
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -565,7 +566,7 @@ private fun fingerprint(path: String): FileFingerprint = memScoped {
     fail("stat($path) failed while computing fingerprint")
   }
   val ino = statBuf.st_ino.toULong()
-  val mtime = statBuf.st_mtim.tv_sec
+  val mtime = statMtimeSeconds(statBuf)
   val digest = computeSha256(path).getOrElse { fail("sha256 read failed for $path: ${it.path}") }
   FileFingerprint(ino, mtime, digest)
 }

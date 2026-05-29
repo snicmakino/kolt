@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
@@ -64,7 +65,7 @@ class CacheSourceInputTest {
   private fun setup() {
     root = createTempDir("kolt-cache-source-input-")
     for (dir in listOf(common, activeLeaf, nonActiveLeaf)) {
-      mkdir(dir, 0b111_111_111.toUInt())
+      mkdir(dir, 0b111_111_111.convert())
     }
     writeKt("$common/Common.kt", commonMtime)
     writeKt("$activeLeaf/Linux.kt", activeLeafMtime)

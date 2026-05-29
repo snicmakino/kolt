@@ -9,7 +9,6 @@ import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.StableRef
-import kotlinx.cinterop.ULongVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.asStableRef
@@ -36,12 +35,12 @@ import platform.posix.bind
 import platform.posix.errno
 import platform.posix.fputs
 import platform.posix.getsockname
-import platform.posix.htonl
-import platform.posix.htons
 import platform.posix.listen
 import platform.posix.memset
 import platform.posix.pthread_create
 import platform.posix.pthread_join
+import platform.posix.pthread_t
+import platform.posix.pthread_tVar
 import platform.posix.recv
 import platform.posix.send
 import platform.posix.setsockopt
@@ -78,7 +77,7 @@ class LoopbackHttpServer
 private constructor(
   val port: Int,
   private val listenFd: Int,
-  private val workerThread: ULong,
+  private val workerThread: pthread_t,
   private val workerRef: StableRef<WorkerState>,
   private val state: WorkerState,
 ) : AutoCloseable {
@@ -278,13 +277,17 @@ private constructor(
         )
       val ref = StableRef.create(workerState)
 
-      var createdThread: ULong = 0uL
+      // pthread_t is `unsigned long` on glibc but an opaque pointer on
+      // Darwin; carry the handle as the posix typealias so this compiles on
+      // every native target. The handle value survives memScoped teardown
+      // (threadVar is only the out-param storage), so it is read out here.
+      var createdThread: pthread_t? = null
       var createRc = 0
       memScoped {
-        val threadVar = alloc<ULongVar>()
+        val threadVar = alloc<pthread_tVar>()
         createRc =
           pthread_create(
-            threadVar.ptr.reinterpret(),
+            threadVar.ptr,
             null,
             staticCFunction(::loopbackWorkerMain),
             ref.asCPointer(),
@@ -293,7 +296,8 @@ private constructor(
           createdThread = threadVar.value
         }
       }
-      if (createRc != 0) {
+      val thread = createdThread
+      if (createRc != 0 || thread == null) {
         ref.dispose()
         platform.posix.close(fd)
         return Err(
@@ -309,7 +313,7 @@ private constructor(
         LoopbackHttpServer(
           port = port,
           listenFd = fd,
-          workerThread = createdThread,
+          workerThread = thread,
           workerRef = ref,
           state = workerState,
         )
@@ -326,8 +330,8 @@ private constructor(
       val addr = alloc<sockaddr_in>()
       memset(addr.ptr, 0, sizeOf<sockaddr_in>().convert())
       addr.sin_family = AF_INET.convert()
-      addr.sin_port = htons(0u)
-      addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK.convert())
+      addr.sin_port = byteSwap16(0u)
+      addr.sin_addr.s_addr = byteSwap32(INADDR_LOOPBACK)
 
       if (bind(fd, addr.ptr.reinterpret<sockaddr>(), sizeOf<sockaddr_in>().convert()) != 0) {
         val e = errno
@@ -344,7 +348,7 @@ private constructor(
         val e = errno
         return@memScoped BindResult.Failed(StartError("getsockname", e, strerrorMessage(e)))
       }
-      val port = ntohs(boundAddr.sin_port).toInt() and 0xFFFF
+      val port = byteSwap16(boundAddr.sin_port).toInt() and 0xFFFF
       BindResult.Bound(port)
     }
 
@@ -355,8 +359,8 @@ private constructor(
         val addr = alloc<sockaddr_in>()
         memset(addr.ptr, 0, sizeOf<sockaddr_in>().convert())
         addr.sin_family = AF_INET.convert()
-        addr.sin_port = htons(port.toUShort())
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK.convert())
+        addr.sin_port = byteSwap16(port.toUShort())
+        addr.sin_addr.s_addr = byteSwap32(INADDR_LOOPBACK)
         platform.posix.connect(
           fd,
           addr.ptr.reinterpret<sockaddr>(),
@@ -369,11 +373,6 @@ private constructor(
     private fun strerrorMessage(e: Int): String = strerror(e)?.toKString() ?: "errno=$e"
   }
 }
-
-// htons is exported by Kotlin/Native posix but ntohs is not in all
-// host platform klibs; on little-endian Linux both are identical byte
-// swaps so we use htons as the symmetric inverse.
-@OptIn(ExperimentalForeignApi::class) private fun ntohs(value: UShort): UShort = htons(value)
 
 internal class WorkerState(
   val listenFd: Int,
