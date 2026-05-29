@@ -87,3 +87,7 @@
   - 観測可能完了: 全スイート green、新パスにバイナリ出力、`kolt clean` で全削除を確認。
   - _Requirements: 4.3, 6.6_
   - _Depends: 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 4.1_
+
+## Implementation Notes
+- 1.1: implementer 生成コードは `kolt fmt` 未適用で pre-commit の format check に落ちることがある。各 commit 前に `kolt fmt` を実行する（実装者にも fmt 実行を指示）。
+- 1.1: `kolt test` の up-to-date キャッシュで full suite が skip されることがある。強制実行は `build/debug/kolt-test.kexe` 直接実行か state file 削除。nativeTest の fork-deadlock は既知 transient、retry で解消。
