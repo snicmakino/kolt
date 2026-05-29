@@ -35,7 +35,9 @@ actual fun readSelfExe(): Result<String, SelfExeError> {
     // _NSGetExecutablePath may hand back a non-canonical path (symlinks, ..);
     // realpath resolves it to match the linux /proc/self/exe shape.
     val resolved = allocArray<ByteVar>(PATH_MAX)
-    if (realpath(buf, resolved) == null) {
+    // realpath's path arg is a @CCall.CString (kotlin String?) in konan's
+    // posix binding, so hand it the decoded path rather than the raw buffer.
+    if (realpath(buf.toKString(), resolved) == null) {
       val e = errno
       return@memScoped Err(
         SelfExeError(errno = e, message = strerror(e)?.toKString() ?: "errno=$e")
