@@ -44,7 +44,7 @@
   - _Requirements: 1.3, 1.4, 1.5, 5.1, 5.2, 6.1, 6.2_
   - _Boundary: kolt.cli.BuildCommands_
 
-- [ ] 3.2 WatchLoop dispatch を targetOverride に対応させる
+- [x] 3.2 WatchLoop dispatch を targetOverride に対応させる
   - `watchCommandLoop("build" | "test", ...)` の signature に `targetOverride: String?` を追加し内部で doBuild/doTest に thread する
   - watch 再 trigger ループで `targetOverride` が保持され、 kolt.toml の `[build] target` 編集中も override が優先される
   - watch モードで `kolt --watch build --target macosArm64` を起動した状態で kolt.toml の `target` を編集しても build 経路が override 値を使い続けることを手動 / IT で確認

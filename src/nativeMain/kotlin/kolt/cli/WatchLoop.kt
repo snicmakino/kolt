@@ -176,12 +176,21 @@ internal fun watchCommandLoop(
   testArgs: List<String> = emptyList(),
   profile: Profile = Profile.Debug,
   cliSysProps: List<Pair<String, String>> = emptyList(),
+  targetOverride: String? = null,
   commandRunner: (String, Boolean, List<String>) -> Result<*, Int> = { cmd, daemon, args ->
+    // targetOverride captured by closure: one-shot CLI intent that survives
+    // re-trigger iterations and mid-watch [build] target edits.
     when (cmd) {
-      "build" -> doBuild(useDaemon = daemon, profile = profile)
+      "build" -> doBuild(useDaemon = daemon, profile = profile, targetOverride = targetOverride)
       "test" ->
-        doTest(testArgs = args, useDaemon = daemon, profile = profile, cliSysProps = cliSysProps)
-      else -> doBuild(useDaemon = daemon, profile = profile)
+        doTest(
+          testArgs = args,
+          useDaemon = daemon,
+          profile = profile,
+          cliSysProps = cliSysProps,
+          targetOverride = targetOverride,
+        )
+      else -> doBuild(useDaemon = daemon, profile = profile, targetOverride = targetOverride)
     }
   },
 ) {
