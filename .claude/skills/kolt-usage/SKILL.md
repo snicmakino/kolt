@@ -86,7 +86,48 @@ kolt --version              Show version
 | `--watch` | Watch source files and re-run on change (build/test/run). Not supported for `check` — use an LSP for editor type-check feedback. |
 | `--no-daemon` | Skip the warm compiler daemon for this invocation. Always available, even on Kotlin versions outside the daemon's supported range (ADR 0022). |
 | `--release` | Build under the release profile. Native: enables `-opt`, omits `-g`, writes artifacts to `build/release/`. JVM: declared no-op; the artifact still moves to `build/release/<name>.jar`. Debug remains the default. |
+| `--target <name>` | Override the effective target for one invocation. Accepts `jvm`, `linuxX64`, `linuxArm64`, `macosX64`, `macosArm64`, `mingwX64`. Honored on `kolt build` and `kolt test`; silently ignored on `kolt run` / `check` / `publish` / `fmt`. See **Target Selection** below. |
 | `-D<key>=<value>` | JVM system property for `kolt test` / `kolt run` (JVM target only). Overlays declared `[test.sys_props]` / `[run.sys_props]`; same-key collisions drop the toml entry. CLI values are literal-only. |
+
+### Target Selection
+
+`[build] target` declares the project's release target. `--target <name>` is a
+per-invocation override on `kolt build` and `kolt test`. When applied, the
+override propagates through dependency resolution, cinterop
+`compilerOpts.<target>` selection, sysroot download, source-set overlay
+(`[build.targets.<name>]`), and artifact paths — every site that reads the
+target follows the override.
+
+```sh
+kolt build --target macosArm64        # build the macOS arm64 binary
+kolt build --release --target macosArm64
+kolt test  --target linuxX64 -- --ktest_logger=SILENT
+```
+
+`kolt test` follows a Cargo-style host-default rule: when `--target` is not
+given and `[build] target` is not host-executable, kolt switches to the host
+target instead and emits a one-line `note:`. This removes the friction of
+having to pass `--target` every time on a cross-target dev host.
+
+```sh
+# kolt.toml: target = "linuxX64", running on macOS arm64
+kolt test
+# note: using host target 'macosArm64' for kolt test (configured [build]
+#       target 'linuxX64' is not host-compatible)
+```
+
+`kolt build` never auto-switches — the release-artifact contract from `[build]
+target` is preserved unless `--target` is explicit.
+
+Cross-target `kolt test` (e.g. `kolt test --target linuxArm64` on a linuxX64
+host) builds the test kexe but cannot execute it on the host; expect the run
+step to fail. Use `--target` for cross-build validation, not test execution.
+
+When `--target X` and `[build.targets.<host>]` are both present in the same
+local tree, `build/<profile>/` artifact paths are NOT partitioned by target
+yet (cinterop klibs are, the kexe is not). Run `kolt clean` between target
+switches if you alternate locally; otherwise the next build overwrites the
+previous target's binary. Tracked as a follow-up.
 
 ### Build Profiles
 

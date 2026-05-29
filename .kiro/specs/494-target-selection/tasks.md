@@ -71,7 +71,7 @@
   - _Requirements: 7.2_
   - _Boundary: kolt.cli.Main.usageLines_
 
-- [ ] 4.2 (P) `/kolt-usage` skill に `--target` と host-default semantic を追記する
+- [x] 4.2 (P) `/kolt-usage` skill に `--target` と host-default semantic を追記する
   - `.claude/skills/kolt-usage/SKILL.md`（存在する path）に `kolt build [--target <name>]` / `kolt test [--target <name>]` の用法 + Cargo-style と「test は host-default」のセマンティクスを追記
   - skill ファイルを open すると `--target` セクションが見える
   - _Requirements: 7.1_
