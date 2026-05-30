@@ -13,7 +13,7 @@ Kotlin 向けの軽量ビルドツールです。TOML 設定ファイルのみ�
 
 ## インストール
 
-Linux 環境 (x64 / arm64) で最新リリースをインストール:
+Linux (x64 / arm64) または macOS (Apple Silicon) で最新リリースをインストール:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
@@ -32,12 +32,13 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### サポート対象 platform
 
-installer は **linux-x64** と **linux-arm64** に対応し、ホストのアーキテクチャで自動選択されます。
+installer は **linux-x64**・**linux-arm64**・**macos-arm64** に対応し、ホストのアーキテクチャで自動選択されます。
 
 - **linux-x64** — フル対応。
+- **macos-arm64** (Apple Silicon) — フル対応。
 - **linux-arm64** — JVM のみ。JetBrains が linux-aarch64 向けの Kotlin/Native コンパイラ (`konanc`) を配布していないため、linux-arm64 ホスト上では native target (`linuxArm64` 等) をコンパイルできません。`[build] target = "jvm"` のプロジェクトは build / test / run とも通常どおり動作します。配布される arm64 バイナリ自体は x64 上でクロスコンパイルしています。
 
-スクリプト経由の macOS インストールは [#82](https://github.com/snicmakino/kolt/issues/82) で track 中。それ以外の platform は [ソースからビルド](#ソースからビルド) を参照。
+macOS x64 (Intel) は [#82](https://github.com/snicmakino/kolt/issues/82) で track 中。それ以外の platform は [ソースからビルド](#ソースからビルド) を参照。
 
 ## クイックスタート
 
@@ -351,7 +352,7 @@ kolt toolchain install   # kolt.toml で指定された kotlinc バージョン�
 
 v1.0 で対応予定：
 
-- macOS および linuxArm64 ターゲット
+- macOS x64 (Intel) ターゲット
 
 v1.0 以降で対応予定：
 
@@ -412,7 +413,7 @@ kolt は Go における `go build`、Rust における `cargo build` に相当�
 
 ## ソースからビルド
 
-contributor やインストーラー未対応 platform の利用者向け。事前に kolt のインストールが必要 (現状 linux-x64 のみ対応 — [Installation](#installation) 参照):
+contributor やインストーラー未対応 platform の利用者向け。事前に kolt のインストールが必要 (linux-x64・linux-arm64・macos-arm64 — [Installation](#installation) 参照):
 
 ```sh
 git clone https://github.com/snicmakino/kolt.git
@@ -420,7 +421,7 @@ cd kolt
 kolt build
 ```
 
-バイナリは `build/debug/linuxX64/kolt.kexe` に生成されます。PATH 上のディレクトリにコピーしてください:
+バイナリは `build/debug/<target>/kolt.kexe` (例: `build/debug/linuxX64/kolt.kexe` や `build/debug/macosArm64/kolt.kexe`) に生成されます。PATH 上のディレクトリにコピーしてください:
 
 ```sh
 cp build/debug/linuxX64/kolt.kexe ~/.local/bin/kolt

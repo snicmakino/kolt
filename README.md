@@ -13,7 +13,7 @@ The tool itself starts instantly. Actual compilation delegates to `kotlinc` / `k
 
 ## Installation
 
-Install the latest release on Linux (x64 or arm64):
+Install the latest release on Linux (x64 or arm64) or macOS (Apple Silicon):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
@@ -32,12 +32,13 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### Supported platforms
 
-The installer supports **linux-x64** and **linux-arm64**, auto-selected by host architecture.
+The installer supports **linux-x64**, **linux-arm64**, and **macos-arm64**, auto-selected by host architecture.
 
 - **linux-x64** — fully supported.
+- **macos-arm64** (Apple Silicon) — fully supported.
 - **linux-arm64** — JVM-only. JetBrains ships no Kotlin/Native compiler (`konanc`) for linux-aarch64, so native targets (`linuxArm64`, etc.) cannot be compiled on a linux-arm64 host; `[build] target = "jvm"` projects build, test, and run normally. The released arm64 binary is itself cross-compiled on x64.
 
-macOS install via the script is tracked in [#82](https://github.com/snicmakino/kolt/issues/82). For other platforms see [Building from source](#building-from-source).
+macOS x64 (Intel) is tracked in [#82](https://github.com/snicmakino/kolt/issues/82). For other platforms see [Building from source](#building-from-source).
 
 ## Quick Start
 
@@ -413,7 +414,7 @@ See [docs/architecture.md](docs/architecture.md) ([日本語](docs/architecture.
 
 ## Building from source
 
-Contributors and platforms not yet covered by the installer can build kolt from source. Requires kolt to be installed first (currently linux-x64 only — see [Installation](#installation)):
+Contributors and platforms not yet covered by the installer can build kolt from source. Requires kolt to be installed first (linux-x64, linux-arm64, or macos-arm64 — see [Installation](#installation)):
 
 ```sh
 git clone https://github.com/snicmakino/kolt.git
@@ -421,7 +422,7 @@ cd kolt
 kolt build
 ```
 
-The binary is produced at `build/debug/linuxX64/kolt.kexe`. Copy it to a directory on your PATH:
+The binary is produced at `build/debug/<target>/kolt.kexe` (e.g. `build/debug/linuxX64/kolt.kexe` or `build/debug/macosArm64/kolt.kexe`). Copy it to a directory on your PATH:
 
 ```sh
 cp build/debug/linuxX64/kolt.kexe ~/.local/bin/kolt

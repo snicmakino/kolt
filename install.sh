@@ -1,5 +1,5 @@
 #!/bin/sh
-# kolt installer for Linux x64 / arm64.
+# kolt installer for Linux x64 / arm64 and macOS arm64 (Apple Silicon).
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
@@ -43,8 +43,11 @@ platform_detect() {
         Linux/aarch64)
             echo "linux-arm64"
             ;;
-        Darwin/*)
-            echo "macOS support is tracked in #82, not yet released" >&2
+        Darwin/arm64)
+            echo "macos-arm64"
+            ;;
+        Darwin/x86_64|Darwin/amd64)
+            echo "macOS x64 (Intel) support is tracked in #82, not yet released" >&2
             exit 1
             ;;
         *)
