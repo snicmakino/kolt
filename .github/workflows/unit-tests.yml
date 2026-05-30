@@ -211,8 +211,15 @@ jobs:
 
   linuxArm64-test:
     name: linuxArm64Test
-    # Requires a linux-arm64 bootstrap tarball. Set the KOLT_ARM64_BOOTSTRAP_TAG
-    # repo variable (Settings → Variables) after the first arm64 release ships.
+    # JVM-path smoke only. JetBrains ships no kotlin-native-prebuilt-linux-
+    # aarch64 compiler (verified absent for 2.0.x–2.3.x), so `kolt test` /
+    # native `kolt build` cannot run on a linux-arm64 host — there is no
+    # konanc to download. This job therefore exercises what the arm64 binary
+    # can actually do: run (`--version`) and drive a JVM build (the daemon
+    # thin jar, which also covers the arm64-native daemon-spawn path). Native
+    # arm64 compilation tracks upstream Kotlin/Native (#468 follow-up).
+    # Requires a linux-arm64 bootstrap tarball; set the KOLT_ARM64_BOOTSTRAP_TAG
+    # repo variable (Settings → Variables) to a release that ships it.
     if: vars.KOLT_ARM64_BOOTSTRAP_TAG != ''
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
@@ -259,44 +266,12 @@ jobs:
             -C "$ARM64_BOOTSTRAP_DIR" --strip-components=1
           "$ARM64_BOOTSTRAP_KOLT" --version
 
-      - name: Run kolt test
-        run: |
-          set -euo pipefail
-          echo "::group::kolt test"
-          "$ARM64_BOOTSTRAP_KOLT" test -- --ktest_logger=SILENT
-          echo "::endgroup::"
-
-      - name: Run isolated self-update wire test
-        run: |
-          set -euo pipefail
-          echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/linuxArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
-
-      - name: Run isolated publish wire tests
-        run: |
-          set -euo pipefail
-          echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/linuxArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
-
-      - name: Run isolated Dokka javadoc wire test
-        run: |
-          set -euo pipefail
-          echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/linuxArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
-
-      # Daemon-path canary, mirroring the x64 job. The JVM daemon is
+      # JVM-build smoke + arm64-native daemon-spawn coverage. The JVM daemon is
       # arch-independent, but spawnDetached's fork/exec + fd-redirect path is
       # arm64-native code here, so a real `kolt build` of the daemon subproject
-      # is the only place an arm64-specific daemon-spawn regression surfaces.
+      # is both the JVM-path smoke and the only place an arm64-specific
+      # daemon-spawn regression surfaces. (Native `kolt test` is unavailable on
+      # this host — see the job comment.)
       - name: Verify daemon thin jar builds standalone
         run: |
           set -euo pipefail
