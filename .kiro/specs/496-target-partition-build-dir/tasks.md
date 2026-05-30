@@ -10,7 +10,7 @@
   - _Requirements: 1.4_
   - _Boundary: Native path helpers_
 
-- [ ] 2. Core: ネイティブ出力・キャッシュ・状態ファイルの target partition
+- [x] 2. Core: ネイティブ出力・キャッシュ・状態ファイルの target partition
 - [x] 2.1 ネイティブ成果物パスを target partition する
   - `outputKexePath` / `outputNativeTestKexePath` / `outputNativeKlibPath` / `outputNativeTestKlibPath` と link/test の `outputBase` リテラルを `nativeTargetDir` 基点に変更。`outputJarPath` / `outputRuntimeClasspathPath` / `cinteropOutputKlibPath` は不変。
   - 同コミットで、これらが壊す全ネイティブパス assertion を新パスに更新: `BuilderTest`（native マトリクス）、`RunnerTest`（`BuildLibraryTest` / `TestLibraryNonRegressionTest` はヘルパ派生比較なので literal 破壊なし、確認のみ）。
@@ -39,7 +39,7 @@
   - _Boundary: State file paths_
   - _Depends: 1.1_
 
-- [ ] 3. Integration: self-host 配布・CI・docs の lockstep 更新
+- [x] 3. Integration: self-host 配布・CI・docs の lockstep 更新
 - [x] 3.1 (P) 配布スクリプトとドリフトガードを新パスに整合する
   - `assemble-dist.sh` の `ROOT_KEXE` を `build/release/linuxX64/kolt.kexe` に。`$KOLT` 既定値（legacy ドライバ）は触らない。
   - `DriftGuardsTest` の `expectedRootKexe` を新リテラルに更新（assemble-dist と突き合わせ、linux で検証可能な範囲）。両者は同タスクで原子的に更新（ガードが dist リテラルを lock するため）。
@@ -72,7 +72,7 @@
   - _Requirements: 6.4, 7.1_
   - _Boundary: Self-host lockstep_
 
-- [ ] 4. Validation: 回帰テストと self-host 検証
+- [x] 4. Validation: 回帰テストと self-host 検証
 - [x] 4.1 target/profile 分離の load-bearing 回帰テストを追加する
   - 実 linuxX64 で `kolt build`（debug）→ `kolt build --release` → 再度 `kolt build`（debug）の順に実行し、最後の debug が **up-to-date** と判定されることを assert（共有状態ファイルでは release が debug 状態を上書きし得たため、これが固有の回帰捕捉）。
   - クロス target の実バイナリ共存（macosArm64/linuxArm64）は linux で実証不可のためパス文字列分離 assertion に留め、実バイナリ共存は multi-OS CI に委譲する旨をテストコメントに明記。
@@ -80,7 +80,7 @@
   - _Requirements: 4.1, 4.2_
   - _Depends: 2.1, 2.3_
 
-- [ ] 4.2 フルスイートと self-host build を検証する
+- [x] 4.2 フルスイートと self-host build を検証する
   - linux で `kolt test`（全スイート）green を確認。`kolt build` の出力が `build/debug/linuxX64/kolt.kexe` に出ることを確認。
   - `kolt clean` が `build/` 全体を削除し、全 target のパーティション済み成果物・キャッシュ・状態ファイルが消えることを確認（doClean 不変・target 列挙ロジック不要）。
   - assemble-dist 経路（`DriftGuardsTest` 含む）が green。macOS の `build/release/macosArm64/kolt.kexe` 実在と self-host smoke は macOS CI に委譲。
