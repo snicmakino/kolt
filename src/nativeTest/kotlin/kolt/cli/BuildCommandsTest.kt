@@ -209,7 +209,7 @@ class CinteropNativeBuildIntegrationTest {
     val linkCmd = nativeLinkCommand(config, main = "com.example.main", klibs = listOf(klibPath))
     val linkLIdx = linkCmd.args.indexOf("-l")
     assertEquals("build/linuxX64/libcurl.klib", linkCmd.args[linkLIdx + 1])
-    assertEquals("build/debug/myapp.kexe", linkCmd.outputPath)
+    assertEquals("build/debug/linuxX64/myapp.kexe", linkCmd.outputPath)
   }
 
   @Test
@@ -383,7 +383,11 @@ class NativeIcCacheLocationTest {
   // would silently break the "wiped by kolt clean" contract.
   @Test
   fun icCacheLivesUnderBuildDir() {
-    val cacheDir = kolt.build.nativeIcCacheDir(kolt.build.Profile.Debug)
+    val cacheDir =
+      kolt.build.nativeIcCacheDir(
+        kolt.testConfig(name = "ic-app", target = "linuxX64"),
+        kolt.build.Profile.Debug,
+      )
     assertTrue(
       cacheDir.startsWith("${kolt.build.BUILD_DIR}/"),
       "nativeIcCacheDir=$cacheDir must live under BUILD_DIR=${kolt.build.BUILD_DIR}",

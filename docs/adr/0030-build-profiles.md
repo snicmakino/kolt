@@ -113,6 +113,10 @@ Path partition for kolt-managed artifacts:
   ADR 0027 §1).
 - `build/<profile>/.ic-cache` (project-local Native IC cache).
 
+The Native artifacts, IC cache, and build-state above are now ALSO
+partitioned by target: `build/<profile>/<target>/…` (#496). The JVM jar
+layout is unchanged.
+
 `build/classes/` and `build/test-classes/` (kotlinc compile output)
 remain flat. They are intermediate JVM directories and partitioning
 them would not satisfy any requirement.

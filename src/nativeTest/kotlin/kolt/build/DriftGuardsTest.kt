@@ -83,7 +83,7 @@ class DriftGuardsTest {
   // The Profile.dirName ↔ assemble-dist.sh `kolt build --release`
   // triangle: a rename of either `dirName` literal in Profile.kt or a
   // removal of the `--release` flag from the dist script would silently
-  // break tarball assembly (root binary at `build/release/kolt.kexe`
+  // break tarball assembly (root binary at `build/release/linuxX64/kolt.kexe`
   // would not exist after the build). This test pins both ends.
   @Test
   fun profileLiteralsAndDistScriptAreInSync() {
@@ -101,7 +101,7 @@ class DriftGuardsTest {
           "script to opt into the release profile."
       )
     }
-    val expectedRootKexe = "build/${Profile.Release.dirName}/kolt.kexe"
+    val expectedRootKexe = "build/${Profile.Release.dirName}/linuxX64/kolt.kexe"
     if (!text.contains(expectedRootKexe)) {
       fail(
         "scripts/assemble-dist.sh must reference the release-profile root binary " +

@@ -97,31 +97,31 @@ class RunnerTest {
   @Test
   fun nativeRunCommandExecutesKexeBinary() {
     val cmd = nativeRunCommand(testConfig(target = "linuxX64"))
-    assertEquals(listOf("build/debug/my-app.kexe"), cmd.args)
+    assertEquals(listOf("build/debug/linuxX64/my-app.kexe"), cmd.args)
   }
 
   @Test
   fun nativeRunCommandAppendsAppArgs() {
     val cmd = nativeRunCommand(testConfig(target = "linuxX64"), listOf("--port", "8080"))
-    assertEquals(listOf("build/debug/my-app.kexe", "--port", "8080"), cmd.args)
+    assertEquals(listOf("build/debug/linuxX64/my-app.kexe", "--port", "8080"), cmd.args)
   }
 
   @Test
   fun nativeRunCommandUsesProjectName() {
     val cmd = nativeRunCommand(testConfig(name = "hello", target = "linuxX64"))
-    assertEquals(listOf("build/debug/hello.kexe"), cmd.args)
+    assertEquals(listOf("build/debug/linuxX64/hello.kexe"), cmd.args)
   }
 
   @Test
   fun nativeTestRunCommandExecutesTestKexeBinary() {
     val cmd = nativeTestRunCommand(testConfig(target = "linuxX64"))
-    assertEquals(listOf("build/debug/my-app-test.kexe"), cmd.args)
+    assertEquals(listOf("build/debug/linuxX64/my-app-test.kexe"), cmd.args)
   }
 
   @Test
   fun nativeTestRunCommandUsesProjectName() {
     val cmd = nativeTestRunCommand(testConfig(name = "hello", target = "linuxX64"))
-    assertEquals(listOf("build/debug/hello-test.kexe"), cmd.args)
+    assertEquals(listOf("build/debug/linuxX64/hello-test.kexe"), cmd.args)
   }
 
   @Test
@@ -132,7 +132,11 @@ class RunnerTest {
         testArgs = listOf("--ktest_filter=MyTest.*", "--ktest_logger=SIMPLE"),
       )
     assertEquals(
-      listOf("build/debug/my-app-test.kexe", "--ktest_filter=MyTest.*", "--ktest_logger=SIMPLE"),
+      listOf(
+        "build/debug/linuxX64/my-app-test.kexe",
+        "--ktest_filter=MyTest.*",
+        "--ktest_logger=SIMPLE",
+      ),
       cmd.args,
     )
   }
@@ -182,13 +186,13 @@ class RunnerTest {
   fun nativeRunCommandUnderReleaseUsesReleaseKexePath() {
     val cmd = nativeRunCommand(testConfig(target = "linuxX64"), profile = Profile.Release)
 
-    assertEquals(listOf("build/release/my-app.kexe"), cmd.args)
+    assertEquals(listOf("build/release/linuxX64/my-app.kexe"), cmd.args)
   }
 
   @Test
   fun nativeTestRunCommandUnderReleaseUsesReleaseTestKexePath() {
     val cmd = nativeTestRunCommand(testConfig(target = "linuxX64"), profile = Profile.Release)
 
-    assertEquals(listOf("build/release/my-app-test.kexe"), cmd.args)
+    assertEquals(listOf("build/release/linuxX64/my-app-test.kexe"), cmd.args)
   }
 }

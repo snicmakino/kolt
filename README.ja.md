@@ -415,10 +415,10 @@ cd kolt
 kolt build
 ```
 
-バイナリは `build/debug/kolt.kexe` に生成されます。PATH 上のディレクトリにコピーしてください:
+バイナリは `build/debug/linuxX64/kolt.kexe` に生成されます。PATH 上のディレクトリにコピーしてください:
 
 ```sh
-cp build/debug/kolt.kexe ~/.local/bin/kolt
+cp build/debug/linuxX64/kolt.kexe ~/.local/bin/kolt
 ```
 
 ## Claude Code 連携

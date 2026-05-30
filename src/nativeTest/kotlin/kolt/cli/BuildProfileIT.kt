@@ -65,12 +65,14 @@ class BuildProfileIT {
     val releaseKexe = outputKexePath(nativeApp, Profile.Release)
     val debugJar = outputJarPath(jvmApp, Profile.Debug)
     val releaseJar = outputJarPath(jvmApp, Profile.Release)
-    val debugIc = nativeIcCacheDir(Profile.Debug)
-    val releaseIc = nativeIcCacheDir(Profile.Release)
+    val debugIc = nativeIcCacheDir(nativeApp, Profile.Debug)
+    val releaseIc = nativeIcCacheDir(nativeApp, Profile.Release)
 
     assertNotEquals(debugKexe, releaseKexe)
     assertNotEquals(debugJar, releaseJar)
     assertNotEquals(debugIc, releaseIc)
+    assertEquals("build/debug/linuxX64/.ic-cache", debugIc)
+    assertEquals("build/release/linuxX64/.ic-cache", releaseIc)
     assertTrue(debugKexe.contains("/${Profile.Debug.dirName}/"))
     assertTrue(releaseKexe.contains("/${Profile.Release.dirName}/"))
     assertTrue(debugIc.contains("/${Profile.Debug.dirName}/"))
@@ -221,9 +223,93 @@ class BuildProfileIT {
     )
   }
 
+  // Req 4.1 / 4.2 end-to-end (the load-bearing regression for this feature).
+  // Build a native linuxX64 fixture debug, then build --release (the OTHER
+  // profile), then build debug again with no source changes. The final debug
+  // build must report up-to-date and must NOT relink the kexe. Pre-2.3 the
+  // build state file lived at a single shared `build/.kolt-state.json` (no
+  // profile/target segment), so the intervening --release build overwrote
+  // debug's state and the third build wrongly re-linked. Now state files are
+  // per-(profile,target) under `build/<profile>/<target>/.kolt-state.json`,
+  // so the profiles no longer clobber each other's up-to-date judgement.
+  //
+  // Two independent observables are asserted: the kexe mtime is unchanged
+  // between the first and third debug builds, and the third build's stdout
+  // carries the `is up to date` line.
+  //
+  // Cross-target real-binary coexistence (macosArm64 / linuxArm64) cannot run
+  // from a linuxX64 dev host, so it is delegated to multi-OS CI; this test
+  // exercises the profile-alternation state isolation on linuxX64 only.
+  @Test
+  fun debugStaysUpToDateAcrossAReleaseBuildOnNative() {
+    if (!enabled()) return
+    val kolt = locateKoltKexe() ?: return
+    val fixture = createNativeFixtureProject("kolt-it-profile-native-alt-")
+    val debugKexe = "$fixture/build/debug/linuxX64/${NATIVE_FIXTURE_NAME}.kexe"
+    val script =
+      """
+            set -u
+            cd "$fixture"
+            "$kolt" build > b1.stdout 2> b1.stderr
+            echo $D? > b1.exit
+            stat -c %Y "$debugKexe" > b1.mtime 2> /dev/null || echo MISSING > b1.mtime
+            "$kolt" build --release > b2.stdout 2> b2.stderr
+            echo $D? > b2.exit
+            "$kolt" build > b3.stdout 2> b3.stderr
+            echo $D? > b3.exit
+            stat -c %Y "$debugKexe" > b3.mtime 2> /dev/null || echo MISSING > b3.mtime
+            """
+        .trimIndent()
+    runHarness(script)
+
+    val e1 = readExit(fixture, "b1.exit")
+    val e2 = readExit(fixture, "b2.exit")
+    val e3 = readExit(fixture, "b3.exit")
+    assertEquals(
+      0,
+      e1,
+      "kolt build (debug) must exit 0; stderr=${readOptional(fixture, "b1.stderr")}",
+    )
+    assertEquals(
+      0,
+      e2,
+      "kolt build --release must exit 0; stderr=${readOptional(fixture, "b2.stderr")}",
+    )
+    assertEquals(
+      0,
+      e3,
+      "kolt build (debug) again must exit 0; stderr=${readOptional(fixture, "b3.stderr")}",
+    )
+
+    assertTrue(fileExists(debugKexe), "debug kexe must exist after alternation: $debugKexe")
+
+    val mtime1 = readOptional(fixture, "b1.mtime")?.trim()
+    val mtime3 = readOptional(fixture, "b3.mtime")?.trim()
+    assertNotEquals("MISSING", mtime1, "first debug build must have produced the kexe")
+    assertEquals(
+      mtime1,
+      mtime3,
+      "debug kexe must not be re-linked by the third build — the intervening " +
+        "--release build must not clobber debug's up-to-date state " +
+        "(mtime before=$mtime1, after=$mtime3)",
+    )
+
+    val b3Stdout = readOptional(fixture, "b3.stdout") ?: ""
+    assertTrue(
+      b3Stdout.contains("is up to date"),
+      "third debug build must report up-to-date; stdout=$b3Stdout",
+    )
+  }
+
   private fun locateKoltKexe(): String? {
     val cwd = currentWorkingDir() ?: return null
-    val candidates = listOf("$cwd/build/debug/kolt.kexe", "$cwd/build/release/kolt.kexe")
+    val candidates =
+      listOf(
+        "$cwd/build/debug/linuxX64/kolt.kexe",
+        "$cwd/build/release/linuxX64/kolt.kexe",
+        "$cwd/build/debug/kolt.kexe",
+        "$cwd/build/release/kolt.kexe",
+      )
     val found = candidates.firstOrNull { fileExists(it) }
     if (found == null) {
       error(
@@ -237,6 +323,17 @@ class BuildProfileIT {
   private fun createFixtureProject(prefix: String): String {
     val dir = createTempDir(prefix)
     writeFileAsString("$dir/kolt.toml", FIXTURE_TOML).getOrElse { error("write kolt.toml: $it") }
+    val srcDir = "$dir/src"
+    executeCommand(listOf("mkdir", "-p", srcDir)).getOrElse { error("mkdir src: $it") }
+    writeFileAsString("$srcDir/Main.kt", FIXTURE_MAIN).getOrElse { error("write Main.kt: $it") }
+    return dir
+  }
+
+  private fun createNativeFixtureProject(prefix: String): String {
+    val dir = createTempDir(prefix)
+    writeFileAsString("$dir/kolt.toml", NATIVE_FIXTURE_TOML).getOrElse {
+      error("write kolt.toml: $it")
+    }
     val srcDir = "$dir/src"
     executeCommand(listOf("mkdir", "-p", srcDir)).getOrElse { error("mkdir src: $it") }
     writeFileAsString("$srcDir/Main.kt", FIXTURE_MAIN).getOrElse { error("write Main.kt: $it") }
@@ -311,6 +408,25 @@ class BuildProfileIT {
             [build]
             target = "jvm"
             jvm_target = "21"
+            main = "main"
+            sources = ["src"]
+            test_sources = []
+            """
+        .trimIndent()
+
+    private const val NATIVE_FIXTURE_NAME = "profile-native-it"
+
+    private val NATIVE_FIXTURE_TOML =
+      """
+            name = "$NATIVE_FIXTURE_NAME"
+            version = "0.0.1"
+            kind = "app"
+
+            [kotlin]
+            version = "2.3.20"
+
+            [build]
+            target = "linuxX64"
             main = "main"
             sources = ["src"]
             test_sources = []

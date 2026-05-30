@@ -8,6 +8,7 @@ import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
+import kolt.testConfig
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -103,16 +104,20 @@ class WipeNativeIcCacheTest {
     }
   }
 
+  private val config = testConfig(name = "wipe-app", target = "linuxX64")
+
   @Test
   fun wipingDebugLeavesReleaseUntouched() {
-    val debugDir = nativeIcCacheDir(Profile.Debug)
-    val releaseDir = nativeIcCacheDir(Profile.Release)
+    val debugDir = nativeIcCacheDir(config, Profile.Debug)
+    val releaseDir = nativeIcCacheDir(config, Profile.Release)
+    assertEquals("build/debug/linuxX64/.ic-cache", debugDir)
+    assertEquals("build/release/linuxX64/.ic-cache", releaseDir)
     ensureDirectoryRecursive(debugDir)
     ensureDirectoryRecursive(releaseDir)
     writeFileAsString("$debugDir/marker", "debug")
     writeFileAsString("$releaseDir/marker", "release")
 
-    val ok = wipeNativeIcCache(Profile.Debug)
+    val ok = wipeNativeIcCache(config, Profile.Debug)
 
     assertTrue(ok, "wipe must report success")
     assertFalse(fileExists(debugDir), "debug IC must be removed")
@@ -121,14 +126,14 @@ class WipeNativeIcCacheTest {
 
   @Test
   fun wipingReleaseLeavesDebugUntouched() {
-    val debugDir = nativeIcCacheDir(Profile.Debug)
-    val releaseDir = nativeIcCacheDir(Profile.Release)
+    val debugDir = nativeIcCacheDir(config, Profile.Debug)
+    val releaseDir = nativeIcCacheDir(config, Profile.Release)
     ensureDirectoryRecursive(debugDir)
     ensureDirectoryRecursive(releaseDir)
     writeFileAsString("$debugDir/marker", "debug")
     writeFileAsString("$releaseDir/marker", "release")
 
-    val ok = wipeNativeIcCache(Profile.Release)
+    val ok = wipeNativeIcCache(config, Profile.Release)
 
     assertTrue(ok)
     assertTrue(fileExists(debugDir))
@@ -137,7 +142,7 @@ class WipeNativeIcCacheTest {
 
   @Test
   fun wipingNonExistentCacheIsNoOpReturnsTrue() {
-    val ok = wipeNativeIcCache(Profile.Debug)
+    val ok = wipeNativeIcCache(config, Profile.Debug)
 
     assertTrue(ok, "missing cache must report success")
   }

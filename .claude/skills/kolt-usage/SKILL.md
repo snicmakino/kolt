@@ -123,12 +123,6 @@ Cross-target `kolt test` (e.g. `kolt test --target linuxArm64` on a linuxX64
 host) builds the test kexe but cannot execute it on the host; expect the run
 step to fail. Use `--target` for cross-build validation, not test execution.
 
-When `--target X` and `[build.targets.<host>]` are both present in the same
-local tree, `build/<profile>/` artifact paths are NOT partitioned by target
-yet (cinterop klibs are, the kexe is not). Run `kolt clean` between target
-switches if you alternate locally; otherwise the next build overwrites the
-previous target's binary. Tracked as a follow-up.
-
 ### Build Profiles
 
 kolt has a Cargo-style profile model: debug is the default, `--release`
@@ -136,15 +130,15 @@ is opt-in. Both profiles' artifacts coexist on disk so switching between
 them does not invalidate the other's incremental cache.
 
 ```sh
-kolt build                  # build/debug/<name>.kexe (or .jar)
-kolt build --release        # build/release/<name>.kexe (or .jar)
+kolt build                  # build/debug/<target>/<name>.kexe (or .jar)
+kolt build --release        # build/release/<target>/<name>.kexe (or .jar)
 kolt test --release         # release-profile test executable
 kolt run  --release         # run the release-profile artifact
 ```
 
 - **Native** (`target = "linuxX64"` etc.): debug omits `-opt` and adds
   `-g`; release adds `-opt` and omits `-g`. The project-local
-  incremental-compile cache lives at `build/<profile>/.ic-cache`, so
+  incremental-compile cache lives at `build/<profile>/<target>/.ic-cache`, so
   alternating profiles preserves both caches.
 - **JVM** (`target = "jvm"`): `--release` is a declared no-op for
   compile arg shape and for the daemon IC store at

@@ -1,11 +1,20 @@
 package kolt.build
 
+import kolt.config.KoltConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-internal const val BUILD_STATE_FILE = "$BUILD_DIR/.kolt-state.json"
+// Native state is partitioned per (profile, target) so a debug build and a
+// release build (or two targets) keep independent staleness records. JVM stays
+// at the legacy flat path.
+internal fun buildStateFile(config: KoltConfig, profile: Profile = Profile.Debug): String =
+  if (config.build.target == "jvm") {
+    "$BUILD_DIR/.kolt-state.json"
+  } else {
+    "${nativeTargetDir(config, profile)}/.kolt-state.json"
+  }
 
 @Serializable
 data class BuildState(

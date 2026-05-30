@@ -16,9 +16,17 @@ internal const val CLASSES_DIR = "$BUILD_DIR/classes"
 // Native IC cache. Wiped by `kolt clean` (it lives under BUILD_DIR).
 // Spike #160: touch/abi-neutral wall-time -30–39% at 25–50 files; cold
 // builds also speed up from konanc's IC strategy. Issue #168.
-internal fun nativeIcCacheDir(profile: Profile): String = "$BUILD_DIR/${profile.dirName}/.ic-cache"
+internal fun nativeIcCacheDir(config: KoltConfig, profile: Profile): String =
+  "${nativeTargetDir(config, profile)}/.ic-cache"
 
 private fun profileDir(profile: Profile): String = "$BUILD_DIR/${profile.dirName}"
+
+// Native artifacts/IC-cache/state are partitioned per (profile, target). The
+// segment is the raw `config.build.target` (camelCase, e.g. `linuxX64`) to match
+// cinterop output (`build/<target>/`) and CI paths — not `konanTargetGradleName`
+// (snake_case `linux_x64`, which is konanc's `-target` flag, not a dir segment).
+internal fun nativeTargetDir(config: KoltConfig, profile: Profile): String =
+  "${profileDir(profile)}/${config.build.target}"
 
 internal fun outputJarPath(config: KoltConfig, profile: Profile = Profile.Debug): String =
   "${profileDir(profile)}/${config.name}.jar"
@@ -68,20 +76,20 @@ private fun fileName(path: String): String {
 }
 
 internal fun outputKexePath(config: KoltConfig, profile: Profile = Profile.Debug): String =
-  "${profileDir(profile)}/${config.name}.kexe"
+  "${nativeTargetDir(config, profile)}/${config.name}.kexe"
 
 internal fun outputNativeTestKexePath(
   config: KoltConfig,
   profile: Profile = Profile.Debug,
-): String = "${profileDir(profile)}/${config.name}-test.kexe"
+): String = "${nativeTargetDir(config, profile)}/${config.name}-test.kexe"
 
 internal fun outputNativeKlibPath(config: KoltConfig, profile: Profile = Profile.Debug): String =
-  "${profileDir(profile)}/${config.name}-klib"
+  "${nativeTargetDir(config, profile)}/${config.name}-klib"
 
 internal fun outputNativeTestKlibPath(
   config: KoltConfig,
   profile: Profile = Profile.Debug,
-): String = "${profileDir(profile)}/${config.name}-test-klib"
+): String = "${nativeTargetDir(config, profile)}/${config.name}-test-klib"
 
 data class BuildCommand(val args: List<String>, val outputPath: String)
 
@@ -174,7 +182,7 @@ internal fun nativeLinkCommand(
   profile: Profile = Profile.Debug,
 ): BuildCommand {
   val outputPath = outputKexePath(config, profile)
-  val outputBase = "${profileDir(profile)}/${config.name}"
+  val outputBase = "${nativeTargetDir(config, profile)}/${config.name}"
   val klibPath = outputNativeKlibPath(config, profile)
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {
@@ -195,7 +203,7 @@ internal fun nativeLinkCommand(
     }
     add("-Xinclude=$klibPath")
     add("-Xenable-incremental-compilation")
-    add("-Xic-cache-dir=${nativeIcCacheDir(profile)}")
+    add("-Xic-cache-dir=${nativeIcCacheDir(config, profile)}")
     add("-o")
     add(outputBase)
   }
@@ -243,7 +251,7 @@ internal fun nativeTestLinkCommand(
   profile: Profile = Profile.Debug,
 ): BuildCommand {
   val outputPath = outputNativeTestKexePath(config, profile)
-  val outputBase = "${profileDir(profile)}/${config.name}-test"
+  val outputBase = "${nativeTargetDir(config, profile)}/${config.name}-test"
   val klibPath = outputNativeTestKlibPath(config, profile)
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {
