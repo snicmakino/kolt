@@ -13,6 +13,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.posix.O_CREAT
+import platform.posix.O_WRONLY
 import platform.posix.chmod
 import platform.posix.close
 import platform.posix.getpid
@@ -25,7 +27,7 @@ class SelfUpdaterLayoutTest {
   private fun tempHome(): String = "/tmp/kolt_selfupdate_layout_${getpid()}"
 
   private fun touch(path: String) {
-    val fd = open(path, 0x40 /* O_CREAT */ or 0x1 /* O_WRONLY */, 0b111100100u /* 0644 */)
+    val fd = open(path, O_CREAT or O_WRONLY, 0b111100100u /* 0644 */)
     if (fd < 0) fail("could not create $path")
     close(fd)
   }

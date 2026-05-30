@@ -99,23 +99,11 @@ object GithubReleasesFixture {
 
     val tarball = tarballName(version, arch)
     val tarballPath = "$workDir/$tarball"
-    val tarResult =
-      executeCommand(
-        listOf(
-          "tar",
-          "-C",
-          payloadDir,
-          "--sort=name",
-          "--mtime=@0",
-          "--owner=0",
-          "--group=0",
-          "--numeric-owner",
-          "--format=ustar",
-          "-czf",
-          tarballPath,
-          "bin",
-        )
-      )
+    // Only portable flags: macOS ships BSD tar, which lacks GNU's --sort/--mtime
+    // and spells ownership --uid/--gid. The .sha256 is recomputed from the
+    // produced tarball each run, so byte-determinism is not asserted — the
+    // GNU-only normalization flags are unnecessary here.
+    val tarResult = executeCommand(listOf("tar", "-C", payloadDir, "-czf", tarballPath, "bin"))
     if (tarResult.getError() != null) {
       fail("tar failed building $tarballPath: ${tarResult.getError()}")
     }
