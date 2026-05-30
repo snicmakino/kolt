@@ -1,5 +1,5 @@
 #!/bin/sh
-# kolt installer for Linux x64.
+# kolt installer for Linux x64 / arm64.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
