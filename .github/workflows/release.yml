@@ -165,14 +165,26 @@ jobs:
             -C "$BOOTSTRAP_DIR" --strip-components=1
           "$BOOTSTRAP_KOLT" --version
 
+      # Two-stage self-host (mirrors self-host-smoke job1 -> job2) so the
+      # release works while KOLT_BOOTSTRAP_TAG still trails #496. The #496
+      # layout partitions native artifacts under build/<profile>/<target>/,
+      # so assemble-dist.sh's ROOT_KEXE expects build/release/linuxX64/
+      # kolt.kexe. The v0.24.x bootstrap still emits the flat
+      # build/release/kolt.kexe and cannot satisfy that path directly, so:
+      #   Stage A: bootstrap builds HEAD once -> HEAD kexe at the bootstrap's
+      #            (flat) build/release/kolt.kexe.
+      #   Stage B: drive assemble-dist with the HEAD kexe so its internal
+      #            `kolt build --release` emits the partitioned layout
+      #            ROOT_KEXE reads.
       # assemble-dist.sh runs the 3 × kolt build --release internally and
-      # emits both the tarball and .sha256. The KOLT env var points the
-      # script at the prebuilt bootstrap kexe instead of its default
-      # `build/release/kolt.kexe` lookup.
+      # emits both the tarball and .sha256. Once KOLT_BOOTSTRAP_TAG is bumped
+      # to a release that already emits the partitioned layout, Stage A can be
+      # dropped and KOLT set back to "$BOOTSTRAP_KOLT" (#507).
       - name: Assemble linux-x64 tarball + sha256
         run: |
           set -euo pipefail
-          KOLT="$BOOTSTRAP_KOLT" \
+          "$BOOTSTRAP_KOLT" build --release
+          KOLT="$GITHUB_WORKSPACE/build/release/kolt.kexe" \
             ./scripts/assemble-dist.sh
 
       # Cross-compile kolt.kexe for linuxArm64 on this x64 runner.
