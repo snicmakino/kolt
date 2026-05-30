@@ -769,12 +769,8 @@ jobs:
           done
           echo "::notice::cinterop gate OK (3 klibs generated, no curl/archive.h not-found)"
 
-      # Defensive: verify the produced kexe responds to --version. This is
-      # continue-on-error on macos so an unrelated runtime gap (e.g. the
-      # SubprocessCompilerBackend /bin/true follow-up) cannot mask the
-      # cinterop gate above.
+      # Verify the produced kexe responds to --version.
       - name: Verify self-hosted binary
-        continue-on-error: true
         run: |
           set -euo pipefail
           version=$(./build/debug/macosArm64/kolt.kexe --version)

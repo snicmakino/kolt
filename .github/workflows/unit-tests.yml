@@ -430,13 +430,7 @@ jobs:
           }
           echo "::notice::cinterop gate OK (3 klibs generated, no curl/archive.h not-found, host-default notice present)"
 
-      # Wire IT steps and the daemon-jar canary are continue-on-error on
-      # macos: macos portability gaps unrelated to #494 (readSelfExe, the
-      # /bin/true Subprocess test, etc.) are tracked separately and should
-      # not mask the cinterop gate above. Once those follow-ups land, drop
-      # the continue-on-error markers.
       - name: Run isolated self-update wire test
-        continue-on-error: true
         run: |
           set -euo pipefail
           echo "::group::self-update wire IT"
@@ -446,7 +440,6 @@ jobs:
           echo "::endgroup::"
 
       - name: Run isolated publish wire tests
-        continue-on-error: true
         run: |
           set -euo pipefail
           echo "::group::publish wire IT"
@@ -456,7 +449,6 @@ jobs:
           echo "::endgroup::"
 
       - name: Run isolated Dokka javadoc wire test
-        continue-on-error: true
         run: |
           set -euo pipefail
           echo "::group::dokka javadoc wire IT"
@@ -470,7 +462,6 @@ jobs:
       # macos-native code here, so a real `kolt build` of the daemon subproject
       # is the only place a macos-specific daemon-spawn regression surfaces.
       - name: Verify daemon thin jar builds standalone
-        continue-on-error: true
         run: |
           set -euo pipefail
           cd kolt-jvm-compiler-daemon
