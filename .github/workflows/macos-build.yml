@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.24.0
+  KOLT_BOOTSTRAP_TAG: v0.25.0
   BOOTSTRAP_DIR: /tmp/kolt-bootstrap
   BOOTSTRAP_KOLT: /tmp/kolt-bootstrap/bin/kolt
 
@@ -146,5 +146,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kolt-macos-arm64-kexe
-          path: build/release/kolt.kexe
+          path: build/release/macosArm64/kolt.kexe
           retention-days: 7
