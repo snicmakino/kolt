@@ -13,7 +13,7 @@ Kotlin 向けの軽量ビルドツールです。TOML 設定ファイルのみ�
 
 ## インストール
 
-Linux x64 環境で最新リリースをインストール:
+Linux 環境 (x64 / arm64) で最新リリースをインストール:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
@@ -32,7 +32,12 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### サポート対象 platform
 
-初版は **linux-x64 のみ**。macOS は [#82](https://github.com/snicmakino/kolt/issues/82)、linuxArm64 は [#83](https://github.com/snicmakino/kolt/issues/83) で別 track。それ以外の platform は [ソースからビルド](#ソースからビルド) を参照。
+installer は **linux-x64** と **linux-arm64** に対応し、ホストのアーキテクチャで自動選択されます。
+
+- **linux-x64** — フル対応。
+- **linux-arm64** — JVM のみ。JetBrains が linux-aarch64 向けの Kotlin/Native コンパイラ (`konanc`) を配布していないため、linux-arm64 ホスト上では native target (`linuxArm64` 等) をコンパイルできません。`[build] target = "jvm"` のプロジェクトは build / test / run とも通常どおり動作します。配布される arm64 バイナリ自体は x64 上でクロスコンパイルしています。
+
+スクリプト経由の macOS インストールは [#82](https://github.com/snicmakino/kolt/issues/82) で track 中。それ以外の platform は [ソースからビルド](#ソースからビルド) を参照。
 
 ## クイックスタート
 

@@ -13,7 +13,7 @@ The tool itself starts instantly. Actual compilation delegates to `kotlinc` / `k
 
 ## Installation
 
-Install the latest release on Linux x64:
+Install the latest release on Linux (x64 or arm64):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
@@ -32,7 +32,12 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### Supported platforms
 
-The first release ships **linux-x64 only**. macOS support is tracked in [#82](https://github.com/snicmakino/kolt/issues/82); linuxArm64 in [#83](https://github.com/snicmakino/kolt/issues/83). For other platforms see [Building from source](#building-from-source).
+The installer supports **linux-x64** and **linux-arm64**, auto-selected by host architecture.
+
+- **linux-x64** — fully supported.
+- **linux-arm64** — JVM-only. JetBrains ships no Kotlin/Native compiler (`konanc`) for linux-aarch64, so native targets (`linuxArm64`, etc.) cannot be compiled on a linux-arm64 host; `[build] target = "jvm"` projects build, test, and run normally. The released arm64 binary is itself cross-compiled on x64.
+
+macOS install via the script is tracked in [#82](https://github.com/snicmakino/kolt/issues/82). For other platforms see [Building from source](#building-from-source).
 
 ## Quick Start
 
