@@ -301,52 +301,13 @@ jobs:
           path: dist/kolt-*-linux-x64/
           retention-days: 1
 
-      # Seed path only: when no macos bootstrap exists yet, warm the macos
-      # dep cache on this Linux runner (resolution is host-independent HTTP)
-      # and ship it to the macos job. Once KOLT_MACOS_BOOTSTRAP_TAG is set
-      # after the first macos release, this and the seed branch in the macos
-      # job become dead code and get removed.
-      - name: Resolve macosArm64 dependencies (seed path)
-        if: vars.KOLT_MACOS_BOOTSTRAP_TAG == ''
-        run: |
-          set -euo pipefail
-          cp kolt.toml kolt.toml.orig
-          trap 'mv kolt.toml.orig kolt.toml' EXIT
-          sed -i 's/^target = "linuxX64"/target = "macosArm64"/' kolt.toml
-          grep -q '^target = "macosArm64"' kolt.toml || {
-            echo "ERROR: failed to switch build target to macosArm64 in kolt.toml" >&2
-            exit 1
-          }
-          # cinterop fails on Linux (no macos_arm64 konan platform); that is
-          # the expected failure point — resolution completes before it,
-          # which is the cache we want.
-          "$BOOTSTRAP_KOLT" build --release || true
-          find "$HOME/.kolt/cache" -name '*-macosarm64-*.klib' | grep -q . || {
-            echo "ERROR: no macosArm64 dependency klibs in ~/.kolt/cache after resolve" >&2
-            exit 1
-          }
-
-      - name: Pack resolved macos cache (seed path)
-        if: vars.KOLT_MACOS_BOOTSTRAP_TAG == ''
-        run: tar -czf kolt-macos-cache.tar.gz -C "$HOME/.kolt" cache
-
-      - name: Upload resolved macos cache (seed path)
-        if: vars.KOLT_MACOS_BOOTSTRAP_TAG == ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-kolt-macos-cache
-          path: kolt-macos-cache.tar.gz
-          retention-days: 1
-
   build-macos-arm64:
     name: Build macOS arm64
     needs: release
     runs-on: macos-latest
     timeout-minutes: 30
     env:
-      # Drives the seed-vs-self-host branch below. Empty until the first
-      # macos release publishes a kolt-*-macos-arm64.tar.gz; after that, set
-      # the repo variable to that tag.
+      # The published macos-arm64 release used to self-host the next one.
       KOLT_MACOS_BOOTSTRAP_TAG: ${{ vars.KOLT_MACOS_BOOTSTRAP_TAG }}
     steps:
       - name: Checkout
@@ -367,27 +328,7 @@ jobs:
           name: release-linux-x64-dist
           path: dist/
 
-      # ---- Seed path (first macos release only) ----
-      - name: Download resolved macos cache (seed path)
-        if: env.KOLT_MACOS_BOOTSTRAP_TAG == ''
-        uses: actions/download-artifact@v4
-        with:
-          name: release-kolt-macos-cache
-
-      - name: Unpack resolved macos cache (seed path)
-        if: env.KOLT_MACOS_BOOTSTRAP_TAG == ''
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.kolt"
-          tar -xzf kolt-macos-cache.tar.gz -C "$HOME/.kolt"
-
-      - name: Seed macosArm64 kolt.kexe (seed path)
-        if: env.KOLT_MACOS_BOOTSTRAP_TAG == ''
-        run: ./scripts/macos-seed.sh
-
-      # ---- Self-host path (subsequent macos releases) ----
-      - name: Download macos bootstrap kolt (self-host path)
-        if: env.KOLT_MACOS_BOOTSTRAP_TAG != ''
+      - name: Download macos bootstrap kolt
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -402,15 +343,12 @@ jobs:
           echo "BOOTSTRAP_MACOS_KOLT=$BD/bin/kolt" >> "$GITHUB_ENV"
           "$BD/bin/kolt" --version
 
-      - name: Self-host build macosArm64 (self-host path)
-        if: env.KOLT_MACOS_BOOTSTRAP_TAG != ''
+      - name: Self-host build macosArm64
         run: |
           set -euo pipefail
-          # `kolt build` honors `[build] target` verbatim and does not apply
-          # the kolt-test host-default (Req 3.4 / 6.2 of #494), so on a macOS
-          # runner the override has to be explicit even with a v0.24.0+
-          # bootstrap. `--target macosArm64` is what the bootstrap-bump PR
-          # promised in lieu of the sed pin the previous bootstrap needed.
+          # `kolt build` honors `[build] target` verbatim (it does not apply
+          # the kolt-test host-default, #494 Req 3.4 / 6.2), so on a macOS
+          # runner the macosArm64 override must be explicit.
           "$BOOTSTRAP_MACOS_KOLT" build --release --target macosArm64
           file build/release/macosArm64/kolt.kexe
           file build/release/macosArm64/kolt.kexe | grep -q 'Mach-O.*arm64' || {
@@ -418,7 +356,6 @@ jobs:
             exit 1
           }
 
-      # ---- Common: assemble + publish ----
       - name: Assemble macos-arm64 tarball + sha256
         env:
           TAG: ${{ needs.release.outputs.tag }}
