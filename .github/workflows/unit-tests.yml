@@ -110,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
+          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -125,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
+          KOLT_PUBLISH_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -139,7 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
+          KOLT_DOKKA_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -270,7 +270,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/linuxArm64/kolt-test.kexe \
+          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -279,7 +279,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/linuxArm64/kolt-test.kexe \
+          KOLT_PUBLISH_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -288,7 +288,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/linuxArm64/kolt-test.kexe \
+          KOLT_DOKKA_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -465,7 +465,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
+          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -475,7 +475,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
+          KOLT_PUBLISH_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"
@@ -485,7 +485,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
+          KOLT_DOKKA_WIRE_IT=1 build/debug/kolt-test.kexe \
             '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
             --ktest_logger=SILENT
           echo "::endgroup::"

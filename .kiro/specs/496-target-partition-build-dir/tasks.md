@@ -39,7 +39,7 @@
   - _Boundary: State file paths_
   - _Depends: 1.1_
 
-- [x] 3. Integration: self-host 配布・CI・docs の lockstep 更新
+- [~] 3. Integration: self-host 配布・CI・docs の lockstep 更新  (3.1/3.4 done; 3.2/3.3 deferred — bootstrap 順序)
 - [x] 3.1 (P) 配布スクリプトとドリフトガードを新パスに整合する
   - `assemble-dist.sh` の `ROOT_KEXE` を `build/release/linuxX64/kolt.kexe` に。`$KOLT` 既定値（legacy ドライバ）は触らない。
   - `DriftGuardsTest` の `expectedRootKexe` を新リテラルに更新（assemble-dist と突き合わせ、linux で検証可能な範囲）。両者は同タスクで原子的に更新（ガードが dist リテラルを lock するため）。
@@ -48,14 +48,14 @@
   - _Boundary: Self-host lockstep_
   - _Depends: 2.1_
 
-- [x] 3.2 (P) macOS seed スクリプトを target partition する
+- [~] 3.2 (P) macOS seed スクリプトを target partition する  _(DEFERRED: bootstrap 順序、follow-up へ。flat に revert 済み)_
   - `macos-seed.sh` の `PROFILE_DIR="build/release"` を `PROFILE_DIR="build/release/$TARGET"`（`TARGET="macosArm64"` 定義済み）に 1 行変更。kexe/klib/`.ic-cache` は派生で追従。
   - 観測可能完了: スクリプトの出力 kexe/klib/IC パスが `build/release/macosArm64/…` を指す（diff 上で確認）。
   - _Requirements: 6.1_
   - _Boundary: Self-host lockstep_
   - _Depends: 2.1, 2.2_
 
-- [x] 3.3 (P) CI ワークフローのネイティブパスを per-OS target で更新する
+- [~] 3.3 (P) CI ワークフローのネイティブパスを per-OS target で更新する  _(DEFERRED: bootstrap 順序、follow-up へ。bootstrap 生成物参照を flat に revert 済み)_
   - `self-host-smoke.yml`: linux job の `build/debug/kolt.kexe` → `build/debug/linuxX64/kolt.kexe`、macOS job（:780、`--target macosArm64`）→ `build/debug/macosArm64/kolt.kexe`。
   - `release.yml`: linux x64 → `linuxX64`、arm64 cross-build（:232）→ `linuxArm64`、macos → `macosArm64`。`macos-build.yml`: → `build/release/macosArm64/kolt.kexe`。`unit-tests.yml`: `build/debug/kolt-test.kexe` → 各 job の実 target セグメント。
   - daemon thin jar（`KOLT_DAEMON_JAR` 等）・`runtime.classpath`・`smoke.jar` は jvm/fixture なので不変。
@@ -91,3 +91,4 @@
 ## Implementation Notes
 - 1.1: implementer 生成コードは `kolt fmt` 未適用で pre-commit の format check に落ちることがある。各 commit 前に `kolt fmt` を実行する（実装者にも fmt 実行を指示）。
 - 1.1: `kolt test` の up-to-date キャッシュで full suite が skip されることがある。強制実行は `build/debug/kolt-test.kexe` 直接実行か state file 削除。nativeTest の fork-deadlock は既知 transient、retry で解消。
+- 3.x: **self-host bootstrap 順序の発見（feature 検証時）** — CI は旧リリース(v0.24.0, flat path)の bootstrap kolt で HEAD をビルドするため、成果物は flat パスに出る。一方 HEAD kolt が自ら作る成果物（self-host-smoke job2 の assemble-dist 経路）は partitioned。不変条件: **現行 kolt が生成する成果物の参照 = partitioned（assemble-dist + DriftGuard、3.1 維持）／ bootstrap が生成する成果物の参照 = flat（unit-tests / self-host-smoke job1 / release.yml / macos-build / macos-seed、3.2/3.3 revert）**。残り（CI test-kexe / release.yml の per-OS partition + release.yml の assemble-dist driver を HEAD kexe 化）は **消費実装入り release が出て KOLT_BOOTSTRAP_TAG を bump した後の follow-up**。これにより本 PR は CI green、partition-release も v0.24.0 bootstrap で cut 可能（linux-x64 tarball の assemble-dist は partitioned のままだが job2 で検証済み・release.yml driver は follow-up で HEAD kexe 化）。

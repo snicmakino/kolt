@@ -32,7 +32,7 @@ KOTLIN_VERSION="$(awk '/^\[kotlin\]/{f=1;next} f&&/^version *=/{gsub(/[" ]/,"");
 
 TARGET="macosArm64"        # kolt.toml camelCase form (cinterop klib dir + cache suffix)
 KONAN_TARGET="macos_arm64" # konanc -target form (konanTargetGradleName)
-PROFILE_DIR="build/release/$TARGET"
+PROFILE_DIR="build/release"
 CACHE="${KOLT_CACHE:-$HOME/.kolt/cache}"
 
 # --- macOS konan distribution (host-specific: the transferred cache carries
