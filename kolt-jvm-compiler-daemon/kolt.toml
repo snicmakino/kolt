@@ -1,5 +1,5 @@
 name = "kolt-jvm-compiler-daemon"
-version = "0.24.0"
+version = "0.25.0"
 kind = "app"
 
 [kotlin]
