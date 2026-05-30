@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.24.0
+  KOLT_BOOTSTRAP_TAG: v0.25.0
   # Run the bootstrap kolt from inside the extracted release tree so
   # `DaemonJarResolver` can find `libexec/<daemon>/*.jar` siblings and
   # spawn the warm daemon. Copying the binary out (as the original
@@ -111,7 +111,7 @@ jobs:
       - name: Verify self-hosted binary
         run: |
           set -euo pipefail
-          version=$(./build/debug/kolt.kexe --version)
+          version=$(./build/debug/linuxX64/kolt.kexe --version)
           echo "$version"
           echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'
 
@@ -122,7 +122,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kolt-kexe
-          path: ./build/debug/kolt.kexe
+          path: ./build/debug/linuxX64/kolt.kexe
           if-no-files-found: error
           retention-days: 1
 
@@ -777,6 +777,6 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          version=$(./build/debug/kolt.kexe --version)
+          version=$(./build/debug/macosArm64/kolt.kexe --version)
           echo "$version"
           echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'

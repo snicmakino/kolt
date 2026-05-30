@@ -31,7 +31,7 @@ permissions:
   contents: write
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.24.0
+  KOLT_BOOTSTRAP_TAG: v0.25.0
   # Run the bootstrap kolt from inside the extracted release tree so
   # `DaemonJarResolver` can find `libexec/<daemon>/*.jar` siblings and
   # spawn the warm daemon. Copying the binary out (as the original
@@ -165,27 +165,15 @@ jobs:
             -C "$BOOTSTRAP_DIR" --strip-components=1
           "$BOOTSTRAP_KOLT" --version
 
-      # Two-stage self-host (mirrors self-host-smoke job1 -> job2) so the
-      # release works while KOLT_BOOTSTRAP_TAG still trails #496. The #496
-      # layout partitions native artifacts under build/<profile>/<target>/,
-      # so assemble-dist.sh's ROOT_KEXE expects build/release/linuxX64/
-      # kolt.kexe. The v0.24.x bootstrap still emits the flat
-      # build/release/kolt.kexe and cannot satisfy that path directly, so:
-      #   Stage A: bootstrap builds HEAD once -> HEAD kexe at the bootstrap's
-      #            (flat) build/release/kolt.kexe.
-      #   Stage B: drive assemble-dist with the HEAD kexe so its internal
-      #            `kolt build --release` emits the partitioned layout
-      #            ROOT_KEXE reads.
-      # assemble-dist.sh runs the 3 × kolt build --release internally and
-      # emits both the tarball and .sha256. Once KOLT_BOOTSTRAP_TAG is bumped
-      # to a release that already emits the partitioned layout, Stage A can be
-      # dropped and KOLT set back to "$BOOTSTRAP_KOLT" (#507).
+      # The pinned bootstrap already emits the #496 partitioned layout
+      # (build/<profile>/<target>/), so assemble-dist.sh's ROOT_KEXE at
+      # build/release/linuxX64/kolt.kexe is satisfied by driving assemble-dist
+      # with the bootstrap directly. It runs the 3 × kolt build --release
+      # internally and emits both the tarball and .sha256.
       - name: Assemble linux-x64 tarball + sha256
         run: |
           set -euo pipefail
-          "$BOOTSTRAP_KOLT" build --release
-          KOLT="$GITHUB_WORKSPACE/build/release/kolt.kexe" \
-            ./scripts/assemble-dist.sh
+          KOLT="$BOOTSTRAP_KOLT" ./scripts/assemble-dist.sh
 
       # Cross-compile kolt.kexe for linuxArm64 on this x64 runner.
       # Requires arm64 dev libraries for cinterop (libcurl + libarchive).
@@ -232,16 +220,12 @@ jobs:
             echo "ERROR: failed to switch build target to linuxArm64 in kolt.toml" >&2
             exit 1
           }
-          # Wipe the x64 build/ before cross-compiling. The bootstrap kolt's
-          # cinterop up-to-date stamp keys on def mtime + Kotlin version but NOT
-          # the build target, so a target switch reuses the stale x64 cinterop
-          # klib and the arm64 link fails with `KLIB resolver: Could not find
-          # build/libcurl.klib`. Forcing a clean build re-runs cinterop for
-          # linux_arm64. Drop this once a bootstrap carrying the #473 fix
-          # (target-aware cinterop) is pinned.
-          rm -rf build
+          # The pinned bootstrap carries #473 (target-aware cinterop) and #496
+          # (target-partitioned paths), so the target switch re-runs cinterop
+          # for linux_arm64 and emits build/release/linuxArm64/kolt.kexe
+          # without clobbering the x64 dist assembled above.
           "$BOOTSTRAP_KOLT" build --release
-          cp build/release/kolt.kexe /tmp/kolt-arm64.kexe
+          cp build/release/linuxArm64/kolt.kexe /tmp/kolt-arm64.kexe
           # The smoke job runs on x64 and cannot execute an arm64 binary, so this
           # ELF-arch assertion is the only pre-publish gate that the artifact is
           # actually aarch64.
@@ -428,9 +412,9 @@ jobs:
           # bootstrap. `--target macosArm64` is what the bootstrap-bump PR
           # promised in lieu of the sed pin the previous bootstrap needed.
           "$BOOTSTRAP_MACOS_KOLT" build --release --target macosArm64
-          file build/release/kolt.kexe
-          file build/release/kolt.kexe | grep -q 'Mach-O.*arm64' || {
-            echo "ERROR: expected a Mach-O arm64 binary at build/release/kolt.kexe" >&2
+          file build/release/macosArm64/kolt.kexe
+          file build/release/macosArm64/kolt.kexe | grep -q 'Mach-O.*arm64' || {
+            echo "ERROR: expected a Mach-O arm64 binary at build/release/macosArm64/kolt.kexe" >&2
             exit 1
           }
 
@@ -444,7 +428,7 @@ jobs:
           X64_DIST="dist/kolt-${VERSION}-linux-x64"
           MACOS_DIST="dist/kolt-${VERSION}-macos-arm64"
           cp -r "$X64_DIST" "$MACOS_DIST"
-          cp build/release/kolt.kexe "$MACOS_DIST/bin/kolt"
+          cp build/release/macosArm64/kolt.kexe "$MACOS_DIST/bin/kolt"
           chmod +x "$MACOS_DIST/bin/kolt"
           MACOS_TARBALL="dist/kolt-${VERSION}-macos-arm64.tar.gz"
           tar czf "$MACOS_TARBALL" -C dist "kolt-${VERSION}-macos-arm64"
