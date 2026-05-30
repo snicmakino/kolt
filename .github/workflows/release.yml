@@ -413,3 +413,36 @@ jobs:
             exit 1
           fi
           echo "Smoke OK"
+
+  smoke-macos:
+    name: Smoke (macOS arm64)
+    # Needs build-macos-arm64, not just release: the macos asset is appended to
+    # the Release by that job, so install.sh would 404 until it has run.
+    needs: [release, build-macos-arm64]
+    if: github.event_name == 'push' || !inputs.dry_run
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      # Mirrors the linux smoke job on an Apple Silicon runner: real curl|sh
+      # exercises install.sh's Darwin/arm64 branch end-to-end (the unit suite
+      # only mocks uname). HOME is set inside the step because exports do not
+      # propagate across steps.
+      - name: Install via curl|sh and verify
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          TEST_HOME=$(mktemp -d)
+          export HOME="$TEST_HOME"
+          echo "Using isolated HOME: $HOME"
+
+          curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
+
+          VERSION="${TAG#v}"
+          OUTPUT=$("$HOME/.local/bin/kolt" --version)
+          echo "kolt --version output: $OUTPUT"
+          if [ "$OUTPUT" != "kolt $VERSION" ]; then
+            echo "Smoke failed: expected 'kolt $VERSION', got '$OUTPUT'" >&2
+            exit 1
+          fi
+          echo "Smoke OK"
