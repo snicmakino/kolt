@@ -19,7 +19,7 @@
   - darwinMain actual は現行直呼びコードの逐語移植であることをレビューで確認する（macOS 実行検証は既存 CI の所掌）
   - 完了条件: 新規 PlatformFsTest が green、posix actual の挙動が既存直呼びと同一（移植であって書き換えでない）
   - _Requirements: 3.1, 3.3_
-- [ ] 2.2 common コードの fs 直呼びを PlatformFs seam に乗り換える
+- [x] 2.2 common コードの fs 直呼びを PlatformFs seam に乗り換える
   - FileSystem の mkdir / lstat、Symlink のアトミック置換フロー、SelfUpdater の symlink 先解決を seam 経由に置換する（tmp 作成 → 置換 → 失敗時 unlink の共通フローは common に残す）
   - 完了条件: 既存フルスイートが green、nativeMain に symlink / readlink / lstat / S_IFLNK / 2 引数 mkdir の直接参照が grep で残らない
   - _Requirements: 3.1, 3.3, 6.1_

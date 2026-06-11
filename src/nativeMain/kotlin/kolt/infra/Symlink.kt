@@ -6,8 +6,6 @@ import com.github.michaelbull.result.Result
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.posix.errno
 import platform.posix.getpid
-import platform.posix.rename
-import platform.posix.symlink
 import platform.posix.unlink
 
 sealed interface SymlinkError {
@@ -24,10 +22,10 @@ sealed interface SymlinkError {
 @OptIn(ExperimentalForeignApi::class)
 fun replaceSymlinkAtomically(linkPath: String, newTarget: String): Result<Unit, SymlinkError> {
   val tmp = "$linkPath.tmp.${getpid()}"
-  if (symlink(newTarget, tmp) != 0) {
+  if (createSymlinkOrCopy(newTarget, tmp) != 0) {
     return Err(SymlinkError.CreateFailed(tmp = tmp, errno = errno))
   }
-  if (rename(tmp, linkPath) != 0) {
+  if (renameReplacing(tmp, linkPath) != 0) {
     val e = errno
     unlink(tmp)
     return Err(SymlinkError.RenameFailed(link = linkPath, errno = e))

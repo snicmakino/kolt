@@ -62,7 +62,7 @@ fun canWrite(path: String): Boolean {
 @OptIn(ExperimentalForeignApi::class)
 fun ensureDirectory(path: String): Result<Unit, MkdirFailed> {
   if (fileExists(path)) return Ok(Unit)
-  return if (mkdir(path, 0b111111101u) == 0) { // 0755
+  return if (mkdirCompat(path, 0b111111101u) == 0) { // 0755
     Ok(Unit)
   } else {
     Err(MkdirFailed(path))
@@ -107,7 +107,7 @@ fun ensureDirectoryRecursive(path: String): Result<Unit, MkdirFailed> {
         current.isEmpty() -> part
         else -> "$current/$part"
       }
-    if (mkdir(current, 0b111111101u) != 0 && errno != EEXIST) {
+    if (mkdirCompat(current, 0b111111101u) != 0 && errno != EEXIST) {
       return Err(MkdirFailed(current))
     }
   }
@@ -148,7 +148,7 @@ fun removeDirectoryRecursive(path: String): Result<Unit, RemoveFailed> {
 fun isDirectory(path: String): Boolean {
   memScoped {
     val statBuf = alloc<stat>()
-    if (lstat(path, statBuf.ptr) != 0) return false
+    if (lstatCompat(path, statBuf.ptr) != 0) return false
     return (statBuf.st_mode.toInt() and S_IFMT) == S_IFDIR
   }
 }
@@ -191,7 +191,7 @@ fun directorySize(path: String): Long {
       } else {
         memScoped {
           val statBuf = alloc<stat>()
-          if (lstat(child, statBuf.ptr) == 0) {
+          if (lstatCompat(child, statBuf.ptr) == 0) {
             total += statBuf.st_size
           }
         }
