@@ -23,6 +23,12 @@
   - FileSystem の mkdir / lstat、Symlink のアトミック置換フロー、SelfUpdater の symlink 先解決を seam 経由に置換する（tmp 作成 → 置換 → 失敗時 unlink の共通フローは common に残す）
   - 完了条件: 既存フルスイートが green、nativeMain に symlink / readlink / lstat / S_IFLNK / 2 引数 mkdir の直接参照が grep で残らない
   - _Requirements: 3.1, 3.3, 6.1_
+- [x] 2.3 process-liveness seam（kill 列挙漏れの補完）
+  - design 追記の `isProcessDead(pid): Boolean` expect を宣言し、linux/darwin actual を現行 SelfUpdater の `kill(pid, 0)` + `ESRCH` ロジックから移植、SelfUpdater の `isProcessDead` 私製実装を seam 利用に置換、mingw actual（`OpenProcess` ベース、コンパイル成立優先）を追加する
+  - テストファースト: linux で「存在しない pid は dead=true」「自プロセス pid は dead=false（生存）」（design の保守的セマンティクスを固定）
+  - 完了条件: フルスイート green、nativeMain に `kill` の直接参照が残らない、ハーネス再実行で SelfUpdater.kt の `kill` 起因フロントエンドエラーが消える（SelfUpdater.kt 残エラーは uname クラスタ=task 3 のみ）
+  - _Requirements: 3.1, 7.1_
+  - _Boundary: process-liveness seam（nativeMain/linuxMain/darwinMain/mingwMain + SelfUpdater 改修）_
 
 - [ ] 3. host 検出のプラットフォーム seam（HostUname）
   - sysname / machine の組を返す expect を宣言し、linux / darwin actual を現行 utsname 呼びから移植、SelfUpdater / ToolchainManager / InfoCommand の 3 callsite を乗り換える（uname 失敗時の callsite 別フォールバック挙動は不変に保つ）

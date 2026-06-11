@@ -14,6 +14,7 @@ import kolt.infra.downloadFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.extractArchive
 import kolt.infra.fileExists
+import kolt.infra.isProcessDead
 import kolt.infra.listSubdirectories
 import kolt.infra.readFileAsString
 import kolt.infra.readSelfExe
@@ -26,10 +27,7 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
-import platform.posix.ESRCH
-import platform.posix.errno
 import platform.posix.getpid
-import platform.posix.kill
 import platform.posix.rename
 import platform.posix.uname
 import platform.posix.utsname
@@ -262,15 +260,6 @@ class SelfUpdater(
       if (!isProcessDead(pid)) continue
       removeDirectoryRecursive("$shareRoot/$name")
     }
-  }
-
-  // ESRCH means no process bears this pid → safe to reclaim. A 0 return (alive)
-  // or EPERM (exists but signalling is denied) both mean "do not touch"; any
-  // other errno is treated conservatively as still-present.
-  @OptIn(ExperimentalForeignApi::class)
-  private fun isProcessDead(pid: Int): Boolean {
-    if (kill(pid, 0) == 0) return false
-    return errno == ESRCH
   }
 
   // Standard `sha256sum` format: `<64-hex>  <filename>`. Take the first

@@ -25,7 +25,8 @@
 ### This Spec Owns
 - `src/mingwMain/kotlin` leaf source set の新設と `kolt.toml` の `[build.targets.mingwX64]` 配線
 - 既存 4 expect（`readSelfExe` / `statMtimeSeconds` / `flock` / `createFileWatcher`+`watchLimitHint`）の mingwX64 actual
-- 新設する expect seam の契約: `hostUname` / `mkdirCompat` / `lstatCompat` / `readSymlinkOrNull` / `createSymlinkOrCopy` / `renameReplacing`、および common 定数化する `LOCK_EX` / `LOCK_NB` / `LOCK_UN`
+- 新設する expect seam の契約: `hostUname` / `mkdirCompat` / `lstatCompat` / `readSymlinkOrNull` / `createSymlinkOrCopy` / `renameReplacing` / `isProcessDead`、および common 定数化する `LOCK_EX` / `LOCK_NB` / `LOCK_UN`
+  - `isProcessDead(pid)` は設計初版の列挙漏れを補う追加 seam（実装時に判明）。SelfUpdater の `.staging-<pid>/` debris 掃除が `kill(pid, 0)` + `ESRCH` 判定で生存確認しており、mingw に `kill` が無いため R3.1/R7.1（SelfUpdater.kt の mingw クリーン）を満たすには seam 化が必須。意味論: `true` = この pid のプロセスは存在しない（debris 回収可）/ `false` = 生存・権限不明・errno 不明（保守的に触らない）。linux/darwin actual は現行 `kill(pid,0)`/`ESRCH` ロジックの移植。mingw actual は `OpenProcess` ベース（コンパイル成立優先、runtime 検証は #531）。
 - common コードの型幅適合（`.convert()` / `.toLong()` イディオム）
 - mingwX64 フロントエンド検証ハーネス `spike/mingw-frontend/`
 
