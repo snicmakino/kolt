@@ -13,7 +13,7 @@
   - _Requirements: 1.1, 1.2_
 
 - [ ] 2. fs 操作のプラットフォーム seam（PlatformFs）
-- [ ] 2.1 PlatformFs の expect 契約と posix 側 actual をテストファーストで実装する
+- [x] 2.1 PlatformFs の expect 契約と posix 側 actual をテストファーストで実装する
   - design の Service Interface どおり 5 操作（mkdir 互換 / lstat 互換 / symlink 先解決 / symlink-or-copy 作成 / 置換 rename）の expect を宣言し、linuxMain / darwinMain の actual を現行 common コードの直呼びから移植する
   - 先に linux 単体テストを書く: dangling symlink で lstat 互換が成功する / symlink 先解決が target を返し通常ファイルで null を返す / linux では実 symlink が作られる（copy にならない）/ 宛先が存在しても置換 rename が成功する（design Testing Strategy の固有リグレッション 4 件）
   - darwinMain actual は現行直呼びコードの逐語移植であることをレビューで確認する（macOS 実行検証は既存 CI の所掌）
