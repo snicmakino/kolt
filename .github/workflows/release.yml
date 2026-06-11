@@ -493,6 +493,13 @@ jobs:
           grep -q "version \"${VERSION}\"" Formula/kolt.rb
           grep -q "sha256 \"${SHA256}\"" Formula/kolt.rb
 
+          # A re-run after a successful bump produces no diff; succeed
+          # instead of letting `git commit` fail on an empty commit.
+          if git diff --quiet; then
+            echo "formula already at ${VERSION}, nothing to push"
+            exit 0
+          fi
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git commit -am "kolt ${VERSION}"
