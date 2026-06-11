@@ -443,7 +443,7 @@ fun homeDirectory(): Result<String, HomeNotFound> {
 @OptIn(ExperimentalForeignApi::class)
 fun currentWorkingDirectory(): String? = memScoped {
   val buf = allocArray<ByteVar>(PATH_MAX)
-  getcwd(buf, PATH_MAX.toULong())?.toKString()
+  getcwd(buf, PATH_MAX.convert())?.toKString()
 }
 
 // Does not resolve `..`, `.`, or symlinks — purely prepends cwd.
@@ -456,5 +456,5 @@ fun absolutise(path: String, cwd: String): String {
 @OptIn(ExperimentalForeignApi::class)
 fun eprintln(msg: String) {
   val bytes = (msg + "\n").encodeToByteArray()
-  bytes.usePinned { pinned -> write(STDERR_FILENO, pinned.addressOf(0), bytes.size.toULong()) }
+  bytes.usePinned { pinned -> write(STDERR_FILENO, pinned.addressOf(0), bytes.size.convert()) }
 }

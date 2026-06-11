@@ -44,7 +44,7 @@
   - _Requirements: 5.1, 5.2_
   - _Boundary: Flock protocol_
 
-- [ ] 5. 型幅・シグネチャ差異の callsite 適合
+- [x] 5. 型幅・シグネチャ差異の callsite 適合
   - getcwd / write のサイズ引数と st_size 消費箇所を `.convert()` / `.toLong()` イディオムに統一する（FileSystem / InitCommand / InfoCommand / Uploader）
   - 完了条件: linuxX64 フルスイートが green、ハーネス再実行で対象ファイルの型幅起因エラーが消えている
   - _Requirements: 6.1, 6.2_

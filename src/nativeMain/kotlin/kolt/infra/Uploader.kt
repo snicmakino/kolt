@@ -162,7 +162,7 @@ fun uploadFile(
 @OptIn(ExperimentalForeignApi::class)
 private fun fileSizeOrNull(path: String): Long? = memScoped {
   val st = alloc<stat>()
-  if (stat(path, st.ptr) != 0) null else st.st_size
+  if (stat(path, st.ptr) != 0) null else st.st_size.toLong()
 }
 
 // Growable byte sink for the response body. libcurl may invoke the write
