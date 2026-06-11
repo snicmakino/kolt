@@ -25,6 +25,14 @@ The installer fetches the matching tarball from GitHub Releases, verifies its SH
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+On macOS (Apple Silicon), [Homebrew](https://brew.sh) is an alternative:
+
+```sh
+brew install snicmakino/kolt/kolt
+```
+
+The formula in [snicmakino/homebrew-kolt](https://github.com/snicmakino/homebrew-kolt) is bumped automatically on each release.
+
 ### Environment variables
 
 - `KOLT_VERSION=<v>` — install a specific version instead of the latest stable.

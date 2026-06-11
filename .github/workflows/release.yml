@@ -446,3 +446,54 @@ jobs:
             exit 1
           fi
           echo "Smoke OK"
+
+  # Bump the formula in snicmakino/homebrew-kolt to the just-published
+  # release. Gated on both smoke jobs: a release that fails install
+  # verification must not propagate to brew users. Prerelease tags
+  # (v*-rc.*, v*-beta.*) stay off the tap — brew has no prerelease
+  # channel, so the formula always tracks the latest stable.
+  homebrew-tap:
+    name: Bump Homebrew formula
+    needs: [release, smoke, smoke-macos]
+    if: (github.event_name == 'push' || !inputs.dry_run) && !contains(needs.release.outputs.tag, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Update formula in snicmakino/homebrew-kolt
+        env:
+          # PAT with push access to snicmakino/homebrew-kolt; the workflow's
+          # own GITHUB_TOKEN is scoped to this repo and cannot push there.
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "HOMEBREW_TAP_TOKEN secret is not set (needs push access to snicmakino/homebrew-kolt)" >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          # Read the published asset's .sha256 rather than rebuilding the
+          # hash locally, so the formula matches exactly what install.sh
+          # users verify against.
+          SHA256=$(gh release download "$TAG" --repo snicmakino/kolt \
+            --pattern "kolt-${VERSION}-macos-arm64.tar.gz.sha256" --output - | awk '{print $1}')
+          if [ -z "$SHA256" ]; then
+            echo "failed to read sha256 from release asset" >&2
+            exit 1
+          fi
+
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/snicmakino/homebrew-kolt.git" tap
+          cd tap
+          sed -i -E "s|^  url \".*\"$|  url \"https://github.com/snicmakino/kolt/releases/download/${TAG}/kolt-${VERSION}-macos-arm64.tar.gz\"|" Formula/kolt.rb
+          sed -i -E "s|^  version \".*\"$|  version \"${VERSION}\"|" Formula/kolt.rb
+          sed -i -E "s|^  sha256 \".*\"$|  sha256 \"${SHA256}\"|" Formula/kolt.rb
+          # Fail loud if any substitution did not take (e.g. the formula
+          # was reformatted): a half-bumped formula must not be pushed.
+          grep -q "download/${TAG}/" Formula/kolt.rb
+          grep -q "version \"${VERSION}\"" Formula/kolt.rb
+          grep -q "sha256 \"${SHA256}\"" Formula/kolt.rb
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -am "kolt ${VERSION}"
+          git push
