@@ -14,6 +14,7 @@ import kolt.infra.downloadFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.extractArchive
 import kolt.infra.fileExists
+import kolt.infra.hostUname
 import kolt.infra.isProcessDead
 import kolt.infra.listSubdirectories
 import kolt.infra.readFileAsString
@@ -23,24 +24,8 @@ import kolt.infra.removeDirectoryRecursive
 import kolt.infra.replaceSymlinkAtomically
 import kolt.resolve.compareVersions
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.toKString
 import platform.posix.getpid
 import platform.posix.rename
-import platform.posix.uname
-import platform.posix.utsname
-
-// Single source of truth for the (sysname, machine) pair the platform gate
-// checks. Defaults to `uname(2)`; the seam exists so tests can drive any
-// platform branch without running on the real hardware.
-@OptIn(ExperimentalForeignApi::class)
-private fun hostUname(): Pair<String, String> = memScoped {
-  val buf = alloc<utsname>()
-  if (uname(buf.ptr) != 0) return@memScoped "unknown" to "unknown"
-  buf.sysname.toKString() to buf.machine.toKString()
-}
 
 // Maps (sysname, machine) to the kolt release platform label, or null if the
 // host is unsupported. `amd64` is accepted as an alias for `x86_64` because
@@ -78,7 +63,9 @@ class SelfUpdater(
   private val downloader: Downloader = Downloader(::downloadFile),
   private val replaceSymlink: (String, String) -> Result<Unit, SymlinkError> =
     ::replaceSymlinkAtomically,
-  private val uname: () -> Pair<String, String> = ::hostUname,
+  private val uname: () -> Pair<String, String> = {
+    hostUname()?.let { it.sysname to it.machine } ?: ("unknown" to "unknown")
+  },
   private val out: (String) -> Unit = ::println,
   // Seam mirroring GithubReleasesClient.fetchLatest's own `url` default so
   // loopback-server tests can drive check() without a real GitHub round-trip.

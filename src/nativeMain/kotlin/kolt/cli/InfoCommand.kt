@@ -19,19 +19,14 @@ import kolt.infra.eprintln
 import kolt.infra.fileExists
 import kolt.infra.formatBytes
 import kolt.infra.homeDirectory
+import kolt.infra.hostUname
 import kolt.infra.output.eprintError
 import kolt.infra.readFileAsString
 import kolt.infra.readSelfExe
 import kolt.resolve.compareVersions
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.toKString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import platform.posix.uname
-import platform.posix.utsname
 
 internal data class HomeBreakdown(
   val cacheBytes: Long,
@@ -386,13 +381,9 @@ internal fun loadProjectForInfo(): ProjectLoad {
   return ProjectLoad.Loaded(config)
 }
 
-@OptIn(ExperimentalForeignApi::class)
-private fun hostString(): String = memScoped {
-  val buf = alloc<utsname>()
-  if (uname(buf.ptr) != 0) return@memScoped "unknown"
-  val sysname = buf.sysname.toKString().lowercase()
-  val machine = buf.machine.toKString()
-  "$sysname-$machine"
+private fun hostString(): String {
+  val host = hostUname() ?: return "unknown"
+  return "${host.sysname.lowercase()}-${host.machine}"
 }
 
 // `kolt info --format=json` schema. Consumed by editors / IDEs / CI, so the

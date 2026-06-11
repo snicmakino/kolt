@@ -30,7 +30,7 @@
   - _Requirements: 3.1, 7.1_
   - _Boundary: process-liveness seam（nativeMain/linuxMain/darwinMain/mingwMain + SelfUpdater 改修）_
 
-- [ ] 3. host 検出のプラットフォーム seam（HostUname）
+- [x] 3. host 検出のプラットフォーム seam（HostUname）
   - sysname / machine の組を返す expect を宣言し、linux / darwin actual を現行 utsname 呼びから移植、SelfUpdater / ToolchainManager / InfoCommand の 3 callsite を乗り換える（uname 失敗時の callsite 別フォールバック挙動は不変に保つ）
   - konanc ホスト OS マッピングに Windows ケースを追加する
   - テストファースト: linux で sysname == "Linux" かつ machine 非空 / Windows 入力のマッピングが "windows" を返す
