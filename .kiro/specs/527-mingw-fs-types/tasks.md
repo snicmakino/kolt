@@ -50,7 +50,7 @@
   - _Requirements: 6.1, 6.2_
 
 - [ ] 6. mingwMain actuals
-- [ ] 6.1 (P) 小型 actual 群（自己実行パス / mtime / host 識別 / fs 操作）
+- [x] 6.1 (P) 小型 actual 群（自己実行パス / mtime / host 識別 / fs 操作）
   - readSelfExe は GetModuleFileNameW（バッファ拡大リトライ付き）、statMtimeSeconds は st_mtime、hostUname は ("Windows", "x86_64") 固定、PlatformFs 5 操作は design の実装方針（CreateSymbolicLinkW → CopyFileW フォールバック、MoveFileExW 置換、lstat → stat 委譲、symlink 先解決は null）に従う
   - 既存 expect のシグネチャ・エラー型は変更しない
   - 完了条件: ハーネス再実行で、readSelfExe / statMtimeSeconds / hostUname / PlatformFs の各 expect に対する actual 欠落エラーが消える（対象ファイルの残エラー 0 の判定は task 7 が所有）
