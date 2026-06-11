@@ -1,0 +1,59 @@
+diff --git a/src/nativeInterop/cinterop/libarchive.def b/src/nativeInterop/cinterop/libarchive.def
+index ba8ca53..0000000 100644
+--- a/src/nativeInterop/cinterop/libarchive.def
++++ b/src/nativeInterop/cinterop/libarchive.def
+@@ -9,3 +9,6 @@ compilerOpts.macos_arm64 = -I/opt/homebrew/opt/libarchive/include
+ linkerOpts.macos_arm64 = -L/opt/homebrew/opt/libarchive/lib -larchive
+ compilerOpts.macos_x64 = -I/usr/local/opt/libarchive/include
+ linkerOpts.macos_x64 = -L/usr/local/opt/libarchive/lib -larchive
++# Frontend harness only (#527): headers from libarchive source tarball; link is out of scope (#529).
++compilerOpts.mingw_x64 = -Ispike/mingw-frontend/include
++linkerOpts.mingw_x64 = -larchive
+diff --git a/src/nativeInterop/cinterop/libcurl.def b/src/nativeInterop/cinterop/libcurl.def
+index 835ff08..0000000 100644
+--- a/src/nativeInterop/cinterop/libcurl.def
++++ b/src/nativeInterop/cinterop/libcurl.def
+@@ -9,3 +9,6 @@ compilerOpts.macos_arm64 = -I/opt/homebrew/opt/curl/include
+ linkerOpts.macos_arm64 = -L/opt/homebrew/opt/curl/lib -lcurl
+ compilerOpts.macos_x64 = -I/usr/local/opt/curl/include
+ linkerOpts.macos_x64 = -L/usr/local/opt/curl/lib -lcurl
++# Frontend harness only (#527): headers from curl source tarball; link is out of scope (#529).
++compilerOpts.mingw_x64 = -Ispike/mingw-frontend/include
++linkerOpts.mingw_x64 = -lcurl
+diff --git a/src/nativeInterop/cinterop/selfexe.def b/src/nativeInterop/cinterop/selfexe.def
+index 0879b9d..0000000 100644
+--- a/src/nativeInterop/cinterop/selfexe.def
++++ b/src/nativeInterop/cinterop/selfexe.def
+@@ -5,3 +5,5 @@ compilerOpts.macos_arm64 = -Isrc/nativeInterop/cinterop
+ compilerOpts.macos_x64 = -Isrc/nativeInterop/cinterop
+ compilerOpts.linux_x64 = -Isrc/nativeInterop/cinterop
+ compilerOpts.linux_arm64 = -Isrc/nativeInterop/cinterop
++# Frontend harness only (#527).
++compilerOpts.mingw_x64 = -Isrc/nativeInterop/cinterop
+diff --git a/src/nativeInterop/cinterop/un.def b/src/nativeInterop/cinterop/un.def
+index 9a33bf5..0000000 100644
+--- a/src/nativeInterop/cinterop/un.def
++++ b/src/nativeInterop/cinterop/un.def
+@@ -6,3 +6,5 @@ compilerOpts.linux_x64 = -Isrc/nativeInterop/cinterop -I/usr/include -I/usr/inclu
+ compilerOpts.linux_arm64 = -Isrc/nativeInterop/cinterop -I/usr/include -I/usr/include/aarch64-linux-gnu
+ compilerOpts.macos_arm64 = -Isrc/nativeInterop/cinterop
+ compilerOpts.macos_x64 = -Isrc/nativeInterop/cinterop
++# Frontend harness only (#527).
++compilerOpts.mingw_x64 = -Isrc/nativeInterop/cinterop
+diff --git a/src/nativeInterop/cinterop/un_compat.h b/src/nativeInterop/cinterop/un_compat.h
+index f35136e..0000000 100644
+--- a/src/nativeInterop/cinterop/un_compat.h
++++ b/src/nativeInterop/cinterop/un_compat.h
+@@ -17,6 +17,12 @@ struct sockaddr_un {
+     unsigned char   sun_family;
+     char            sun_path[104];
+ };
++#elif defined(_WIN32)
++// Frontend harness only (#527): Windows 10+ AF_UNIX layout per <afunix.h>.
++struct sockaddr_un {
++    unsigned short  sun_family;
++    char            sun_path[108];
++};
+ #else
+ #include <sys/un.h>
+ #endif
