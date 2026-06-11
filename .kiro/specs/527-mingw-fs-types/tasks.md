@@ -57,7 +57,7 @@
   - _Requirements: 2.1, 2.2, 3.2, 4.2_
   - _Boundary: mingwMain infra（SelfExe / StatMtime / HostUname / PlatformFs）_
   - _Depends: 2.1, 3_
-- [ ] 6.2 (P) ファイルロック actual
+- [x] 6.2 (P) ファイルロック actual
   - fd を OS ハンドルに変換し LockFileEx / UnlockFileEx へマップ、ロック競合時は errno に EWOULDBLOCK を設定して呼び出し側の非ブロッキング判定を不変に保つ
   - 完了条件: ハーネス再実行で ProjectLock のフロントエンドエラーが 0 になる
   - _Requirements: 2.1, 2.2, 5.1_
