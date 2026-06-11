@@ -6,7 +6,7 @@
   - ハーネス一式（ヘッダ取得 → patch 適用 → `kolt build --target=mingwX64` → patch revert）を実行し、#518 スパイクと同等のエラーセットが再現することをベースラインとして記録する
   - 完了条件: クリーンな作業ツリーから README のコマンド列だけで mingwX64 フロントエンド検証が再現でき、ベースラインのエラーファイル集合が記録されている
   - _Requirements: 7.1_
-- [ ] 1.2 mingwX64 ビルドに mingwMain leaf source set を配線する
+- [x] 1.2 mingwX64 ビルドに mingwMain leaf source set を配線する
   - kolt.toml に darwin パターンに従う mingwX64 ターゲット節を追加する（test_sources なし）
   - 空の mingwMain leaf で mingwX64 ビルドが走るかを最初に確認し、空ディレクトリを許容しない場合は最小 actual 1 件（watchLimitHint）を本タスクで先行追加してよい（その場合 6.3 のスコープから除外する）
   - 完了条件: linuxX64 の `kolt build` / `kolt test` が green のまま（leaf が他ターゲットに混入しない）、かつハーネス再実行が 1.1 で記録した leaf 配線前ベースラインと同等のエラーセットで成功する
@@ -70,3 +70,9 @@
   - レビューチェック: common / linuxMain / darwinMain に platform.windows の import がない、common に実行時 OS 分岐がない（grep + 目視）
   - 完了条件: 上記 3 点がすべて満たされ、検証結果（エラーファイル集合と件数）が spec 配下に記録される
   - _Requirements: 7.1, 7.2, 7.3, 1.1_
+
+## Implementation Notes
+- 1.2: `watchLimitHint` mingw actual lives in `src/mingwMain/kotlin/kolt/infra/WatchLimitHintMingw.kt` (not design's `FileWatcherMingw.kt`). Task 6.3 owns only `createFileWatcher` and must NOT redeclare `watchLimitHint`.
+- Harness gating gotcha: `kolt build --target=mingwX64` (and `./build/debug/kolt.kexe`) exits 0 even when konanc frontend fails (#526 swallow-failure). NEVER gate on exit code — grep the konanc `error:` lines / file set from the build output instead.
+- Path drift in design.md: it sometimes writes `kolt/toolchain/ToolchainManager.kt`; the real path is `kolt/tool/ToolchainManager.kt`. Also `SelfUpdater.kt` is under `kolt/selfupdate/`, `Uploader.kt` under `kolt/infra/`.
+- Use `./build/debug/kolt.kexe` (0.26.0, supports `--target`) for mingw builds; installed `/home/makino/.local/bin/kolt` is 0.23.0.
