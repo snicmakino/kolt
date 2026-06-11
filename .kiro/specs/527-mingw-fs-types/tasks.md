@@ -38,7 +38,7 @@
   - 完了条件: 新規テスト含めフルスイートが green、nativeMain から uname / utsname の直接参照が消える
   - _Requirements: 4.1, 4.2, 4.3_
 
-- [ ] 4. (P) ファイルロックプロトコルの common 化
+- [x] 4. (P) ファイルロックプロトコルの common 化
   - LOCK_EX / LOCK_NB / LOCK_UN を kolt 所有の common 定数（Linux/BSD と同値）として定義し、ProjectLock の platform.posix 定数 import を外す
   - 完了条件: 既存 ProjectLock テストが green（多重起動の非ブロッキング検出を含む）で、ロック判定ロジックに変更のない diff であること
   - _Requirements: 5.1, 5.2_
