@@ -1,6 +1,6 @@
 # Implementation Plan — 527-mingw-fs-types
 
-- [ ] 1. Foundation: 検証ハーネスと mingwX64 leaf 配線
+- [x] 1. Foundation: 検証ハーネスと mingwX64 leaf 配線
 - [x] 1.1 mingwX64 フロントエンド検証ハーネスを整備する
   - スパイクの /tmp 成果物を `spike/mingw-frontend/`（ヘッダ取得スクリプト・.def への mingw_x64 追記 patch・再実行手順 README）として永続化する
   - ハーネス一式（ヘッダ取得 → patch 適用 → `kolt build --target=mingwX64` → patch revert）を実行し、#518 スパイクと同等のエラーセットが再現することをベースラインとして記録する
@@ -12,7 +12,7 @@
   - 完了条件: linuxX64 の `kolt build` / `kolt test` が green のまま（leaf が他ターゲットに混入しない）、かつハーネス再実行が 1.1 で記録した leaf 配線前ベースラインと同等のエラーセットで成功する
   - _Requirements: 1.1, 1.2_
 
-- [ ] 2. fs 操作のプラットフォーム seam（PlatformFs）
+- [x] 2. fs 操作のプラットフォーム seam（PlatformFs）
 - [x] 2.1 PlatformFs の expect 契約と posix 側 actual をテストファーストで実装する
   - design の Service Interface どおり 5 操作（mkdir 互換 / lstat 互換 / symlink 先解決 / symlink-or-copy 作成 / 置換 rename）の expect を宣言し、linuxMain / darwinMain の actual を現行 common コードの直呼びから移植する
   - 先に linux 単体テストを書く: dangling symlink で lstat 互換が成功する / symlink 先解決が target を返し通常ファイルで null を返す / linux では実 symlink が作られる（copy にならない）/ 宛先が存在しても置換 rename が成功する（design Testing Strategy の固有リグレッション 4 件）
@@ -49,7 +49,7 @@
   - 完了条件: linuxX64 フルスイートが green、ハーネス再実行で対象ファイルの型幅起因エラーが消えている
   - _Requirements: 6.1, 6.2_
 
-- [ ] 6. mingwMain actuals
+- [x] 6. mingwMain actuals
 - [x] 6.1 (P) 小型 actual 群（自己実行パス / mtime / host 識別 / fs 操作）
   - readSelfExe は GetModuleFileNameW（バッファ拡大リトライ付き）、statMtimeSeconds は st_mtime、hostUname は ("Windows", "x86_64") 固定、PlatformFs 5 操作は design の実装方針（CreateSymbolicLinkW → CopyFileW フォールバック、MoveFileExW 置換、lstat → stat 委譲、symlink 先解決は null）に従う
   - 既存 expect のシグネチャ・エラー型は変更しない
@@ -63,14 +63,14 @@
   - _Requirements: 2.1, 2.2, 5.1_
   - _Boundary: mingwMain Flock_
   - _Depends: 4_
-- [ ] 6.3 (P) ファイル監視 actual（ReadDirectoryChangesW）
+- [x] 6.3 (P) ファイル監視 actual（ReadDirectoryChangesW）
   - design のイベントマッピング表（FILE_ACTION_* → WatchEvent、isDirectory は属性判定、bWatchSubtree による再帰カバー）に従い、Kqueue 実装の構造（wd 採番・パス対応表）を踏襲する
   - watchLimitHint は Windows 向け文言にする（1.2 で先行追加済みの場合は本タスクから除外）
   - 完了条件: ハーネス再実行で FileWatcher expect の actual 欠落エラーが消える（WatchLoop.kt 自体のエラーは #528 スコープで残ってよい）
   - _Requirements: 2.1, 2.2_
   - _Boundary: mingwMain FileWatcherMingw_
 
-- [ ] 7. 最終検証
+- [x] 7. 最終検証
   - ハーネス再実行でフロントエンドエラーのファイル集合が {Process.kt, WatchLoop.kt, UnixSocket.kt, SockaddrUn.kt} の部分集合であることを確認し、残エラー件数を記録する
   - linuxX64 で `kolt build` と `kolt test` を実行しフルスイートが green
   - レビューチェック: common / linuxMain / darwinMain に platform.windows の import がない、common に実行時 OS 分岐がない（grep + 目視）
