@@ -27,5 +27,15 @@ src/nativeMain/kotlin/kolt/infra/net/UnixSocket.kt
 
 ## 残課題（後続スライスへの引き継ぎ）
 
-- mingwMain actuals の実行時検証は #531 の Windows CI が所有（design Revalidation Triggers）。特に: FileWatcher（RDCW の overflow 時 rescan 合図、watch 解放経路、root subtree watch と autoAddNewDirs の二重配送 — レビュー FYI 3 件）、Flock の errno マッピング、Symlink の CreateSymbolicLinkW→CopyFileW フォールバック
+mingwMain actuals の実行時検証は #531 の Windows CI が所有（design Revalidation Triggers）。本 PR の frontend 検証は mingwMain のコンパイル成立しか見ないため、以下はすべて Windows 実機まで観測できない。PR #533 レビュー（2026-06-12）で挙がった項目を含めて整理する。
+
+### #531 で実機検証・対応する項目
+
+- **FileWatcher**: RDCW の overflow 時（bytesReturned==0）の rescan 合図を合成イベント化、watch 解放経路の不在、root subtree watch と `autoAddNewDirs` の二重配送、`drain()` の re-arm 失敗時に収集済みイベントを破棄する点（WatchLoop が `getOrElse { emptyList() }` で握るため変更が silent に消える — 安全側は「re-arm 失敗を記録しつつ収集済みは返す」）、watch 0 件時に timeoutMs を消費せず即 return する busy-spin の芽
+- **Flock**: errno マッピング、`LOCKFILE_FAIL_IMMEDIATELY` を無条件付与している点（現状 ProjectLock は `LOCK_EX or LOCK_NB` のみ渡すので正しいが、将来 blocking lock 追加時の silent try-lock 化を防ぐなら `operation and LOCK_NB != 0` で分岐）、`_get_osfhandle` が bad fd で返す `INVALID_HANDLE_VALUE`(-1) が null チェックを素通りする点（後段 LockFileEx 失敗で EIO に落ちるため実害はないが意図経路ではない）
+- **Symlink**: `CreateSymbolicLinkW`→`CopyFileW` フォールバック全般、copy fallback が相対 target を CWD 基準で解決する点（`CreateSymbolicLinkW` はリンク位置基準、`CopyFileW` は CWD 基準で乖離。現本番呼び出し元 `replaceSymlinkAtomically` は絶対パスを渡すため dormant）、ディレクトリ target 時の `SYMBOLIC_LINK_FLAG_DIRECTORY` 欠如
+- **テストのゲーティング**: `PlatformFsTest.kt` / `HostUnameTest.kt` は `S_IFLNK` / `mkdtemp` / `/tmp` ハードコードに依存し mingwX64 の nativeTest をコンパイルできない。Windows CI 到達時に macOS 同様（st_mtim 系 divergence で実施済み）のターゲット別ゲーティングが必要
+
+### 他スライス
+
 - `.def` の mingw_x64 branch 本対応は #529（ハーネスの def-mingw.patch が出発点）

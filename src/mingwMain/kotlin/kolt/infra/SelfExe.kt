@@ -38,7 +38,8 @@ actual fun readSelfExe(): Result<String, SelfExeError> {
       ReadAttempt.Truncated -> size *= 2
     }
   }
-  return Err(SelfExeError(errno = 0, message = "GetModuleFileNameW path exceeds ${MAX_PATH * 32} wide chars"))
+  // Last buffer actually tried is MAX_PATH shifted left 4 times (the 5th attempt).
+  return Err(SelfExeError(errno = 0, message = "GetModuleFileNameW path exceeds ${MAX_PATH * 16} wide chars"))
 }
 
 private sealed interface ReadAttempt {
