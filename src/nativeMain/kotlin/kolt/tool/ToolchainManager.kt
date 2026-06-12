@@ -6,14 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.infra.*
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.toKString
 import kotlinx.serialization.json.*
-import platform.posix.uname
-import platform.posix.utsname
 
 internal data class ToolchainError(val message: String)
 
@@ -364,26 +357,30 @@ internal fun konancArchFromMachine(machine: String): String =
 // Maps a uname sysname to the OS segment of Kotlin/Native prebuilt archive names.
 // Only Darwin diverges; everything else is treated as Linux.
 internal fun konancOsFromSysname(sysname: String): String =
-  if (sysname == "Darwin") "macos" else "linux"
-
-@OptIn(ExperimentalForeignApi::class)
-internal fun konancHostArch(): String = memScoped {
-  val buf = alloc<utsname>()
-  if (uname(buf.ptr) != 0) {
-    eprintln("warning: uname() failed; assuming x86_64 toolchain (wrong on an arm64 host)")
-    return@memScoped "x86_64"
+  when (sysname) {
+    "Darwin" -> "macos"
+    "Windows" -> "windows"
+    else -> "linux"
   }
-  konancArchFromMachine(buf.machine.toKString())
+
+internal fun konancHostArch(): String {
+  val host =
+    hostUname()
+      ?: run {
+        eprintln("warning: uname() failed; assuming x86_64 toolchain (wrong on an arm64 host)")
+        return "x86_64"
+      }
+  return konancArchFromMachine(host.machine)
 }
 
-@OptIn(ExperimentalForeignApi::class)
-internal fun konancHostOs(): String = memScoped {
-  val buf = alloc<utsname>()
-  if (uname(buf.ptr) != 0) {
-    eprintln("warning: uname() failed; assuming linux toolchain (wrong on a macOS host)")
-    return@memScoped "linux"
-  }
-  konancOsFromSysname(buf.sysname.toKString())
+internal fun konancHostOs(): String {
+  val host =
+    hostUname()
+      ?: run {
+        eprintln("warning: uname() failed; assuming linux toolchain (wrong on a macOS host)")
+        return "linux"
+      }
+  return konancOsFromSysname(host.sysname)
 }
 
 internal fun konancDownloadUrl(

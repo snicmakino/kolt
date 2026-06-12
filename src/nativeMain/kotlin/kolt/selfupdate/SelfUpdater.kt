@@ -14,44 +14,18 @@ import kolt.infra.downloadFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.extractArchive
 import kolt.infra.fileExists
+import kolt.infra.hostUname
+import kolt.infra.isProcessDead
 import kolt.infra.listSubdirectories
 import kolt.infra.readFileAsString
 import kolt.infra.readSelfExe
+import kolt.infra.readSymlinkOrNull
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.replaceSymlinkAtomically
 import kolt.resolve.compareVersions
-import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.allocArray
-import kotlinx.cinterop.convert
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.set
-import kotlinx.cinterop.toKString
-import platform.posix.ESRCH
-import platform.posix.PATH_MAX
-import platform.posix.S_IFLNK
-import platform.posix.S_IFMT
-import platform.posix.errno
 import platform.posix.getpid
-import platform.posix.kill
-import platform.posix.lstat
-import platform.posix.readlink
 import platform.posix.rename
-import platform.posix.stat
-import platform.posix.uname
-import platform.posix.utsname
-
-// Single source of truth for the (sysname, machine) pair the platform gate
-// checks. Defaults to `uname(2)`; the seam exists so tests can drive any
-// platform branch without running on the real hardware.
-@OptIn(ExperimentalForeignApi::class)
-private fun hostUname(): Pair<String, String> = memScoped {
-  val buf = alloc<utsname>()
-  if (uname(buf.ptr) != 0) return@memScoped "unknown" to "unknown"
-  buf.sysname.toKString() to buf.machine.toKString()
-}
 
 // Maps (sysname, machine) to the kolt release platform label, or null if the
 // host is unsupported. `amd64` is accepted as an alias for `x86_64` because
@@ -89,7 +63,9 @@ class SelfUpdater(
   private val downloader: Downloader = Downloader(::downloadFile),
   private val replaceSymlink: (String, String) -> Result<Unit, SymlinkError> =
     ::replaceSymlinkAtomically,
-  private val uname: () -> Pair<String, String> = ::hostUname,
+  private val uname: () -> Pair<String, String> = {
+    hostUname()?.let { it.sysname to it.machine } ?: ("unknown" to "unknown")
+  },
   private val out: (String) -> Unit = ::println,
   // Seam mirroring GithubReleasesClient.fetchLatest's own `url` default so
   // loopback-server tests can drive check() without a real GitHub round-trip.
@@ -273,15 +249,6 @@ class SelfUpdater(
     }
   }
 
-  // ESRCH means no process bears this pid → safe to reclaim. A 0 return (alive)
-  // or EPERM (exists but signalling is denied) both mean "do not touch"; any
-  // other errno is treated conservatively as still-present.
-  @OptIn(ExperimentalForeignApi::class)
-  private fun isProcessDead(pid: Int): Boolean {
-    if (kill(pid, 0) == 0) return false
-    return errno == ESRCH
-  }
-
   // Standard `sha256sum` format: `<64-hex>  <filename>`. Take the first
   // whitespace-split field of the first non-blank line.
   private fun readSha256(path: String): String? {
@@ -314,21 +281,12 @@ class SelfUpdater(
     val binSymlink = "$home/.local/bin/kolt"
     val guidance = "install.sh で入れ直してください"
 
-    if (!isSymlink(binSymlink)) {
-      return Err(
-        SelfUpdateError.Layout(
-          detectedPath = binSymlink,
-          detail = "$binSymlink is not an installer-managed symlink; $guidance",
-        )
-      )
-    }
-
     val target =
-      symlinkTarget(binSymlink)
+      readSymlinkOrNull(binSymlink)
         ?: return Err(
           SelfUpdateError.Layout(
             detectedPath = binSymlink,
-            detail = "could not read the symlink target of $binSymlink; $guidance",
+            detail = "$binSymlink is not an installer-managed symlink; $guidance",
           )
         )
 
@@ -375,23 +333,6 @@ class SelfUpdater(
       )
     }
     return Ok(Unit)
-  }
-
-  @OptIn(ExperimentalForeignApi::class)
-  private fun isSymlink(path: String): Boolean = memScoped {
-    val st = alloc<stat>()
-    if (lstat(path, st.ptr) != 0) return@memScoped false
-    (st.st_mode.toInt() and S_IFMT) == S_IFLNK
-  }
-
-  // readlink does not NUL-terminate; reserve one byte and add it.
-  @OptIn(ExperimentalForeignApi::class)
-  private fun symlinkTarget(path: String): String? = memScoped {
-    val buf = allocArray<ByteVar>(PATH_MAX)
-    val n = readlink(path, buf, (PATH_MAX - 1).convert())
-    if (n < 0) return@memScoped null
-    buf[n] = 0
-    buf.toKString()
   }
 
   data class Layout(

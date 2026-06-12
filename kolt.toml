@@ -27,6 +27,9 @@ sources = ["src/darwinMain/kotlin"]
 [build.targets.macosX64]
 sources = ["src/darwinMain/kotlin"]
 
+[build.targets.mingwX64]
+sources = ["src/mingwMain/kotlin"]
+
 [dependencies]
 "org.jetbrains.kotlinx:kotlinx-serialization-json" = "1.7.3"
 "com.michael-bull.kotlin-result:kotlin-result" = "2.3.1"

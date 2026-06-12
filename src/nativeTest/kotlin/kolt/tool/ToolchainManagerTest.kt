@@ -466,6 +466,11 @@ class ToolchainManagerTest {
   }
 
   @Test
+  fun konancOsFromSysnameWindows() {
+    assertEquals("windows", konancOsFromSysname("Windows"))
+  }
+
+  @Test
   fun konancDownloadUrlMacosArm64() {
     val url = konancDownloadUrl("2.3.20", "aarch64", "macos")
 

@@ -11,6 +11,7 @@ import kolt.infra.output.eprintError
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.toKString
 import platform.posix.PATH_MAX
@@ -33,7 +34,7 @@ internal fun doInit(
       ?: run {
         val cwd = memScoped {
           val buf = allocArray<ByteVar>(PATH_MAX)
-          getcwd(buf, PATH_MAX.toULong())?.toKString()
+          getcwd(buf, PATH_MAX.convert())?.toKString()
         }
         if (cwd == null) {
           eprintError("could not determine current directory")
