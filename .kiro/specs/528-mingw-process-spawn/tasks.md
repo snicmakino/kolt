@@ -40,7 +40,7 @@
   - _Boundary: WatchLoop migration_
 
 - [ ] 3. mingwX64 actuals
-- [ ] 3.1 (P) Implement the mingwX64 process-execution actuals
+- [x] 3.1 (P) Implement the mingwX64 process-execution actuals
   - `executeCommand` / `executeCommandQuiet` via `CreateProcessW` (mutable UTF-16 command-line buffer from the quoting helper, `CREATE_UNICODE_ENVIRONMENT`, NUL stdout/stderr handles via `CreateFileW` for the quiet variant) → `WaitForSingleObject(INFINITE)` → `GetExitCodeProcess`
   - `executeAndCapture` via `_popen` / `_pclose`; `spawnDetached` via `CreateProcessW` with `DETACHED_PROCESS or CREATE_NEW_PROCESS_GROUP`, logPath wired to an append `CreateFileW` handle on stdout/stderr, parent closes handles and returns `Ok(Unit)` without waiting
   - Build the child environment block with the merge helper so `extraEnv` is applied to the child only (parent env unchanged); map failures to `ForkFailed` / `WaitFailed` / `PopenFailed`; include the `EmptyArgs` pre-check
