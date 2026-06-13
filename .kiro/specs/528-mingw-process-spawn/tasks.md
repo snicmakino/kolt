@@ -57,7 +57,7 @@
   - _Boundary: WatchedProcess seam (mingwMain)_
 
 - [ ] 4. Validation
-- [ ] 4.1 mingwX64 frontend rerun and common-code grep
+- [x] 4.1 mingwX64 frontend rerun and common-code grep
   - Run the `spike/mingw-frontend/` harness (fetch-headers.sh + apply def-mingw.patch, then `kolt build --target=mingwX64`) and confirm the set of files reporting frontend errors is exactly `UnixSocket.kt` and `SockaddrUn.kt`
   - Grep nativeMain process/watch code for residual fork/waitpid/setpgid/popen imports and for runtime OS branching in common code
   - Observable: harness output lists exactly those 2 files; grep finds no POSIX process imports or OS branching in the migrated common code
