@@ -48,7 +48,7 @@
   - _Depends: 1.1, 1.2, 2.1_
   - _Requirements: 1.1, 1.3, 2.1, 2.2, 2.3_
   - _Boundary: Process seam (mingwMain)_
-- [ ] 3.2 (P) Implement the mingwX64 watched-process actual
+- [x] 3.2 (P) Implement the mingwX64 watched-process actual
   - `spawnWatchedProcess`: `CreateJobObjectW` → `SetInformationJobObject(JobObjectExtendedLimitInformation, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)` → `CreateProcessW(CREATE_SUSPENDED)` → `AssignProcessToJobObject` → `ResumeThread` (suspended start closes the assign-before-escape race)
   - `terminateWatchedProcess`: `TerminateJobObject` + `CloseHandle` (forceful-only; no SIGTERM analogue); `hasWatchedProcessExited`: `WaitForSingleObject(hProcess, 0) == WAIT_OBJECT_0`, releasing handles when true
   - Observable: the spike harness rerun reports no frontend errors in WatchLoop.kt
