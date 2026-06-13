@@ -10,7 +10,7 @@
   - Observable: `WindowsCommandLineTest` passes under `kolt test` on linuxX64
   - _Requirements: 1.1, 2.1_
   - _Boundary: Windows pure helpers_
-- [ ] 1.2 (P) Windows environment-block merge helper
+- [x] 1.2 (P) Windows environment-block merge helper
   - Implement `mergeWindowsEnvironmentBlock`: merge parent `KEY=VALUE` entries with an extra map, overriding keys case-insensitively, appending new keys, and producing a NUL-delimited, double-NUL-terminated block string without mutating the input
   - New common file compiles for all configured targets (no cinterop dependency)
   - Unit test covers: case-insensitive override (`Path` vs `PATH`), new-key append, double-NUL termination, parent ordering preserved
