@@ -19,7 +19,7 @@
   - _Boundary: Windows pure helpers_
 
 - [ ] 2. POSIX seam extraction (preserve linux/macOS behavior)
-- [ ] 2.1 (P) Convert the process-execution functions to an expect/actual seam
+- [x] 2.1 (P) Convert the process-execution functions to an expect/actual seam
   - Convert `executeCommand`, `executeCommandQuiet`, `executeAndCapture`, `spawnDetached` to `expect` declarations in common code (default arguments fixed on the expect); keep `ProcessError` and `formatProcessError` as common code
   - Relocate the existing POSIX bodies (including the `EmptyArgs` pre-check) into identical linuxMain and darwinMain `actual`s
   - Observable: existing `ProcessTest`, `ProcessErrorFormatTest`, `SpawnDetachedTest` pass unchanged on linuxX64; linuxX64 `kolt build` green; the 13 caller files compile without edits (signature unchanged); macOS leaf compiles
