@@ -25,7 +25,7 @@
   - Observable: existing `ProcessTest`, `ProcessErrorFormatTest`, `SpawnDetachedTest` pass unchanged on linuxX64; linuxX64 `kolt build` green; the 13 caller files compile without edits (signature unchanged); macOS leaf compiles
   - _Requirements: 1.2, 1.4, 2.4_
   - _Boundary: Process seam_
-- [ ] 2.2 (P) Introduce the watched-process group-control seam
+- [x] 2.2 (P) Introduce the watched-process group-control seam
   - Add `expect class WatchedProcess` plus `spawnWatchedProcess` / `terminateWatchedProcess` / `hasWatchedProcessExited`; relocate WatchLoop's `spawnInProcessGroup` / `killProcessGroup` / `reapChild` logic into linuxMain and darwinMain POSIX `actual`s, preserving the SIGTERM → WNOHANG-poll → SIGKILL escalation
   - Document the ordering contract (no reuse of a `WatchedProcess` after `terminate` or after `hasExited` returns true; resources released at that point)
   - Observable: the new seam and its POSIX actuals compile on linuxX64 and macOS leaves with the linuxX64 build green (seam present, consumer wired in 2.3)
