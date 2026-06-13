@@ -12,8 +12,10 @@ import kolt.infra.*
 import kolt.infra.output.eprintError
 import kolt.infra.output.eprintWarning
 import kotlin.concurrent.AtomicInt
-import kotlinx.cinterop.*
-import platform.posix.*
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.staticCFunction
+import platform.posix.SIGINT
+import platform.posix.signal
 
 internal fun collectWatchPaths(config: KoltConfig, command: String): List<String> {
   val seen = mutableSetOf<String>()
@@ -325,54 +327,6 @@ internal fun watchCommandLoop(
   eprintln("\nwatch mode stopped")
 }
 
-@OptIn(ExperimentalForeignApi::class)
-private fun spawnInProcessGroup(args: List<String>): Int {
-  val pid = fork()
-  if (pid < 0) return -1
-  if (pid == 0) {
-    setpgid(0, 0)
-    memScoped {
-      val argv = allocArray<CPointerVar<ByteVar>>(args.size + 1)
-      for (i in args.indices) {
-        argv[i] = args[i].cstr.ptr
-      }
-      argv[args.size] = null
-      execvp(args[0], argv)
-      _exit(127)
-    }
-  }
-  setpgid(pid, pid)
-  return pid
-}
-
-@OptIn(ExperimentalForeignApi::class)
-private fun killProcessGroup(pid: Int) {
-  kill(-pid, SIGTERM)
-  for (i in 0 until 5) {
-    usleep(100_000u)
-    memScoped {
-      val status = alloc<IntVar>()
-      val ret = waitpid(pid, status.ptr, WNOHANG)
-      if (ret > 0) return
-      if (ret < 0) return // ECHILD — already reaped
-    }
-  }
-  kill(-pid, SIGKILL)
-  memScoped {
-    val status = alloc<IntVar>()
-    waitpid(pid, status.ptr, 0)
-  }
-}
-
-@OptIn(ExperimentalForeignApi::class)
-private fun reapChild(pid: Int): Boolean {
-  memScoped {
-    val status = alloc<IntVar>()
-    val ret = waitpid(pid, status.ptr, WNOHANG)
-    return ret != 0
-  }
-}
-
 internal fun watchRunLoop(
   useDaemon: Boolean,
   appArgs: List<String> = emptyList(),
@@ -491,8 +445,8 @@ internal fun watchRunLoop(
       } else {
         runJvmCommandFor(buildResult, projectRoot, appArgs, profile, cliSysProps)
       }
-    val childPid = spawnInProcessGroup(runCmd.args)
-    if (childPid < 0) {
+    val child = spawnWatchedProcess(runCmd.args)
+    if (child == null) {
       eprintError("failed to spawn application")
       break
     }
@@ -525,7 +479,7 @@ internal fun watchRunLoop(
           }
         }
 
-        if (childAlive && reapChild(childPid)) {
+        if (childAlive && hasWatchedProcessExited(child)) {
           childAlive = false
           waitForRelevantChange(watcher, wdKinds)
           return@run InnerLoopOutcome(shouldRebuild = true, shouldRespawnOnly = false)
@@ -535,7 +489,7 @@ internal fun watchRunLoop(
     }
 
     if (childAlive) {
-      killProcessGroup(childPid)
+      terminateWatchedProcess(child)
     }
 
     if (shouldExit()) break

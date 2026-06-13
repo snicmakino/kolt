@@ -31,7 +31,7 @@
   - Observable: the new seam and its POSIX actuals compile on linuxX64 and macOS leaves with the linuxX64 build green (seam present, consumer wired in 2.3)
   - _Requirements: 3.4_
   - _Boundary: WatchedProcess seam_
-- [ ] 2.3 Migrate WatchLoop onto the watched-process seam
+- [x] 2.3 Migrate WatchLoop onto the watched-process seam
   - Replace the deleted private functions with seam calls; the `childPid: Int` local becomes a `WatchedProcess?`; the watchRunLoop control flow (childAlive tracking, inner loop) is unchanged
   - Remove the `platform.posix` process imports (fork/setpgid/kill/waitpid) from WatchLoop.kt; keep the `signal`/`SIGINT` SIGINT handler (present in the mingw posix klib)
   - Observable: `WatchLoopTest` passes on linuxX64; WatchLoop.kt no longer imports fork/setpgid/kill/waitpid
