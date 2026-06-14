@@ -63,8 +63,14 @@
   - Observable: harness output lists exactly those 2 files; grep finds no POSIX process imports or OS branching in the migrated common code
   - _Depends: 2.3, 3.1, 3.2_
   - _Requirements: 4.1, 4.4_
-- [ ] 4.2 (P) linuxX64 full suite and daemon canary non-regression
+- [x] 4.2 (P) linuxX64 full suite and daemon canary non-regression
   - Run `kolt build` + `kolt test` on linuxX64; run the self-host-smoke daemon canary (positive: native daemon spawn path reached; negative: no "falling back to subprocess")
   - Observable: full test suite green; both canary greps pass ("native daemon engaged")
   - _Depends: 2.1, 2.3_
   - _Requirements: 4.2, 4.3_
+
+## Implementation Notes
+
+- The native daemon canary is only meaningful on a COLD native compile. A warm build short-circuits with `kolt is up to date` and emits no `starting native compiler daemon` line, which would make the positive grep fail. To reproduce locally, wipe `~/.kolt/daemon` AND clean `build/debug/linuxX64` to force a real compile; CI hits cold naturally because it builds HEAD from a bootstrap binary.
+- A single-process `kolt test` of the full 2541-test suite deadlocks in WSL2 (documented libcurl + LoopbackHttpServer fork-hang). Run it split (non-network packages, then network packages) or per-package; CI runs tests per-subproject so this is not a coverage gap.
+- mingwX64 frontend verification: `spike/mingw-frontend/` harness needs `git apply def-mingw.patch` (throwaway, never committed) — always `git apply -R` it afterward. fetch-headers.sh is idempotent and offline-safe when /tmp tarballs are cached.
