@@ -25,6 +25,7 @@ import platform.windows.ResumeThread
 import platform.windows.STARTUPINFOW
 import platform.windows.SetInformationJobObject
 import platform.windows.TerminateJobObject
+import platform.windows.TerminateProcess
 import platform.windows.WAIT_OBJECT_0
 import platform.windows.WaitForSingleObject
 
@@ -76,12 +77,31 @@ internal actual fun spawnWatchedProcess(args: List<String>): WatchedProcess? {
       return@memScoped null
     }
 
-    val hProcess = processInfo.hProcess!!
-    val hThread = processInfo.hThread!!
+    val hProcess =
+      processInfo.hProcess
+        ?: run {
+          CloseHandle(hJob)
+          return@memScoped null
+        }
+    val hThread =
+      processInfo.hThread
+        ?: run {
+          CloseHandle(hProcess)
+          CloseHandle(hJob)
+          return@memScoped null
+        }
 
     // Assign before the child runs: a suspended start closes the race where a
     // descendant spawns and escapes the job between create and assign.
-    AssignProcessToJobObject(hJob, hProcess)
+    if (AssignProcessToJobObject(hJob, hProcess) == 0) {
+      // The suspended child is outside the job, so closing the job cannot reap
+      // it; terminate it directly and report spawn failure (null contract).
+      TerminateProcess(hProcess, 1u)
+      CloseHandle(hThread)
+      CloseHandle(hProcess)
+      CloseHandle(hJob)
+      return@memScoped null
+    }
     ResumeThread(hThread)
     CloseHandle(hThread)
 

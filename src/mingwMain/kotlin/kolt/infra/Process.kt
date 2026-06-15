@@ -35,15 +35,18 @@ import platform.windows.FILE_ATTRIBUTE_NORMAL
 import platform.windows.FILE_SHARE_READ
 import platform.windows.FILE_SHARE_WRITE
 import platform.windows.FreeEnvironmentStringsW
+import platform.windows.GENERIC_READ
 import platform.windows.GENERIC_WRITE
 import platform.windows.GetEnvironmentStringsW
 import platform.windows.GetExitCodeProcess
+import platform.windows.GetStdHandle
 import platform.windows.INFINITE
 import platform.windows.OPEN_ALWAYS
 import platform.windows.PROCESS_INFORMATION
 import platform.windows.SECURITY_ATTRIBUTES
 import platform.windows.STARTF_USESTDHANDLES
 import platform.windows.STARTUPINFOW
+import platform.windows.STD_INPUT_HANDLE
 import platform.windows.WAIT_OBJECT_0
 import platform.windows.WaitForSingleObject
 
@@ -81,6 +84,9 @@ actual fun executeCommandQuiet(args: List<String>): Result<Int, ProcessError> {
     val startupInfo = alloc<STARTUPINFOW>()
     startupInfo.cb = sizeOfStartupInfo()
     startupInfo.dwFlags = STARTF_USESTDHANDLES.convert()
+    // STARTF_USESTDHANDLES makes all three std handles significant; inherit the
+    // parent's stdin to match the POSIX path, which leaves stdin untouched.
+    startupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE.convert())
     startupInfo.hStdOutput = nul
     startupInfo.hStdError = nul
     val processInfo = alloc<PROCESS_INFORMATION>()
@@ -110,10 +116,12 @@ actual fun executeAndCapture(command: String): Result<String, ProcessError> {
   // On Windows _pclose returns the child's exit code directly, not a POSIX
   // status word, so no WIFEXITED/WEXITSTATUS-style decode is needed.
   val exitCode = _pclose(fp)
-  return if (exitCode == 0) {
-    Ok(output.toString())
-  } else {
-    Err(ProcessError.NonZeroExit(exitCode))
+  return when {
+    exitCode == 0 -> Ok(output.toString())
+    // _pclose returns -1 when it cannot retrieve the child's status; that is a
+    // wait failure, not a genuine non-zero exit.
+    exitCode == -1 -> Err(ProcessError.WaitFailed)
+    else -> Err(ProcessError.NonZeroExit(exitCode))
   }
 }
 
@@ -126,29 +134,37 @@ actual fun spawnDetached(
   if (args.isEmpty()) return Err(ProcessError.EmptyArgs)
 
   return memScoped {
-    val logHandle =
+    // Match the POSIX detach: stdin from NUL, stdout/stderr to the log file (or
+    // NUL when no log path). A detached daemon must not touch the parent console.
+    val stdinHandle =
+      openInheritableFile(
+        "NUL",
+        GENERIC_READ.convert(),
+        OPEN_ALWAYS.convert(),
+      ) ?: return@memScoped Err(ProcessError.ForkFailed)
+    val outHandle =
       if (logPath != null) {
-        openInheritableFile(
-          logPath,
-          FILE_APPEND_DATA.convert(),
-          OPEN_ALWAYS.convert(),
-        ) ?: return@memScoped Err(ProcessError.ForkFailed)
+        openInheritableFile(logPath, FILE_APPEND_DATA.convert(), OPEN_ALWAYS.convert())
       } else {
-        null
+        openInheritableFile("NUL", GENERIC_WRITE.convert(), OPEN_ALWAYS.convert())
       }
+    if (outHandle == null) {
+      CloseHandle(stdinHandle)
+      return@memScoped Err(ProcessError.ForkFailed)
+    }
 
     val startupInfo = alloc<STARTUPINFOW>()
     startupInfo.cb = sizeOfStartupInfo()
-    if (logHandle != null) {
-      startupInfo.dwFlags = STARTF_USESTDHANDLES.convert()
-      startupInfo.hStdOutput = logHandle
-      startupInfo.hStdError = logHandle
-    }
+    startupInfo.dwFlags = STARTF_USESTDHANDLES.convert()
+    startupInfo.hStdInput = stdinHandle
+    startupInfo.hStdOutput = outHandle
+    startupInfo.hStdError = outHandle
     val processInfo = alloc<PROCESS_INFORMATION>()
 
     val flags = (DETACHED_PROCESS or CREATE_NEW_PROCESS_GROUP).toUInt()
     val launched = createChildProcess(args, extraEnv, flags, startupInfo, processInfo)
-    if (logHandle != null) CloseHandle(logHandle)
+    CloseHandle(stdinHandle)
+    CloseHandle(outHandle)
     if (!launched) {
       return@memScoped Err(ProcessError.ForkFailed)
     }
