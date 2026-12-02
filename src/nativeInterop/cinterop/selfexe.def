@@ -5,3 +5,4 @@ compilerOpts.macos_arm64 = -Isrc/nativeInterop/cinterop
 compilerOpts.macos_x64 = -Isrc/nativeInterop/cinterop
 compilerOpts.linux_x64 = -Isrc/nativeInterop/cinterop
 compilerOpts.linux_arm64 = -Isrc/nativeInterop/cinterop
+compilerOpts.mingw_x64 = -Isrc/nativeInterop/cinterop

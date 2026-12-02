@@ -9,3 +9,5 @@ compilerOpts.macos_arm64 = -I/opt/homebrew/opt/curl/include
 linkerOpts.macos_arm64 = -L/opt/homebrew/opt/curl/lib -lcurl
 compilerOpts.macos_x64 = -I/usr/local/opt/curl/include
 linkerOpts.macos_x64 = -L/usr/local/opt/curl/lib -lcurl
+compilerOpts.mingw_x64 = -Ibuild/mingw64/include
+linkerOpts.mingw_x64 = -Lbuild/mingw64/lib -l:libcurl.dll.a

@@ -60,6 +60,8 @@ Chosen option: **libarchive cinterop**, because it collapses three callsites ont
 
 ### §6 Build and runtime dependency surface
 
+For `mingwX64`, source libarchive from the MSYS2 `mingw64` repository alongside curl (ADR 0006). Stage its headers and DLL import library under `build/mingw64` and use the matching DLL and its dependencies at runtime.
+
 Build hosts (developers and CI runners) need `libarchive-dev`. End-user machines need the `libarchive13` shared library at runtime. CI gains a `sudo apt-get install -y --no-install-recommends libarchive-dev` step in `unit-tests.yml`, `release.yml`, and `self-host-smoke.yml`, placed alongside the existing libcurl install. Runtime impact is parallel to libcurl4 (ADR 0006). macOS is out of scope here; the `.def` reserves `linkerOpts.osx = -larchive` but the spec does not validate it.
 
 ### Consequences
