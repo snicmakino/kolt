@@ -78,6 +78,13 @@ When a new Kotlin language release (`x.y.0`) reaches stable, re-run `spike/bta-c
 
 Tooling releases (`x.y.20`) do not trigger re-evaluation unless a user reports a regression — BTA's within-line compatibility has held in the 2.3.x spike.
 
+Evaluations so far:
+
+| Release | Date | Verdict | Notes |
+|---|---|---|---|
+| 2.4.0 | 2026-12-02 | GREEN | No adapter change needed (also 2.4.21). |
+| 2.5.0 | 2026-12-02 | GREEN after #539 | RED until path-valued arguments (`-classpath`, `-Xfriend-paths`) moved to `applyArgumentStrings`; BTA 2.5.0 retyped the structured keys. |
+
 ### §4 Backward re-evaluation: event-driven at Kotlin 2.6.0 stable
 
 Re-evaluate the soft floor when Kotlin 2.6.0 stable ships (projected summer 2027). Using the §5 matrix, decide whether to keep the soft floor and schedule the next evaluation at 2.7.0 stable, or migrate to a hard floor (`kolt build` on `config.kotlin < 2.3.0` exits with an actionable error). The 2.6.0 trigger is two language lines beyond the current floor — enough time for the ecosystem to move on from 2.2.x and for the §2 warning path to accumulate signal.

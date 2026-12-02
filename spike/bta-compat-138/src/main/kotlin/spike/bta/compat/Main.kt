@@ -212,7 +212,7 @@ private fun runCompilation(
         .toList()
 
     val builder = toolchain.jvm.jvmCompilationOperationBuilder(sources, classesDir)
-    builder.compilerArguments[JvmCompilerArguments.CLASSPATH] = fixtureClasspath
+    builder.compilerArguments.applyArgumentStrings(listOf("-classpath", fixtureClasspath))
     builder.compilerArguments[JvmCompilerArguments.MODULE_NAME] = "spike-bta-compat"
     builder.compilerArguments[JvmCompilerArguments.NO_STDLIB] = true
     builder.compilerArguments[JvmCompilerArguments.NO_REFLECT] = true
@@ -355,8 +355,9 @@ private fun runPluginOne(implVersion: String, fixtureDir: Path, workDir: Path): 
         // arguments to their parser defaults (observed: moduleName becomes
         // null). Call it before the structured `set(...)` calls so the
         // builder ends with the structured values we care about.
-        builder.compilerArguments.applyArgumentStrings(listOf("-Xplugin=$pluginJar"))
-        builder.compilerArguments[JvmCompilerArguments.CLASSPATH] = pluginFixtureClasspath
+        builder.compilerArguments.applyArgumentStrings(
+            listOf("-Xplugin=$pluginJar", "-classpath", pluginFixtureClasspath),
+        )
         builder.compilerArguments[JvmCompilerArguments.MODULE_NAME] = "spike-plugin-smoke"
         builder.compilerArguments[JvmCompilerArguments.NO_STDLIB] = true
         builder.compilerArguments[JvmCompilerArguments.NO_REFLECT] = true

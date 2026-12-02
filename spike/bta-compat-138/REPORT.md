@@ -233,6 +233,45 @@ daemon via `-Xplugin=` passthrough."
   implementation — serialization needs no options, and the `PluginTranslator`
   already passes `rawArguments = emptyList()`.
 
+## Forward re-evaluation: 2.4.x and 2.5.0 (2026-12-02, #536)
+
+ADR 0022 §3 rerun. Adapter still compiled against API 2.3.20.
+
+| impl version | adapter as of v0.26.0 | classpath via `applyArgumentStrings` |
+|--------------|-----------------------|--------------------------------------|
+| 2.3.0        | GREEN                 | GREEN |
+| 2.3.20       | GREEN                 | GREEN |
+| 2.3.21       | GREEN                 | GREEN |
+| 2.4.0        | GREEN                 | GREEN |
+| 2.4.21       | GREEN                 | GREEN |
+| 2.5.0        | **RED**               | GREEN |
+
+`plugin-smoke` matches the right-hand column for 2.3.0, 2.3.20, 2.4.21 and 2.5.0.
+
+2.5.0 failure mode with the old adapter:
+
+```
+java.lang.ClassCastException: class java.lang.String cannot be cast to class java.util.List
+    at org.jetbrains.kotlin.buildtools.internal.arguments.JvmCompilerArgumentsImpl.toCompilerArguments(JvmCompilerArgumentsImpl.kt:272)
+```
+
+BTA 2.5.0 retyped the path-valued structured keys: `JvmCompilerArguments.CLASSPATH`
+went from `String?` to `List<Path>?` and `X_FRIEND_PATHS` from `Array<String>?`
+to `List<Path>`. The generic `set(key, value)` erases the value type, so an
+adapter compiled against one API hands the other impl family a value of the
+wrong runtime class. `-classpath <cp>` and `-Xfriend-paths=<a,b>` through
+`applyArgumentStrings` are parsed by the impl itself and work on every version
+in the matrix. This harness now passes the classpath that way.
+
+Two more observations for the bundled-pin bump (#540):
+
+- The 4-argument `snapshotBasedIcConfigurationBuilder(..., shrunkClasspathSnapshot)`
+  is `@Deprecated(level = ERROR)` in API 2.5.0. An adapter compiled against
+  API 2.5.0 must use the 3-argument overload; a harness built that way was
+  GREEN for impl 2.3.0, 2.3.20, 2.4.0, 2.4.21 and 2.5.0.
+- With the 3-argument overload, every impl in that list writes the shrunk
+  snapshot to `<workingDirectory>/shrunk-classpath-snapshot.bin`.
+
 ## Raw run log
 
 - `/tmp/bta-compat-work/run.log` — initial #138 compat matrix.

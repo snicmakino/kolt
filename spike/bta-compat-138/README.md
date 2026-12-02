@@ -25,7 +25,7 @@ See `REPORT.md` for both verdicts.
 ./gradlew -p spike/bta-compat-138 run --args="plugin-smoke fixtures/plugin-serialization /tmp/bta-compat-plugin-work"
 ```
 
-The matrix (`2.1.0`, `2.2.20`, `2.3.0`, `2.3.10`, `2.3.20`) is hard-coded in
+The matrix (`2.1.0` through `2.5.0`, see `implMatrix`) is hard-coded in
 `build.gradle.kts`. Each impl version ships with a matching `kotlin-stdlib`,
 a `kotlinx-serialization-core` runtime, and a matching
 `kotlin-serialization-compiler-plugin-embeddable` jar in its own resolvable

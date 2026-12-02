@@ -5,7 +5,8 @@
   "dependencies": {
     "com.michael-bull.kotlin-result:kotlin-result": {
       "version": "2.3.1",
-      "sha256": "96289c225b06d20156a0695432afc104f187ab68c84e9b8bed7af573e5194c83"
+      "sha256": "96289c225b06d20156a0695432afc104f187ab68c84e9b8bed7af573e5194c83",
+      "redirect_target": "com.michael-bull.kotlin-result:kotlin-result-jvm"
     },
     "org.apiguardian:apiguardian-api": {
       "version": "1.1.2",
@@ -39,7 +40,8 @@
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-json": {
       "version": "1.7.3",
-      "sha256": "b1e9138499ed8d20375edda3f2b1c95f3103a258eff6af9edc5ea07100f2b29c"
+      "sha256": "b1e9138499ed8d20375edda3f2b1c95f3103a258eff6af9edc5ea07100f2b29c",
+      "redirect_target": "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm"
     },
     "org.jetbrains:annotations": {
       "version": "13.0",
@@ -155,10 +157,87 @@
         "transitive": true
       }
     },
+    "bta_impl_2_5": {
+      "org.jetbrains.kotlin:kotlin-build-tools-api": {
+        "version": "2.5.0",
+        "sha256": "68077e48da6fe8ebcaf03371eb7e0b0103e75256e8a37f57b60fd8e48d3e6b7a",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-build-tools-cri-impl": {
+        "version": "2.5.0",
+        "sha256": "50ad893a619caccd92f06694a07b71ad0b792bfbcf8ef5e0639bc5d96e3391b7",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-build-tools-impl": {
+        "version": "2.5.0",
+        "sha256": "8cc03d8c0021b0794f5b8f4d383081bb9f9a8b0b9b7cdd5de9430a822de4317e"
+      },
+      "org.jetbrains.kotlin:kotlin-compiler-embeddable": {
+        "version": "2.5.0",
+        "sha256": "16f389272d6bfd2a02dde9b2f5b99048de8a55ffa03877accb45ec46fba15b81",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-compiler-runner": {
+        "version": "2.5.0",
+        "sha256": "03d19c51a40df983c363a19184c176c46159f85b38d80f6158bbaf6eb280e6fa",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-daemon-client": {
+        "version": "2.5.0",
+        "sha256": "08e9ecbf0a46fd02a8e6936d63ec07dead9603c516fbf3658a207e8626666e47",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-daemon-embeddable": {
+        "version": "2.5.0",
+        "sha256": "68e7b6065b9270e64143b73156898182f9c167c4922ad921d5c1791872a52f8d",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-reflect": {
+        "version": "1.6.10",
+        "sha256": "3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-stdlib": {
+        "version": "2.5.0",
+        "sha256": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:kotlin-tooling-core": {
+        "version": "2.5.0",
+        "sha256": "4dc5ec54a924c0d66d6f918e67aa28a569275a64cdfdaab11061c9eb9bb16b67",
+        "transitive": true
+      },
+      "org.jetbrains.kotlin:typescript-export-standalone-embeddable": {
+        "version": "2.5.0",
+        "sha256": "89bd2639ee7dd85727fad2bdab007ef201ee39ea5444580d66e9fc8c941c8633",
+        "transitive": true
+      },
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": {
+        "version": "1.8.0",
+        "sha256": "9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5",
+        "transitive": true
+      },
+      "org.jetbrains:annotations": {
+        "version": "13.0",
+        "sha256": "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478",
+        "transitive": true
+      }
+    },
     "fixture": {
       "org.jetbrains.kotlin:kotlin-stdlib": {
         "version": "2.3.20",
         "sha256": "0ae12504a5040ebaf37703908483420d1a5624dd1d93f357665f8c77c848a01e"
+      },
+      "org.jetbrains:annotations": {
+        "version": "13.0",
+        "sha256": "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478",
+        "transitive": true
+      }
+    },
+    "fixture_2_5": {
+      "org.jetbrains.kotlin:kotlin-stdlib": {
+        "version": "2.5.0",
+        "sha256": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7"
       },
       "org.jetbrains:annotations": {
         "version": "13.0",

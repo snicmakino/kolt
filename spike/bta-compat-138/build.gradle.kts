@@ -21,10 +21,10 @@ repositories {
 
 val btaApiVersion = "2.3.20"
 
-// Covers: one representative from each pre-adapter minor line (2.1.0, 2.2.20)
-// plus every publicly shipped 2.3.x patch — 2.3.x is the adapter's own line,
-// so in-line patch stability is a support-policy input for ADR 0022.
-val implMatrix = listOf("2.1.0", "2.2.20", "2.3.0", "2.3.10", "2.3.20")
+// Covers: one representative from each pre-adapter minor line (2.1.0, 2.2.20),
+// the 2.3.x patches (the adapter's own line), and the first and latest patch
+// of each later language release evaluated under ADR 0022 §3.
+val implMatrix = listOf("2.1.0", "2.2.20", "2.3.0", "2.3.10", "2.3.20", "2.3.21", "2.4.0", "2.4.21", "2.5.0")
 
 implMatrix.forEach { version ->
     val implName = "btaImpl_${version.replace('.', '_')}"
