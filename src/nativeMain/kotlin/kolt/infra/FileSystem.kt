@@ -107,6 +107,7 @@ fun ensureDirectoryRecursive(path: String): Result<Unit, MkdirFailed> {
         current.isEmpty() -> part
         else -> "$current/$part"
       }
+    if (isWindowsHost && current.length == 2 && current[1] == ':') continue
     if (mkdirCompat(current, 0b111111101u) != 0 && errno != EEXIST) {
       return Err(MkdirFailed(current))
     }
@@ -430,9 +431,14 @@ internal fun copyFile(src: String, dest: String): Result<Unit, CopyFailed> {
 
 data class HomeNotFound(val message: String = "HOME environment variable is not set")
 
+internal val isWindowsHost: Boolean = hostUname()?.sysname == "Windows"
+
 @OptIn(ExperimentalForeignApi::class)
 fun homeDirectory(): Result<String, HomeNotFound> {
-  val home = getenv("HOME")?.toKString()
+  val configuredHome = getenv("HOME")?.toKString()?.takeIf { it.isNotEmpty() }
+  val home =
+    if (isWindowsHost) (configuredHome ?: getenv("USERPROFILE")?.toKString())?.replace('\\', '/')
+    else configuredHome
   return if (home.isNullOrEmpty()) {
     Err(HomeNotFound())
   } else {

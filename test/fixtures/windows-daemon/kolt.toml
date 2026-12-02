@@ -1,0 +1,12 @@
+name = "daemon-fixture"
+version = "0.0.0"
+
+[kotlin]
+version = "2.3.20"
+
+[build]
+target = "mingwX64"
+main = "smoke.main"
+jdk = "25"
+sources = ["src"]
+test_sources = ["test"]

@@ -346,7 +346,7 @@ private constructor(
     private fun doBindAndListen(fd: Int, path: String, pathBytes: ByteArray): String? = memScoped {
       val addr = alloc<sockaddr_un>()
       val addrLen = fillSockaddrUn(addr, pathBytes)
-      if (bind(fd, addr.ptr.reinterpret<sockaddr>(), addrLen) != 0) {
+      if (bind(fd, addr.ptr.reinterpret<sockaddr>(), addrLen.convert()) != 0) {
         val e = errno
         platform.posix.close(fd)
         return@memScoped "bind($path) failed errno=$e"
@@ -366,7 +366,7 @@ private constructor(
       memScoped {
         val addr = alloc<sockaddr_un>()
         val addrLen = fillSockaddrUn(addr, path.encodeToByteArray())
-        platform.posix.connect(fd, addr.ptr.reinterpret<sockaddr>(), addrLen)
+        platform.posix.connect(fd, addr.ptr.reinterpret<sockaddr>(), addrLen.convert())
       }
       platform.posix.close(fd)
     }

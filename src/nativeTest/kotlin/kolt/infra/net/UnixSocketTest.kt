@@ -37,7 +37,7 @@ class UnixSocketTest {
 
   @Test
   fun recvExactReturnsInvalidArgumentForNegativeLength() {
-    UnixSocket(fd = -1).use { socket ->
+    UnixSocket(UnixSocketHandle(-1)).use { socket ->
       val result = socket.recvExact(-1)
       val err = assertIs<UnixSocketError.InvalidArgument>(result.getError())
       assertTrue(
@@ -69,7 +69,7 @@ class UnixSocketTest {
     // fd = -1 is never a valid descriptor, so send() returns -1
     // with EBADF before the kernel can ever touch a real socket.
     // This keeps the test deterministic and free of SIGPIPE risk.
-    UnixSocket(fd = -1).use { socket ->
+    UnixSocket(UnixSocketHandle(-1)).use { socket ->
       val result = socket.sendAll(byteArrayOf(1, 2, 3))
       val err = assertIs<UnixSocketError.SendFailed>(result.getError())
       assertEquals(EBADF, err.errno, "expected EBADF on send to -1")

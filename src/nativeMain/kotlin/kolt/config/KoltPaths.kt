@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.map
 import com.github.michaelbull.result.mapError
 import kolt.infra.homeDirectory
+import kolt.infra.isWindowsHost
 
 internal const val KOLT_LOCAL_TOML = "kolt.local.toml"
 
@@ -39,9 +40,9 @@ internal data class KoltPaths(val home: String) {
 
   fun jdkPath(version: String): String = "$toolchainsDir/jdk/$version"
 
-  fun javaBin(version: String): String = "${jdkPath(version)}/bin/java"
+  fun javaBin(version: String): String = "${jdkPath(version)}/bin/java$javaExecutableExtension"
 
-  fun jarBin(version: String): String = "${jdkPath(version)}/bin/jar"
+  fun jarBin(version: String): String = "${jdkPath(version)}/bin/jar$javaExecutableExtension"
 
   fun konancPath(version: String): String = "$toolchainsDir/konanc/$version"
 
@@ -56,6 +57,8 @@ internal data class KoltPaths(val home: String) {
   fun toolsBundleJarPath(alias: String, version: String, fileName: String): String =
     "${toolsBundleDir(alias, version)}/$fileName"
 }
+
+private val javaExecutableExtension: String = if (isWindowsHost) ".exe" else ""
 
 internal fun resolveKoltPaths(): Result<KoltPaths, String> =
   homeDirectory().map { KoltPaths(it) }.mapError { it.message }

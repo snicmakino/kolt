@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.ProcessError
 import kolt.infra.executeCommand
+import kolt.infra.isWindowsHost
 import kolt.infra.output.ColorPolicy
 import kolt.infra.output.Stream
 
@@ -31,7 +32,9 @@ class NativeSubprocessBackend(
 ) : NativeCompilerBackend {
 
   override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
-    val argv = nativeSubprocessArgv(konancBin, args, jdkMajorVersion)
+    val argv =
+      if (isWindowsHost) windowsNativeSubprocessArgv(konancBin, args, javaHome, jdkMajorVersion)
+      else nativeSubprocessArgv(konancBin, args, jdkMajorVersion)
     val env = buildMap {
       if (javaHome != null) put("JAVA_HOME", javaHome)
       // Signal konanc to emit plain (non-ANSI) diagnostics when kolt's color
@@ -44,6 +47,31 @@ class NativeSubprocessBackend(
     }
     return Ok(NativeCompileOutcome(stderr = ""))
   }
+}
+
+// CreateProcessW launches executables directly. Invoke the compiler main used by run_konan.bat.
+private fun windowsNativeSubprocessArgv(
+  konancBin: String,
+  args: List<String>,
+  javaHome: String?,
+  jdkMajorVersion: Int?,
+): List<String> = buildList {
+  val konanHome = konancBin.substringBeforeLast("/bin/")
+  add(if (javaHome == null) "java.exe" else "$javaHome/bin/java.exe")
+  if (jdkMajorVersion != null && jdkMajorVersion >= 23) {
+    add("--sun-misc-unsafe-memory-access=allow")
+    add("--enable-native-access=ALL-UNNAMED")
+  }
+  add("-ea")
+  add("-Xmx3G")
+  add("-XX:TieredStopAtLevel=1")
+  add("-Dfile.encoding=UTF-8")
+  add("-Dkonan.home=$konanHome")
+  add("-cp")
+  add("$konanHome/konan/lib/kotlin-native-compiler-embeddable.jar")
+  add("org.jetbrains.kotlin.cli.utilities.MainKt")
+  add("konanc")
+  addAll(args)
 }
 
 // `args` are the konanc argv AFTER the binary (ADR 0024 §4); the subprocess

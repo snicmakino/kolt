@@ -76,12 +76,15 @@ private fun fileName(path: String): String {
 }
 
 internal fun outputKexePath(config: KoltConfig, profile: Profile = Profile.Debug): String =
-  "${nativeTargetDir(config, profile)}/${config.name}.kexe"
+  "${nativeTargetDir(config, profile)}/${config.name}.${executableExtension(config)}"
 
 internal fun outputNativeTestKexePath(
   config: KoltConfig,
   profile: Profile = Profile.Debug,
-): String = "${nativeTargetDir(config, profile)}/${config.name}-test.kexe"
+): String = "${nativeTargetDir(config, profile)}/${config.name}-test.${executableExtension(config)}"
+
+private fun executableExtension(config: KoltConfig): String =
+  if (config.build.target == "mingwX64") "exe" else "kexe"
 
 internal fun outputNativeKlibPath(config: KoltConfig, profile: Profile = Profile.Debug): String =
   "${nativeTargetDir(config, profile)}/${config.name}-klib"

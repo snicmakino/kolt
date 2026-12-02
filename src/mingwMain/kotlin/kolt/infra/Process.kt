@@ -4,11 +4,13 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointed
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.MemScope
 import kotlinx.cinterop.UIntVar
+import kotlinx.cinterop.ULongVar
 import kotlinx.cinterop.UShortVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
@@ -16,6 +18,7 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.set
 import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.toCPointer
@@ -30,6 +33,8 @@ import platform.windows.CloseHandle
 import platform.windows.CreateFileW
 import platform.windows.CreateProcessW
 import platform.windows.DETACHED_PROCESS
+import platform.windows.DeleteProcThreadAttributeList
+import platform.windows.EXTENDED_STARTUPINFO_PRESENT
 import platform.windows.FILE_APPEND_DATA
 import platform.windows.FILE_ATTRIBUTE_NORMAL
 import platform.windows.FILE_SHARE_READ
@@ -40,13 +45,19 @@ import platform.windows.GENERIC_WRITE
 import platform.windows.GetEnvironmentStringsW
 import platform.windows.GetExitCodeProcess
 import platform.windows.GetStdHandle
+import platform.windows.HANDLE
 import platform.windows.INFINITE
+import platform.windows.InitializeProcThreadAttributeList
+import platform.windows.LPPROC_THREAD_ATTRIBUTE_LIST
 import platform.windows.OPEN_ALWAYS
 import platform.windows.PROCESS_INFORMATION
+import platform.windows.PROC_THREAD_ATTRIBUTE_HANDLE_LIST
 import platform.windows.SECURITY_ATTRIBUTES
 import platform.windows.STARTF_USESTDHANDLES
+import platform.windows.STARTUPINFOEXW
 import platform.windows.STARTUPINFOW
 import platform.windows.STD_INPUT_HANDLE
+import platform.windows.UpdateProcThreadAttribute
 import platform.windows.WAIT_OBJECT_0
 import platform.windows.WaitForSingleObject
 
@@ -153,18 +164,13 @@ actual fun spawnDetached(
       return@memScoped Err(ProcessError.ForkFailed)
     }
 
-    val startupInfo = alloc<STARTUPINFOW>()
-    startupInfo.cb = sizeOfStartupInfo()
-    startupInfo.dwFlags = STARTF_USESTDHANDLES.convert()
-    startupInfo.hStdInput = stdinHandle
-    startupInfo.hStdOutput = outHandle
-    startupInfo.hStdError = outHandle
     val processInfo = alloc<PROCESS_INFORMATION>()
-
-    val flags = (DETACHED_PROCESS or CREATE_NEW_PROCESS_GROUP).toUInt()
-    val launched = createChildProcess(args, extraEnv, flags, startupInfo, processInfo)
-    CloseHandle(stdinHandle)
-    CloseHandle(outHandle)
+    val launched = try {
+      createDetachedChild(args, extraEnv, stdinHandle, outHandle, processInfo)
+    } finally {
+      CloseHandle(stdinHandle)
+      CloseHandle(outHandle)
+    }
     if (!launched) {
       return@memScoped Err(ProcessError.ForkFailed)
     }
@@ -173,6 +179,53 @@ actual fun spawnDetached(
     CloseHandle(processInfo.hProcess)
     CloseHandle(processInfo.hThread)
     Ok(Unit)
+  }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun MemScope.createDetachedChild(
+  args: List<String>,
+  extraEnv: Map<String, String>,
+  input: HANDLE,
+  output: HANDLE,
+  processInfo: PROCESS_INFORMATION,
+): Boolean {
+  val attributeBytes = alloc<ULongVar>()
+  InitializeProcThreadAttributeList(null, 1u, 0u, attributeBytes.ptr)
+  if (attributeBytes.value == 0uL) return false
+  val wordBytes = sizeOf<ULongVar>().toULong()
+  val words = (attributeBytes.value + wordBytes - 1uL) / wordBytes
+  val attributes: LPPROC_THREAD_ATTRIBUTE_LIST = allocArray<ULongVar>(words.toLong()).reinterpret()
+  if (InitializeProcThreadAttributeList(attributes, 1u, 0u, attributeBytes.ptr) == 0) return false
+  try {
+    // A detached daemon must release any output pipe inherited from kolt's caller.
+    val handles = allocArray<COpaquePointerVar>(2)
+    handles[0] = input
+    handles[1] = output
+    if (
+      UpdateProcThreadAttribute(
+        attributes,
+        0u,
+        PROC_THREAD_ATTRIBUTE_HANDLE_LIST.toULong(),
+        handles,
+        (2 * sizeOf<COpaquePointerVar>()).toULong(),
+        null,
+        null,
+      ) == 0
+    ) return false
+
+    val extendedInfo = alloc<STARTUPINFOEXW>()
+    extendedInfo.lpAttributeList = attributes
+    val info = extendedInfo.StartupInfo
+    info.cb = sizeOf<STARTUPINFOEXW>().toUInt()
+    info.dwFlags = STARTF_USESTDHANDLES.toUInt()
+    info.hStdInput = input
+    info.hStdOutput = output
+    info.hStdError = output
+    val flags = (DETACHED_PROCESS or CREATE_NEW_PROCESS_GROUP or EXTENDED_STARTUPINFO_PRESENT).toUInt()
+    return createChildProcess(args, extraEnv, flags, info, processInfo)
+  } finally {
+    DeleteProcThreadAttributeList(attributes)
   }
 }
 

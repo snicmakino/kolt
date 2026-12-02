@@ -13,10 +13,6 @@ data class ReapResult(val reaped: Int, val alive: Int, val failed: Int)
 // compile state, not daemon sockets. Never touched by the reaper.
 private const val IC_STATE_DIR_NAME = "ic"
 
-// Probe-based reaper for orphaned daemon sockets. Layout per ADR 0022:
-// `<base>/<projectHash>/<kotlinVersion>/jvm-compiler-daemon.sock`. A version dir is
-// reaped when: (a) no `jvm-compiler-daemon.sock` exists, or (b) connect fails. A
-// project dir is removed only after all of its version subdirs are reaped.
 // Invariant: a live daemon is never touched.
 internal fun reapStaleDaemons(daemonBaseDir: String): ReapResult {
   if (!fileExists(daemonBaseDir)) return ReapResult(0, 0, 0)
@@ -36,19 +32,12 @@ internal fun reapStaleDaemons(daemonBaseDir: String): ReapResult {
     var versionsRemaining = 0
     for (versionDir in versionDirs) {
       val versionFullDir = "$projectFullDir/$versionDir"
-      // #181: enumerate all JVM daemon sockets in the version dir
-      // (`jvm-compiler-daemon.sock`, `jvm-compiler-daemon-noplugins.sock`,
-      // `jvm-compiler-daemon-<8hex>.sock`),
-      // not just the bare `jvm-compiler-daemon.sock`. If any fingerprint is alive,
-      // the whole version dir stays — reaping would unlink the live
-      // socket file. Stale siblings ride along until they're the only
-      // ones left.
-      val jvmSockets =
+      val sockets =
         listFiles(versionFullDir)
           .getOrElse { emptyList() }
-          .filter { isJvmDaemonSocket(it) }
+          .filter { isJvmDaemonSocket(it) || isNativeDaemonSocket(it) }
           .map { "$versionFullDir/$it" }
-      val aliveHere = jvmSockets.count { probeAlive(it) }
+      val aliveHere = sockets.count { probeAlive(it) }
       if (aliveHere > 0) {
         alive += aliveHere
         versionsRemaining++
