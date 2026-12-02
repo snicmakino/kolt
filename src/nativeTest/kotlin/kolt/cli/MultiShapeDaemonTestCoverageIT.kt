@@ -494,13 +494,13 @@ private fun assertIcSegmentsPopulated(fixtureDir: String, fixtureName: String) {
 private fun shrunkSnapshotsDir(): String {
   val home =
     getenv("HOME")?.toKString() ?: error("HOME env var not set; cannot resolve daemon IC root")
-  return "$home/.kolt/daemon/ic/$FIXTURE_KOTLIN_VERSION/shrunk-snapshots"
+  return "$home/.kolt/daemon/ic/$BUNDLED_DAEMON_KOTLIN_VERSION/shrunk-snapshots/$FIXTURE_KOTLIN_VERSION"
 }
 
 private fun perJarSnapshotsDir(): String {
   val home =
     getenv("HOME")?.toKString() ?: error("HOME env var not set; cannot resolve daemon IC root")
-  return "$home/.kolt/daemon/ic/$FIXTURE_KOTLIN_VERSION/classpath-snapshots"
+  return "$home/.kolt/daemon/ic/$BUNDLED_DAEMON_KOTLIN_VERSION/classpath-snapshots/$FIXTURE_KOTLIN_VERSION"
 }
 
 private fun assertShrunkSnapshotsPopulated(fixtureName: String) {

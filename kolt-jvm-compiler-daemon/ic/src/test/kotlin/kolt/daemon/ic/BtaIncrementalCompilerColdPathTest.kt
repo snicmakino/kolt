@@ -193,10 +193,9 @@ class BtaIncrementalCompilerColdPathTest {
       }
     val outputDir = workRoot.resolve("classes").apply { createDirectories() }
     val cacheDir = workRoot.resolve("shrunk-snapshots").apply { createDirectories() }
-    val cache = ShrunkClasspathSnapshotCache(cacheDir = cacheDir)
 
     val compiler =
-      BtaIncrementalCompiler.create(btaImplJars = btaImplJars, shrunkSnapshotCache = cache)
+      BtaIncrementalCompiler.create(btaImplJars = btaImplJars, shrunkSnapshotsDir = cacheDir)
         .getOrElse { fail("failed to load BTA toolchain: $it") }
 
     fun runCompile(scope: String) {
