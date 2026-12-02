@@ -417,9 +417,12 @@ private fun doCheckInner(useDaemon: Boolean, profile: Profile): Result<Unit, Int
       return Err(it.exitCode)
     }
   val cmd = checkCommand(config, classpath, pArgs, kotlincPath = managedKotlincBin)
+  val argv =
+    if (isWindowsHost) windowsKotlincArgv(cmd, managedJdkBins.home, jdkMajorVersionFor(config))
+    else cmd
 
   println("checking ${config.name}...")
-  executeCommand(cmd, mapOf("JAVA_HOME" to managedJdkBins.home)).getOrElse { error ->
+  executeCommand(argv, mapOf("JAVA_HOME" to managedJdkBins.home)).getOrElse { error ->
     eprintError(formatProcessError(error, "check"))
     return Err(EXIT_BUILD_ERROR)
   }
@@ -597,7 +600,11 @@ private fun doBuildInner(
       }
 
   val subprocessBackend =
-    SubprocessCompilerBackend(kotlincBin = managedKotlincBin, javaHome = managedJdkBins.home)
+    SubprocessCompilerBackend(
+      kotlincBin = managedKotlincBin,
+      javaHome = managedJdkBins.home,
+      jdkMajorVersion = jdkMajorVersionFor(config),
+    )
   val backend: CompilerBackend =
     resolveCompilerBackend(
       config = config,
@@ -1285,7 +1292,11 @@ private fun doTestInner(
       }
 
   val testSubprocessBackend =
-    SubprocessCompilerBackend(kotlincBin = managedKotlincBin, javaHome = javaHome)
+    SubprocessCompilerBackend(
+      kotlincBin = managedKotlincBin,
+      javaHome = javaHome,
+      jdkMajorVersion = jdkMajorVersionFor(config),
+    )
   // #376: route the test compile through the same daemon-or-fallback path as
   // the main compile. The compileScope=Test segment isolates the BTA
   // workingDirectory so test-side IC state cannot wipe `build/classes/` via

@@ -92,6 +92,8 @@ Client action: exit 0 → spawn fresh daemon next build; exit 64 → kolt bug, f
 
 The daemon is the default backend from PR3 of #14. `kolt build` wires `FallbackCompilerBackend(DaemonCompilerBackend, SubprocessCompilerBackend)`. `BackendUnavailable` (missing JDK, unwritable daemon dir, stale socket, connect refused) and `InternalMisuse` (kolt bug) trigger fallback. `CompilationFailed` (user code errors) does not — the daemon's verdict is the build's verdict.
 
+On Windows the subprocess backend starts the bundled Kotlin preloader directly with the managed Java executable.
+
 `reportFallback` emits one stderr line per fallback: `warning` for `BackendUnavailable.*`, `error` for `InternalMisuse`. `InternalMisuse` is deliberately loud so dogfooding surfaces bugs. `kolt build --no-daemon` bypasses the daemon for a single invocation; no `kolt.toml` knob exists.
 
 The opt-in plan (ship as `kolt build --daemon`, flip default after spikes #88–#91) was abandoned because all its transient artifacts — flag, doc caveat, interim ADR status — would need reverting a release later.

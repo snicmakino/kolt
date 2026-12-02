@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.ProcessError
 import kolt.infra.executeCommand
+import kolt.infra.isWindowsHost
 import kolt.infra.output.ColorPolicy
 import kolt.infra.output.Stream
 import kolt.infra.pathListSeparator
@@ -22,10 +23,13 @@ class SubprocessCompilerBackend(
   private val kotlincBin: String,
   private val javaHome: String? = null,
   private val colorPolicy: () -> ColorPolicy = ColorPolicy::current,
+  private val jdkMajorVersion: Int? = null,
 ) : CompilerBackend {
 
   override fun compile(request: CompileRequest): Result<CompileOutcome, CompileError> {
-    val argv = subprocessArgv(kotlincBin, request)
+    val command = subprocessArgv(kotlincBin, request)
+    val argv =
+      if (isWindowsHost) windowsKotlincArgv(command, javaHome, jdkMajorVersion) else command
     val env = buildMap {
       if (javaHome != null) put("JAVA_HOME", javaHome)
       // Signal kotlinc to emit plain (non-ANSI) diagnostics when kolt's color
@@ -38,6 +42,29 @@ class SubprocessCompilerBackend(
     }
     return Ok(CompileOutcome(stdout = "", stderr = ""))
   }
+}
+
+// CreateProcessW cannot run kotlinc.bat directly. Use the same preloader and compiler entry point.
+internal fun windowsKotlincArgv(
+  command: List<String>,
+  javaHome: String?,
+  jdkMajorVersion: Int?,
+): List<String> = buildList {
+  val kotlinHome = command.first().substringBeforeLast("/bin/")
+  add(if (javaHome == null) "java.exe" else "$javaHome/bin/java.exe")
+  add("-Xmx256M")
+  add("-Xms32M")
+  if (jdkMajorVersion != null && jdkMajorVersion >= 24) {
+    add("--enable-native-access=ALL-UNNAMED")
+    add("--sun-misc-unsafe-memory-access=allow")
+  }
+  add("-cp")
+  add("$kotlinHome/lib/kotlin-preloader.jar")
+  add("org.jetbrains.kotlin.preloading.Preloader")
+  add("-cp")
+  add("$kotlinHome/lib/kotlin-compiler.jar")
+  add("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
+  addAll(command.drop(1))
 }
 
 internal fun subprocessArgv(kotlincBin: String, request: CompileRequest): List<String> = buildList {
