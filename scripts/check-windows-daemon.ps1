@@ -29,17 +29,27 @@ Get-ChildItem -File -LiteralPath (Join-Path $client 'native-daemon/deps') |
 $env:KOLT_NATIVE_DAEMON_JAR = $daemon
 
 function Invoke-Kolt {
-    $lines = & $kolt @args 2>&1 | ForEach-Object { "$_" }
-    $lines | ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0) { throw "kolt $args exited with $LASTEXITCODE" }
-    $lines -join "`n"
+    Write-Host "Running kolt $args"
+    $logName = $args -join '-'
+    $stdout = Join-Path $env:RUNNER_TEMP "kolt-$logName.stdout"
+    $stderr = Join-Path $env:RUNNER_TEMP "kolt-$logName.stderr"
+    $process = Start-Process -FilePath $kolt -ArgumentList $args -WorkingDirectory (Get-Location).Path `
+        -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(300000)) {
+        $process.Kill($true)
+        Get-Content -LiteralPath $stdout, $stderr
+        throw "kolt $args timed out"
+    }
+    $output = (Get-Content -Raw -LiteralPath $stdout) + "`n" + (Get-Content -Raw -LiteralPath $stderr)
+    Write-Host $output
+    if ($process.ExitCode -ne 0) { throw "kolt $args exited with $($process.ExitCode)" }
+    $output
 }
 
 $fixture = Join-Path $env:RUNNER_TEMP 'daemon-fixture'
 Copy-Item -Recurse -LiteralPath (Join-Path $PSScriptRoot '../test/fixtures/windows-daemon') -Destination $fixture
 Push-Location $fixture
 try {
-    [void](Invoke-Kolt --version)
     $buildOutput = Invoke-Kolt build
     if ($buildOutput -notmatch 'starting native compiler daemon' -or $buildOutput -match 'falling back to subprocess') {
         throw 'The Windows build did not compile through the daemon'

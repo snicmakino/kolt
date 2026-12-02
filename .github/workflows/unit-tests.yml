@@ -593,9 +593,24 @@ jobs:
           name: mingw64-client
           path: build/windows-client
 
-      - name: Build, test, reap, and fall back on Windows
+      - name: Run the Windows CLI
+        shell: pwsh
+        run: |
+          $env:Path = "$(Resolve-Path -LiteralPath 'build/mingw64/bin');$env:Path"
+          & ./build/windows-client/kolt.exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install the Windows Kotlin/Native compiler
+        id: konan
         shell: pwsh
         run: |
           $konan = ./scripts/setup-windows-konanc.ps1 -InstallDirectory $env:RUNNER_TEMP
+          "home=$konan" >> $env:GITHUB_OUTPUT
+
+      - name: Build, test, reap, and fall back on Windows
+        shell: pwsh
+        env:
+          KONAN_HOME: ${{ steps.konan.outputs.home }}
+        run: |
           & ./scripts/check-windows-daemon.ps1 -ClientDirectory build/windows-client `
-            -KonanHome $konan -RuntimeDllDirectory build/mingw64/bin
+            -KonanHome $env:KONAN_HOME -RuntimeDllDirectory build/mingw64/bin
