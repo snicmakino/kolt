@@ -41,8 +41,14 @@ env:
   BOOTSTRAP_KOLT: /tmp/kolt-bootstrap/bin/kolt   # = $BOOTSTRAP_DIR/bin/kolt; kept literal because YAML env entries cannot reference each other.
 
 jobs:
+  windows-dist:
+    uses: ./.github/workflows/windows-dist.yml
+    permissions:
+      contents: read
+
   release:
     name: Release
+    needs: windows-dist
     # Pinned: the arm64 multiarch install below breaks on the 26.04 image
     # (apt wants to downgrade ~90 amd64 packages to match arm64 ports).
     runs-on: ubuntu-24.04
@@ -263,6 +269,12 @@ jobs:
           (cd dist && sha256sum "kolt-${VERSION}-linux-arm64.tar.gz" > "kolt-${VERSION}-linux-arm64.tar.gz.sha256")
           echo "assembled $ARM64_TARBALL"
 
+      - name: Download verified Windows assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-windows-x64
+          path: dist/
+
       - name: Publish to GitHub Release
         if: github.event_name == 'push' || !inputs.dry_run
         env:
@@ -273,6 +285,7 @@ jobs:
           VERSION="${TAG#v}"
           X64_TARBALL="dist/kolt-${VERSION}-linux-x64.tar.gz"
           ARM64_TARBALL="dist/kolt-${VERSION}-linux-arm64.tar.gz"
+          WINDOWS_TARBALL="dist/kolt-${VERSION}-windows-x64.tar.gz"
 
           PRERELEASE_FLAG=""
           case "$TAG" in
@@ -294,7 +307,9 @@ jobs:
             "$X64_TARBALL" \
             "${X64_TARBALL}.sha256" \
             "$ARM64_TARBALL" \
-            "${ARM64_TARBALL}.sha256"
+            "${ARM64_TARBALL}.sha256" \
+            "$WINDOWS_TARBALL" \
+            "${WINDOWS_TARBALL}.sha256"
 
       # The macos job (separate runner) needs the x64 dist tree to assemble
       # the macos tarball — same pattern as linux-arm64 reuses it for daemon

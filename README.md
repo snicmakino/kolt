@@ -33,6 +33,15 @@ brew install snicmakino/kolt/kolt
 
 The formula in [snicmakino/homebrew-kolt](https://github.com/snicmakino/homebrew-kolt) is bumped automatically on each release.
 
+On Windows x64, download [`install.ps1`](https://github.com/snicmakino/kolt/blob/main/install.ps1) and run it from PowerShell:
+
+```powershell
+.\install.ps1
+kolt --version
+```
+
+The installer verifies the Windows archive's SHA-256, installs it under `~/.local/share/kolt/`, and adds `~/.local/bin` to the user PATH. `kolt self update` switches the installed version in place. For a portable installation, download the Windows archive and its checksum from [GitHub Releases](https://github.com/snicmakino/kolt/releases), verify it with `Get-FileHash -Algorithm SHA256`, extract it, and run `bin\kolt.exe`.
+
 ### Environment variables
 
 - `KOLT_VERSION=<v>` — install a specific version instead of the latest stable.
@@ -40,10 +49,11 @@ The formula in [snicmakino/homebrew-kolt](https://github.com/snicmakino/homebrew
 
 ### Supported platforms
 
-The installer supports **linux-x64**, **linux-arm64**, and **macos-arm64**, auto-selected by host architecture.
+The shell installer selects **linux-x64**, **linux-arm64**, or **macos-arm64**. The PowerShell installer supports **windows-x64**.
 
 - **linux-x64** — fully supported.
 - **macos-arm64** (Apple Silicon) — fully supported.
+- **windows-x64** — JVM and `mingwX64` build and test, with both compiler daemons and subprocess fallback. Native projects using third-party C libraries need those libraries' development headers and import libraries.
 - **linux-arm64** — JVM-only. JetBrains ships no Kotlin/Native compiler (`konanc`) for linux-aarch64, so native targets (`linuxArm64`, etc.) cannot be compiled on a linux-arm64 host; `[build] target = "jvm"` projects build, test, and run normally. The released arm64 binary is itself cross-compiled on x64.
 
 macOS x64 (Intel) is tracked in [#82](https://github.com/snicmakino/kolt/issues/82). For other platforms see [Building from source](#building-from-source).
