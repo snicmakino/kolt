@@ -235,7 +235,9 @@ extract_and_link() {
     el_libexec_abs="$el_install_dir/libexec"
     for el_argfile in "$el_install_dir/libexec/classpath/"*.argfile; do
         if [ -f "$el_argfile" ]; then
-            sed -i "s|@KOLT_LIBEXEC@|$el_libexec_abs|g" "$el_argfile"
+            # No `sed -i`: GNU and BSD sed disagree on its argument.
+            sed "s|@KOLT_LIBEXEC@|$el_libexec_abs|g" "$el_argfile" > "$el_argfile.tmp"
+            mv "$el_argfile.tmp" "$el_argfile"
         fi
     done
 
