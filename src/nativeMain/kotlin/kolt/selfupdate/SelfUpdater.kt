@@ -352,7 +352,7 @@ class SelfUpdater(
     val actual = readSelfExe().get()?.replace('\\', '/')
     if (
       version == null ||
-        releases.validateTag("v$version").isErr ||
+        !windowsInstalledVersion.matches(version) ||
         !isWindowsInstall(directory, version) ||
         !actual.equals("$directory/bin/kolt.exe", ignoreCase = true)
     ) {
@@ -360,6 +360,8 @@ class SelfUpdater(
     }
     return Ok(Layout(pointer, directory, shareRoot, windows = true))
   }
+
+  private val windowsInstalledVersion = Regex("""\d+\.\d+\.\d+(?:-(?:rc|beta)\.[1-9][0-9]*)?""")
 
   // Refuse before any network or extraction work if the user cannot write
   // the share root (where the new version dir lands) or the bin symlink's

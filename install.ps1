@@ -18,8 +18,23 @@ $stage = (New-Item -ItemType Directory -Path (Join-Path $share ".install-$PID"))
 try {
     if (!$Archive) {
         $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/snicmakino/kolt/releases/latest'
-        if ($release.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { throw 'Expected a stable kolt release.' }
-        $expectedName = "kolt-$($Matches[1])-windows-x64.tar.gz"
+        if ($release.tag_name -cnotmatch '^v(\d+\.\d+\.\d+)$') { throw 'Expected a stable kolt release.' }
+        $selectedVersion = $Matches[1]
+        $manifest = Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/snicmakino/kolt/main/YANKED'
+        $manifestText = ([string]$manifest.Content).TrimEnd("`r", "`n")
+        $entries = if ($manifestText) { $manifestText -split '\r?\n' } else { @() }
+        foreach ($entry in $entries) {
+            $fields = $entry -split "`t"
+            if ($fields.Count -ne 3 -or '' -in $fields -or $entry -ne $entry.Trim()) {
+                throw 'Invalid YANKED manifest.'
+            }
+            if ($fields[0] -eq $selectedVersion) {
+                $message = "kolt $selectedVersion was yanked. Use $($fields[1]) instead. $($fields[2])"
+                if ($env:KOLT_ALLOW_YANKED -ne '1') { throw $message }
+                Write-Warning $message
+            }
+        }
+        $expectedName = "kolt-$selectedVersion-windows-x64.tar.gz"
         foreach ($name in $expectedName, "$expectedName.sha256") {
             $asset = $release.assets | Where-Object name -eq $name | Select-Object -First 1
             if (!$asset) { throw "Missing release asset: $name" }
@@ -29,7 +44,7 @@ try {
     }
     $Archive = (Resolve-Path -LiteralPath $Archive).Path
     $assetName = Split-Path -Leaf $Archive
-    if ($assetName -notmatch '^kolt-(\d+\.\d+\.\d+)-windows-x64\.tar\.gz$') {
+    if ($assetName -cnotmatch '^kolt-(\d+\.\d+\.\d+(?:-(?:rc|beta)\.[1-9][0-9]*)?)-windows-x64\.tar\.gz$') {
         throw "Unexpected archive name: $assetName"
     }
     $version = $Matches[1]
