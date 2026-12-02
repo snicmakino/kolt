@@ -441,6 +441,10 @@ jobs:
           export HOME="$TEST_HOME"
           echo "Using isolated HOME: $HOME"
 
+          # The macOS binary loads Homebrew's curl and libarchive dylibs;
+          # install.sh refuses to proceed without them (#552).
+          brew install curl libarchive
+
           # Pin the version so install.sh skips its unauthenticated
           # api.github.com listing fetch: macOS runners share a small NAT IP
           # pool that is chronically rate-limited (403). The latest-selection

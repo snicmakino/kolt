@@ -18,6 +18,7 @@ KOLT_ALLOW_YANKED="${KOLT_ALLOW_YANKED:-0}"
 KOLT_TEST_BASE_URL="${KOLT_TEST_BASE_URL:-}"
 KOLT_TEST_YANKED_URL="${KOLT_TEST_YANKED_URL:-}"
 KOLT_TEST_RELEASES_URL="${KOLT_TEST_RELEASES_URL:-}"
+KOLT_TEST_BREW_PREFIX="${KOLT_TEST_BREW_PREFIX:-}"
 
 DEFAULT_YANKED_URL="https://raw.githubusercontent.com/snicmakino/kolt/main/YANKED"
 DEFAULT_RELEASES_API="https://api.github.com/repos/snicmakino/kolt/releases?per_page=100"
@@ -256,8 +257,32 @@ print_path_hint() {
     esac
 }
 
+# The macOS binary loads curl and libarchive from Homebrew's opt prefix; the
+# tarball does not carry them. Fail before downloading anything rather than
+# leave an install that dies in dyld.
+check_macos_runtime_libs() {
+    cm_prefix="${KOLT_TEST_BREW_PREFIX:-/opt/homebrew}"
+    cm_missing=""
+    for cm_lib in curl libarchive; do
+        if [ ! -d "$cm_prefix/opt/$cm_lib/lib" ]; then
+            cm_missing="$cm_missing $cm_lib"
+        fi
+    done
+    if [ -n "$cm_missing" ]; then
+        echo "kolt on macOS needs Homebrew's curl and libarchive; not found under $cm_prefix/opt:$cm_missing" >&2
+        echo "install them and re-run this script:" >&2
+        echo "  brew install curl libarchive" >&2
+        echo "or install kolt through Homebrew, which pulls them in:" >&2
+        echo "  brew install snicmakino/kolt/kolt" >&2
+        exit 1
+    fi
+}
+
 main() {
     platform=$(platform_detect)
+    case "$platform" in
+        macos-*) check_macos_runtime_libs ;;
+    esac
     yanked_manifest=$(fetch_yanked_and_validate)
     version=$(select_version "$platform" "$yanked_manifest")
     yank_check "$yanked_manifest" "$version"
