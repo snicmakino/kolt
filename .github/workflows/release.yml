@@ -43,7 +43,9 @@ env:
 jobs:
   release:
     name: Release
-    runs-on: ubuntu-latest
+    # Pinned: the arm64 multiarch install below breaks on the 26.04 image
+    # (apt wants to downgrade ~90 amd64 packages to match arm64 ports).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
