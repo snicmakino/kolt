@@ -50,5 +50,5 @@ kolt does not ship migration shims or legacy probes for its own earlier versions
 v1.0 is the first stability anchor.
 
 Scope gaps tracked toward v1.0 include macOS and linuxArm64 targets, private
-repositories, multi-module projects, and mixed Kotlin/Java sources. Development uses Kiro-style spec-driven workflow (`.kiro/specs/`) against
-persistent steering (`.kiro/steering/`).
+repositories, multi-module projects, and mixed Kotlin/Java sources. Development is issue-driven (see `CLAUDE.md`), with
+project context kept in `.kiro/steering/`.

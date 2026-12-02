@@ -21,8 +21,8 @@ not by layer.
 - `scripts/` — dev and release scripts.
 - `kolt.toml` — build configuration (kolt self-host config).
 
-`.kiro/` and `.claude/` hold spec-driven-development metadata and agent tooling. They
-are load-bearing for the workflow but out of scope for production code patterns.
+`.kiro/` and `.claude/` hold project context, archived specs and agent tooling. They
+are out of scope for production code patterns.
 
 ## Package Organization
 

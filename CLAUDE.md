@@ -35,81 +35,17 @@ cd kolt-native-compiler-daemon && kolt build     # Build Native daemon thin jar
 - `/kolt-usage` — How to use kolt (commands, kolt.toml configuration, dependencies)
 - `/kolt-dev` — Development guide (architecture, error handling policy, testing patterns)
 
-# Agentic SDLC and Spec-Driven Development
+## Workflow
 
-Kiro-style Spec-Driven Development on an agentic SDLC
+Work starts from a GitHub issue. Typos and one-line doc fixes may skip it. Never commit to `main` directly.
 
-## Project Context
+- **Branch**: `<issue>/<name>`, cut from `main`.
+- **One issue, one PR.** End the PR body with `Closes #N`.
+- **Small work** (bug with a reproducing test, one fix direction, a couple of files): TDD on the issue as written.
+- **Large work** (new wire format, cache layout, lockfile schema or public CLI surface; an issue that asks "A or B?"; 3+ files or a new module): settle the open decisions in the issue first, then split it into sub-issues. Each sub-issue is a vertical slice that builds, passes tests and is mergeable on its own. Implement sub-issues, not the parent.
+- **Design decisions** go in an ADR. Fold a contract delta into the closest existing ADR (1-2 lines); open a new ADR only for a new decision. Do not write requirements / design / task documents.
+- **Scope grows mid-task**: stop, file a follow-up issue, keep the current PR to its original shape.
+- **Tests**: for each test, name the regression only it catches. If you can't, drop it.
+- **Before claiming done**: re-run build and tests and report the actual output.
 
-### Paths
-- Steering: `.kiro/steering/`
-- Specs: `.kiro/specs/`
-
-### Steering vs Specification
-
-**Steering** (`.kiro/steering/`) - Guide AI with project-wide rules and context
-**Specs** (`.kiro/specs/`) - Formalize development process for individual features
-
-### Active Specifications
-- Check `.kiro/specs/` for active specifications
-- Use `/kiro-spec-status [feature-name]` to check progress
-
-## Development Guidelines
-- Think in English, generate responses in Japanese. All Markdown content written to project files (e.g., requirements.md, design.md, tasks.md, research.md, validation reports) MUST be written in the target language configured for this specification (see spec.json.language).
-
-## When SDD applies
-
-Default to TDD. SDD when one of these holds:
-- New wire format, cache layout, lockfile schema, or public CLI surface
-- Issue body presents options ("A or B?") instead of a fix direction
-- 3+ files or a new module need to be touched
-
-Bug fix shortcut: if a failing test can be written that reproduces the bug, TDD is sufficient — no spec needed.
-
-Mid-task escalation: if scope grows during TDD (new options surface, surface area expands beyond the original fix direction), pause, file a follow-up issue that captures the new shape, and run SDD on that issue. Don't grow the current PR to absorb the new scope.
-
-Fold any contract delta into the closest existing ADR (1-2 lines) — don't open a new ADR for a touch-up.
-
-Borderline → TDD. SDD escalation stays available mid-task; the inverse doesn't.
-
-State the call at kickoff in 1 sentence before code-touching tools.
-
-## Minimal Workflow
-- Phase 0 (optional): `/kiro-steering`, `/kiro-steering-custom`
-- Discovery: `/kiro-discovery "idea"` — determines action path, writes brief.md + roadmap.md for multi-spec projects
-- Phase 1 (Specification):
-  - Single spec: `/kiro-spec-quick {feature} [--auto]` or step by step:
-    - `/kiro-spec-init "description"`
-    - `/kiro-spec-requirements {feature}`
-    - `/kiro-validate-gap {feature}` (optional: for existing codebase)
-    - `/kiro-spec-design {feature} [-y]`
-    - `/kiro-validate-design {feature}` (optional: design review)
-    - `/kiro-spec-tasks {feature} [-y]`
-  - Multi-spec: `/kiro-spec-batch` — creates all specs from roadmap.md in parallel by dependency wave
-- Phase 2 (Implementation): `/kiro-impl {feature} [tasks]`
-  - Without task numbers: autonomous mode (subagent per task + independent review + final validation)
-  - With task numbers: manual mode (selected tasks in main context, still reviewer-gated before completion)
-  - `/kiro-validate-impl {feature}` (standalone re-validation)
-- Progress check: `/kiro-spec-status {feature}` (use anytime)
-
-## Skills Structure
-Skills are located in `.claude/skills/kiro-*/SKILL.md`
-- Each skill is a directory with a `SKILL.md` file
-- Skills run inline with access to conversation context
-- Skills may delegate parallel research to subagents for efficiency
-- Additional files (templates, examples) can be added to skill directories
-- `kiro-review` — task-local adversarial review protocol used by reviewer subagents
-- `kiro-debug` — root-cause-first debug protocol used by debugger subagents
-- `kiro-verify-completion` — fresh-evidence gate before success or completion claims
-- **If there is even a 1% chance a skill applies to the current task, invoke it.** Do not skip skills because the task seems simple.
-
-## Development Rules
-- 3-phase approval workflow: Requirements → Design → Tasks → Implementation
-- Human review required each phase; use `-y` only for intentional fast-track
-- Keep steering current and verify alignment with `/kiro-spec-status`
-- Follow the user's instructions precisely, and within that scope act autonomously: gather the necessary context and complete the requested work end-to-end in this run, asking questions only when essential information is missing or the instructions are critically ambiguous.
-
-## Steering Configuration
-- Load entire `.kiro/steering/` as project memory
-- Default files: `product.md`, `tech.md`, `structure.md`
-- Custom files are supported (managed via `/kiro-steering-custom`)
+Project context lives in `.kiro/steering/` (`product.md`, `tech.md`, `structure.md`, `kolt-target-model.md`); read it before unfamiliar work. `.kiro/specs/` holds specs from the earlier spec-driven workflow, kept because ADRs link to them. Do not add new ones.
