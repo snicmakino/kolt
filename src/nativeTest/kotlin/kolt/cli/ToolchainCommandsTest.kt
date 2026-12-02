@@ -5,6 +5,7 @@ import com.github.michaelbull.result.getError
 import kolt.config.KoltPaths
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.testTempRoot
 import kolt.infra.writeFileAsString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -158,7 +159,7 @@ class ResolveToolchainPathForRemoveTest {
 
   @Test
   fun kotlincInstalledReturnsKoltPathsPath() {
-    val paths = KoltPaths("/tmp/kolt_tc_remove_kotlinc")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_remove_kotlinc")
     val binDir = "${paths.toolchainsDir}/kotlinc/2.1.0/bin"
     ensureDirectoryRecursive(binDir)
     writeFileAsString("$binDir/kotlinc", "#!/bin/sh")
@@ -173,10 +174,10 @@ class ResolveToolchainPathForRemoveTest {
 
   @Test
   fun jdkInstalledReturnsKoltPathsPath() {
-    val paths = KoltPaths("/tmp/kolt_tc_remove_jdk")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_remove_jdk")
     val binDir = "${paths.toolchainsDir}/jdk/21/bin"
     ensureDirectoryRecursive(binDir)
-    writeFileAsString("$binDir/java", "#!/bin/sh")
+    writeFileAsString(paths.javaBin("21"), "#!/bin/sh")
     try {
       val result = resolveToolchainPathForRemove("jdk", "21", paths)
 
@@ -188,7 +189,7 @@ class ResolveToolchainPathForRemoveTest {
 
   @Test
   fun konancInstalledReturnsKoltPathsPath() {
-    val paths = KoltPaths("/tmp/kolt_tc_remove_konanc")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_remove_konanc")
     val binDir = "${paths.toolchainsDir}/konanc/2.3.20/bin"
     ensureDirectoryRecursive(binDir)
     writeFileAsString("$binDir/konanc", "#!/bin/sh")
@@ -203,7 +204,7 @@ class ResolveToolchainPathForRemoveTest {
 
   @Test
   fun notInstalledReturnsNull() {
-    val paths = KoltPaths("/tmp/kolt_tc_remove_not_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_remove_not_installed")
 
     val result = resolveToolchainPathForRemove("kotlinc", "2.1.0", paths)
 

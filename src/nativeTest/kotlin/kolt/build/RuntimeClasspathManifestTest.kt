@@ -2,8 +2,10 @@ package kolt.build
 
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.fileExists
+import kolt.infra.mkdirCompat
 import kolt.infra.readFileAsString
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.testConfig
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -12,16 +14,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
 import platform.posix.PATH_MAX
 import platform.posix.chdir
 import platform.posix.getcwd
-import platform.posix.mkdir
-import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
 class RuntimeClasspathManifestTest {
@@ -33,12 +32,12 @@ class RuntimeClasspathManifestTest {
   fun setUp() {
     originalCwd = memScoped {
       val buf = allocArray<ByteVar>(PATH_MAX)
-      getcwd(buf, PATH_MAX.toULong())?.toKString() ?: error("getcwd failed")
+      getcwd(buf, PATH_MAX.convert())?.toKString() ?: error("getcwd failed")
     }
-    tmpDir = createTempDir("kolt-runtime-classpath-manifest-")
+    tmpDir = createTestTempDir("kolt-runtime-classpath-manifest-")
     check(chdir(tmpDir) == 0) { "chdir to $tmpDir failed" }
     // Ensure build dir exists for writeFileAsString.
-    check(mkdir(BUILD_DIR, 0b111111101u) == 0) { "mkdir $BUILD_DIR failed" }
+    check(mkdirCompat(BUILD_DIR, 0b111111101u) == 0) { "mkdir $BUILD_DIR failed" }
   }
 
   @AfterTest
@@ -150,14 +149,5 @@ class RuntimeClasspathManifestTest {
     // Explicit invariants: LF-only and no trailing newline.
     assertFalse(content.contains('\r'), "manifest must not contain CR")
     assertFalse(content.endsWith('\n'), "manifest must not end with a newline")
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
   }
 }

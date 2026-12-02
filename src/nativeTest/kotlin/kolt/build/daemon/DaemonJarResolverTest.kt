@@ -1,10 +1,12 @@
 package kolt.build.daemon
 
+import kolt.infra.isWindowsHost
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class DaemonJarResolverTest {
+  private val classpathSeparator = if (isWindowsHost) ';' else ':'
 
   private fun exists(vararg paths: String): (String) -> Boolean {
     val set = paths.toSet()
@@ -29,7 +31,11 @@ class DaemonJarResolverTest {
       )
     val resolved = assertIs<DaemonJarResolution.Resolved>(result)
     assertEquals(
-      listOf("-cp", "$envJar:/cache/a.jar:/cache/b.jar", DAEMON_MAIN_CLASS),
+      listOf(
+        "-cp",
+        "$envJar${classpathSeparator}/cache/a.jar${classpathSeparator}/cache/b.jar",
+        DAEMON_MAIN_CLASS,
+      ),
       resolved.launchArgs,
     )
     assertEquals(DaemonJarResolution.Source.Env, resolved.source)
@@ -191,7 +197,11 @@ class DaemonJarResolverTest {
       )
     val resolved = assertIs<DaemonJarResolution.Resolved>(result)
     assertEquals(
-      listOf("-cp", "$devJar:/cache/dep1.jar:/cache/dep2.jar", DAEMON_MAIN_CLASS),
+      listOf(
+        "-cp",
+        "$devJar${classpathSeparator}/cache/dep1.jar${classpathSeparator}/cache/dep2.jar",
+        DAEMON_MAIN_CLASS,
+      ),
       resolved.launchArgs,
     )
     assertEquals(DaemonJarResolution.Source.DevFallback, resolved.source)

@@ -7,6 +7,7 @@ import kolt.infra.homeDirectory
 import kolt.infra.isWindowsHost
 
 internal const val KOLT_LOCAL_TOML = "kolt.local.toml"
+internal val jvmDaemonSocketStem: String = if (isWindowsHost) "jvm" else "jvm-compiler-daemon"
 
 internal data class KoltPaths(val home: String) {
   val cacheBase: String = "$home/.kolt/cache"
@@ -19,7 +20,7 @@ internal data class KoltPaths(val home: String) {
     "$daemonBaseDir/$projectHash/$kotlinVersion"
 
   fun daemonSocketPath(projectHash: String, kotlinVersion: String): String =
-    "${daemonDir(projectHash, kotlinVersion)}/jvm-compiler-daemon.sock"
+    "${daemonDir(projectHash, kotlinVersion)}/$jvmDaemonSocketStem.sock"
 
   fun daemonLogPath(projectHash: String, kotlinVersion: String): String =
     "${daemonDir(projectHash, kotlinVersion)}/jvm-compiler-daemon.log"

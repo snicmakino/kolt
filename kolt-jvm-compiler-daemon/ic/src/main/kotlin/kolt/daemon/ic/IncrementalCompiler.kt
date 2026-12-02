@@ -11,7 +11,7 @@ import java.nio.file.Path
 // and is enforced by human review per issue #112 acceptance criterion 2.
 //
 // IcRequest carries no BTA-shaped fields per ADR 0019 §9; plugin jars
-// arrive via the daemon-level `--plugin-jars` map and translate inside
+// arrive via daemon startup arguments and translate inside
 // the adapter.
 interface IncrementalCompiler {
   fun compile(request: IcRequest): Result<IcResponse, IcError>

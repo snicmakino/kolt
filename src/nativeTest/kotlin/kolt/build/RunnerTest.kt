@@ -1,5 +1,6 @@
 package kolt.build
 
+import kolt.infra.pathListSeparator
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,10 +19,15 @@ class RunnerTest {
       runCommand(
         testConfig(),
         main = "com.example.main",
-        classpath = "/cache/lib.jar:/cache/util.jar",
+        classpath = "/cache/lib.jar${pathListSeparator}/cache/util.jar",
       )
     assertEquals(
-      listOf("java", "-cp", "build/classes:/cache/lib.jar:/cache/util.jar", "com.example.MainKt"),
+      listOf(
+        "java",
+        "-cp",
+        "build/classes${pathListSeparator}/cache/lib.jar${pathListSeparator}/cache/util.jar",
+        "com.example.MainKt",
+      ),
       cmd.args,
     )
   }
@@ -89,7 +95,12 @@ class RunnerTest {
       )
 
     assertEquals(
-      listOf(managedJavaBin, "-cp", "build/classes:/cache/lib.jar", "com.example.MainKt"),
+      listOf(
+        managedJavaBin,
+        "-cp",
+        "build/classes${pathListSeparator}/cache/lib.jar",
+        "com.example.MainKt",
+      ),
       cmd.args,
     )
   }

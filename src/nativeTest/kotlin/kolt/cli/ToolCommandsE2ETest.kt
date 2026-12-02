@@ -15,6 +15,7 @@ import kolt.infra.Sha256Error
 import kolt.infra.computeSha256
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.resolve.Coordinate
 import kolt.resolve.LockEntry
 import kolt.resolve.Lockfile
@@ -31,7 +32,6 @@ import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
-import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import libarchive.ARCHIVE_OK
 import libarchive.archive_entry_free
@@ -47,7 +47,6 @@ import libarchive.archive_write_new
 import libarchive.archive_write_open_filename
 import libarchive.archive_write_set_format_zip
 import platform.posix.S_IFREG
-import platform.posix.mkdtemp
 
 /**
  * End-to-end test that wires `parseToolArgs` -> `lookupToolEntry` -> `ensureTool` -> `launch`
@@ -65,7 +64,7 @@ class ToolCommandsE2ETest {
 
   @Test
   fun toolRunDispatchPassesArgsVerbatimAndPropagatesExitCode() {
-    val tempDir = createTempDir("kolt_tool_e2e_")
+    val tempDir = createTestTempDir("kolt_tool_e2e_")
     try {
       // Build a runnable-looking jar fixture: a zip with META-INF/MANIFEST.MF declaring a
       // Main-Class.
@@ -159,7 +158,7 @@ class ToolCommandsE2ETest {
 
   @Test
   fun toolRunDispatchPropagatesZeroExitForSuccessfulTool() {
-    val tempDir = createTempDir("kolt_tool_e2e_zero_")
+    val tempDir = createTestTempDir("kolt_tool_e2e_zero_")
     try {
       val paths = KoltPaths(home = tempDir)
       val toolsJarPath = paths.toolsBundleJarPath("ok", "0.1.0", "ok-0.1.0.jar")
@@ -248,14 +247,6 @@ class ToolCommandsE2ETest {
   }
 
   @OptIn(ExperimentalForeignApi::class)
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
-  }
 
   /**
    * Minimal `ResolverDeps + ToolFsDeps` impl that promises a single cached file with a known

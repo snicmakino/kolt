@@ -7,6 +7,7 @@ import com.github.michaelbull.result.getError
 import kolt.config.KoltPaths
 import kolt.infra.ProcessError
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kolt.resolve.Coordinate
 import kotlin.test.Test
@@ -19,7 +20,6 @@ import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
-import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import libarchive.ARCHIVE_OK
 import libarchive.archive_entry_free
@@ -35,7 +35,6 @@ import libarchive.archive_write_new
 import libarchive.archive_write_open_filename
 import libarchive.archive_write_set_format_zip
 import platform.posix.S_IFREG
-import platform.posix.mkdtemp
 
 class ToolLauncherTest {
 
@@ -43,7 +42,7 @@ class ToolLauncherTest {
 
   @Test
   fun readsMainClassFromValidJar() {
-    val tempDir = createTempDir("kolt_jarread_ok_")
+    val tempDir = createTestTempDir("kolt_jarread_ok_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Main-Class: com.example.Main\n"))
@@ -57,7 +56,7 @@ class ToolLauncherTest {
 
   @Test
   fun readsMainClassWithCrlfLineEndings() {
-    val tempDir = createTempDir("kolt_jarread_crlf_")
+    val tempDir = createTestTempDir("kolt_jarread_crlf_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(
@@ -72,7 +71,7 @@ class ToolLauncherTest {
 
   @Test
   fun readsMainClassFromContinuationLines() {
-    val tempDir = createTempDir("kolt_jarread_fold_")
+    val tempDir = createTestTempDir("kolt_jarread_fold_")
     try {
       val jarPath = "$tempDir/app.jar"
       // RFC line-folding: a line starting with SP continues the previous line.
@@ -86,7 +85,7 @@ class ToolLauncherTest {
 
   @Test
   fun returnsMainClassMissingWhenManifestAbsent() {
-    val tempDir = createTempDir("kolt_jarread_nomanifest_")
+    val tempDir = createTestTempDir("kolt_jarread_nomanifest_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("payload.txt" to "no manifest here"))
@@ -101,7 +100,7 @@ class ToolLauncherTest {
 
   @Test
   fun returnsMainClassMissingWhenManifestPresentButHasNoMainClassLine() {
-    val tempDir = createTempDir("kolt_jarread_nomain_")
+    val tempDir = createTestTempDir("kolt_jarread_nomain_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Manifest-Version: 1.0\n"))
@@ -115,7 +114,7 @@ class ToolLauncherTest {
 
   @Test
   fun returnsNotRunnableJarForPlainTextMasqueradingAsJar() {
-    val tempDir = createTempDir("kolt_jarread_text_")
+    val tempDir = createTestTempDir("kolt_jarread_text_")
     try {
       val jarPath = "$tempDir/fake.jar"
       writeFileAsString(jarPath, "this is not a zip\n")
@@ -157,7 +156,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchPropagatesZeroExitCode() {
-    val tempDir = createTempDir("kolt_launch_zero_")
+    val tempDir = createTestTempDir("kolt_launch_zero_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Main-Class: a.B\n"))
@@ -187,7 +186,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchPropagatesNonZeroExitCodeAsOk() {
-    val tempDir = createTempDir("kolt_launch_42_")
+    val tempDir = createTestTempDir("kolt_launch_42_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Main-Class: a.B\n"))
@@ -209,7 +208,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchEmitsVerboseLineWhenKoltVerboseSet() {
-    val tempDir = createTempDir("kolt_launch_verbose_")
+    val tempDir = createTestTempDir("kolt_launch_verbose_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Main-Class: a.B\n"))
@@ -233,7 +232,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchSuppressesVerboseLineWhenKoltVerboseUnset() {
-    val tempDir = createTempDir("kolt_launch_quiet_")
+    val tempDir = createTestTempDir("kolt_launch_quiet_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Main-Class: a.B\n"))
@@ -256,7 +255,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchReturnsJdkUnavailableWhenResolveFails() {
-    val tempDir = createTempDir("kolt_launch_nojdk_")
+    val tempDir = createTestTempDir("kolt_launch_nojdk_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Main-Class: a.B\n"))
@@ -279,7 +278,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchLiftsManifestMissingErrorWithAlias() {
-    val tempDir = createTempDir("kolt_launch_nomain_")
+    val tempDir = createTestTempDir("kolt_launch_nomain_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Manifest-Version: 1.0\n"))
@@ -307,7 +306,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchLiftsNotRunnableJarErrorWithAlias() {
-    val tempDir = createTempDir("kolt_launch_text_")
+    val tempDir = createTestTempDir("kolt_launch_text_")
     try {
       val jarPath = "$tempDir/fake.jar"
       writeFileAsString(jarPath, "not a zip\n")
@@ -330,7 +329,7 @@ class ToolLauncherTest {
 
   @Test
   fun launchPassesEnvVerbatimToExec() {
-    val tempDir = createTempDir("kolt_launch_env_")
+    val tempDir = createTestTempDir("kolt_launch_env_")
     try {
       val jarPath = "$tempDir/app.jar"
       writeZip(jarPath, mapOf("META-INF/MANIFEST.MF" to "Main-Class: a.B\n"))
@@ -398,16 +397,6 @@ class ToolLauncherTest {
     } finally {
       archive_write_close(writer)
       archive_write_free(writer)
-    }
-  }
-
-  @OptIn(ExperimentalForeignApi::class)
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
     }
   }
 }

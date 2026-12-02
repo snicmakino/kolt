@@ -30,7 +30,6 @@ import libcurl.CURLOPT_WRITEDATA
 import libcurl.CURLOPT_WRITEFUNCTION
 import libcurl.curl_easy_cleanup
 import libcurl.curl_easy_getinfo
-import libcurl.curl_easy_init
 import libcurl.curl_easy_perform
 import libcurl.curl_easy_setopt
 import libcurl.curl_easy_strerror
@@ -76,7 +75,7 @@ fun postMultipartFile(
   if (!fileReadable(filePath)) return Err(HttpPostError.ReadFailed(filePath))
 
   val curl =
-    curl_easy_init()
+    createCurlHandle()
       ?: return Err(HttpPostError.Network(redactUrlUserinfo(url), "failed to initialize libcurl"))
   try {
     val mime =
@@ -110,7 +109,7 @@ fun postForBody(
   headers: Map<String, String>? = null,
 ): Result<HttpResponse, HttpPostError> {
   val curl =
-    curl_easy_init()
+    createCurlHandle()
       ?: return Err(HttpPostError.Network(redactUrlUserinfo(url), "failed to initialize libcurl"))
   try {
     return performPost(curl, url, headers) { handle ->

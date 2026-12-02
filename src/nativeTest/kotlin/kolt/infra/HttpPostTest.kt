@@ -1,6 +1,7 @@
 package kolt.infra
 
 import com.github.michaelbull.result.getError
+import kolt.infra.testfixture.testTempRoot
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -23,7 +24,7 @@ class HttpPostTest {
 
   @Test
   fun postMultipartFileToClosedPortReturnsNetwork() {
-    val path = "/tmp/kolt_httppost_test_${getpid()}.bin"
+    val path = "$testTempRoot/kolt_httppost_test_${getpid()}.bin"
     writeFileAsString(path, "bundle-bytes")
     try {
       val url = "http://127.0.0.1:1/api/v1/publisher/upload"

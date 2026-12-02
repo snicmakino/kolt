@@ -15,6 +15,7 @@ import kolt.build.nativeLinkCommand
 import kolt.config.BuildTargetConfig
 import kolt.config.CinteropConfig
 import kolt.config.KoltPaths
+import kolt.infra.testfixture.testTempRoot
 import kolt.testConfig
 import kolt.tool.JdkBins
 import kolt.tool.ToolchainError
@@ -29,7 +30,7 @@ class EnsureJdkBinsFromConfigTest {
   @Test
   fun jdkNullInConfigFallsBackToBootstrapVersion() {
     val config = testConfig(jdk = null)
-    val paths = KoltPaths("/tmp/kolt_ensure_jdk_bins_null")
+    val paths = KoltPaths("$testTempRoot/kolt_ensure_jdk_bins_null")
     val seen = mutableListOf<String>()
 
     val result =
@@ -59,7 +60,7 @@ class EnsureJdkBinsFromConfigTest {
   @Test
   fun jdkSpecifiedInConfigUsesPinnedVersion() {
     val config = testConfig(jdk = "21")
-    val paths = KoltPaths("/tmp/kolt_ensure_jdk_bins_pinned")
+    val paths = KoltPaths("$testTempRoot/kolt_ensure_jdk_bins_pinned")
     val seen = mutableListOf<String>()
 
     val result =
@@ -89,7 +90,7 @@ class EnsureJdkBinsFromConfigTest {
   @Test
   fun installFailureSurfacesAsBuildError() {
     val config = testConfig(jdk = null)
-    val paths = KoltPaths("/tmp/kolt_ensure_jdk_bins_failure")
+    val paths = KoltPaths("$testTempRoot/kolt_ensure_jdk_bins_failure")
 
     val result =
       ensureJdkBinsFromConfig(

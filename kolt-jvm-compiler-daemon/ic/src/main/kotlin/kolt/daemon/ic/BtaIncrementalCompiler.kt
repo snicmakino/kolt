@@ -55,7 +55,7 @@ import org.jetbrains.kotlin.buildtools.api.trackers.BuildMetricsCollector
 class BtaIncrementalCompiler
 private constructor(
   private val toolchain: KotlinToolchains,
-  // Pre-resolved per ADR 0019 §9; daemon hands `--plugin-jars` through
+  // Pre-resolved per ADR 0019 §9; daemon hands plugin paths through
   // unchanged.
   private val pluginJars: Map<String, List<Path>>,
   // Wire-supplied per ADR 0019 §9; daemon hands raw values through unchanged.

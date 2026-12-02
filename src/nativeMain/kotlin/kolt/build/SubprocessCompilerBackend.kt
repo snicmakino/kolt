@@ -8,6 +8,7 @@ import kolt.infra.ProcessError
 import kolt.infra.executeCommand
 import kolt.infra.output.ColorPolicy
 import kolt.infra.output.Stream
+import kolt.infra.pathListSeparator
 
 // kotlinc is a shell wrapper that resolves java through `$JAVA_HOME` first;
 // without it, the wrapper falls back to whatever `java` is on PATH and exits
@@ -43,7 +44,7 @@ internal fun subprocessArgv(kotlincBin: String, request: CompileRequest): List<S
   add(kotlincBin)
   if (request.classpath.isNotEmpty()) {
     add("-cp")
-    add(request.classpath.joinToString(":"))
+    add(request.classpath.joinToString(pathListSeparator))
   }
   addAll(request.sources)
   addAll(request.extraArgs)

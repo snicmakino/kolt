@@ -3,6 +3,7 @@ package kolt.cli
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import kolt.config.jvmDaemonSocketStem
 import kolt.infra.ListFilesFailed
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,7 +39,7 @@ class DaemonStopEnumerationTest {
         files =
           mapOf(
             "$projectDir/2.3.20" to
-              listOf("jvm-compiler-daemon.sock", "native-compiler-daemon.sock")
+              listOf("${jvmDaemonSocketStem}.sock", "native-compiler-daemon.sock")
           ),
       )
     val jvmSockets = mutableListOf<String>()
@@ -61,7 +62,7 @@ class DaemonStopEnumerationTest {
       )
 
     assertEquals(2, stopped, "both sockets should be counted")
-    assertEquals(listOf("$projectDir/2.3.20/jvm-compiler-daemon.sock"), jvmSockets)
+    assertEquals(listOf("$projectDir/2.3.20/${jvmDaemonSocketStem}.sock"), jvmSockets)
     assertEquals(listOf("$projectDir/2.3.20/native-compiler-daemon.sock"), nativeSockets)
   }
 
@@ -75,7 +76,7 @@ class DaemonStopEnumerationTest {
       FakeFs(
         existing = setOf(projectDir),
         subdirs = mapOf(projectDir to listOf("2.3.20")),
-        files = mapOf("$projectDir/2.3.20" to listOf("jvm-compiler-daemon-noplugins.sock")),
+        files = mapOf("$projectDir/2.3.20" to listOf("${jvmDaemonSocketStem}-noplugins.sock")),
       )
     val jvmSockets = mutableListOf<String>()
 
@@ -93,7 +94,7 @@ class DaemonStopEnumerationTest {
       )
 
     assertEquals(1, stopped)
-    assertEquals(listOf("$projectDir/2.3.20/jvm-compiler-daemon-noplugins.sock"), jvmSockets)
+    assertEquals(listOf("$projectDir/2.3.20/${jvmDaemonSocketStem}-noplugins.sock"), jvmSockets)
   }
 
   @Test
@@ -109,7 +110,10 @@ class DaemonStopEnumerationTest {
         files =
           mapOf(
             "$projectDir/2.3.20" to
-              listOf("jvm-compiler-daemon-abcd1234.sock", "jvm-compiler-daemon-noplugins.sock")
+              listOf(
+                "${jvmDaemonSocketStem}-abcd1234.sock",
+                "${jvmDaemonSocketStem}-noplugins.sock",
+              )
           ),
       )
     val jvmSockets = mutableListOf<String>()
@@ -130,8 +134,8 @@ class DaemonStopEnumerationTest {
     assertEquals(2, stopped)
     assertEquals(
       listOf(
-        "$projectDir/2.3.20/jvm-compiler-daemon-abcd1234.sock",
-        "$projectDir/2.3.20/jvm-compiler-daemon-noplugins.sock",
+        "$projectDir/2.3.20/${jvmDaemonSocketStem}-abcd1234.sock",
+        "$projectDir/2.3.20/${jvmDaemonSocketStem}-noplugins.sock",
       ),
       jvmSockets,
     )
@@ -177,7 +181,7 @@ class DaemonStopEnumerationTest {
       FakeFs(
         existing = setOf(projectDir),
         subdirs = mapOf(projectDir to listOf("2.3.20")),
-        files = mapOf("$projectDir/2.3.20" to listOf("jvm-compiler-daemon.sock")),
+        files = mapOf("$projectDir/2.3.20" to listOf("${jvmDaemonSocketStem}.sock")),
       )
 
     val stopped =
@@ -226,8 +230,8 @@ class DaemonStopEnumerationTest {
         files =
           mapOf(
             "$projectDir/2.3.20" to
-              listOf("jvm-compiler-daemon.sock", "native-compiler-daemon.sock"),
-            "$projectDir/2.4.0" to listOf("jvm-compiler-daemon-noplugins.sock"),
+              listOf("${jvmDaemonSocketStem}.sock", "native-compiler-daemon.sock"),
+            "$projectDir/2.4.0" to listOf("${jvmDaemonSocketStem}-noplugins.sock"),
           ),
       )
 
@@ -254,7 +258,7 @@ class DaemonStopEnumerationTest {
         files =
           mapOf(
             "$projectDir/2.3.20" to
-              listOf("jvm-compiler-daemon.sock", "native-compiler-daemon.sock")
+              listOf("${jvmDaemonSocketStem}.sock", "native-compiler-daemon.sock")
           ),
       )
 
@@ -281,7 +285,7 @@ class DaemonStopEnumerationTest {
         files =
           mapOf(
             "$projectDir/2.3.20" to
-              listOf("jvm-compiler-daemon.sock", "native-compiler-daemon.sock")
+              listOf("${jvmDaemonSocketStem}.sock", "native-compiler-daemon.sock")
           ),
       )
     val jvmSockets = mutableListOf<String>()
@@ -304,7 +308,7 @@ class DaemonStopEnumerationTest {
       )
 
     assertEquals(1, stopped)
-    assertEquals(listOf("$projectDir/2.3.20/jvm-compiler-daemon.sock"), jvmSockets)
+    assertEquals(listOf("$projectDir/2.3.20/${jvmDaemonSocketStem}.sock"), jvmSockets)
     assertEquals(listOf("$projectDir/2.3.20/native-compiler-daemon.sock"), nativeSockets)
   }
 
@@ -315,12 +319,12 @@ class DaemonStopEnumerationTest {
     // `jvm-compiler-daemon-.sock` is not a real on-disk name — but the predicate
     // stays strict to survive a future refactor of the fingerprint
     // source.
-    assertEquals(true, isJvmDaemonSocket("jvm-compiler-daemon.sock"))
-    assertEquals(true, isJvmDaemonSocket("jvm-compiler-daemon-noplugins.sock"))
-    assertEquals(true, isJvmDaemonSocket("jvm-compiler-daemon-abcd1234.sock"))
-    assertEquals(false, isJvmDaemonSocket("jvm-compiler-daemon-.sock"))
-    assertEquals(false, isJvmDaemonSocket("jvm-compiler-daemon.log"))
-    assertEquals(false, isJvmDaemonSocket("jvm-compiler-daemon-noplugins.log"))
+    assertEquals(true, isJvmDaemonSocket("${jvmDaemonSocketStem}.sock"))
+    assertEquals(true, isJvmDaemonSocket("${jvmDaemonSocketStem}-noplugins.sock"))
+    assertEquals(true, isJvmDaemonSocket("${jvmDaemonSocketStem}-abcd1234.sock"))
+    assertEquals(false, isJvmDaemonSocket("${jvmDaemonSocketStem}-.sock"))
+    assertEquals(false, isJvmDaemonSocket("${jvmDaemonSocketStem}.log"))
+    assertEquals(false, isJvmDaemonSocket("${jvmDaemonSocketStem}-noplugins.log"))
     assertEquals(false, isJvmDaemonSocket("native-compiler-daemon.sock"))
     assertEquals(false, isJvmDaemonSocket("Daemon.sock"))
   }

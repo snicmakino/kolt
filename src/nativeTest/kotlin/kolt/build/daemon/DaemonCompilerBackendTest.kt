@@ -14,6 +14,9 @@ import kolt.daemon.wire.Severity
 import kolt.infra.ProcessError
 import kolt.infra.net.UnixSocketError
 import kolt.infra.output.ColorPolicy
+import kolt.infra.testfixture.missingSocketError
+import kolt.infra.testfixture.refusedSocketError
+import kolt.infra.testfixture.testTempRoot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -79,8 +82,8 @@ private fun newBackend(
     daemonLaunchArgs = listOf("-cp", "/opt/kolt/libexec/jvm-daemon.jar", "kolt.daemon.MainKt"),
     compilerJars = listOf("/kt/lib/a.jar", "/kt/lib/b.jar"),
     btaImplJars = listOf("/opt/kolt/libexec/kolt-bta-impl/kotlin-build-tools-impl.jar"),
-    socketPath = "/tmp/kolt-daemon-test.sock",
-    logPath = "/tmp/kolt-daemon-test.log",
+    socketPath = "$testTempRoot/kolt-daemon-test.sock",
+    logPath = "$testTempRoot/kolt-daemon-test.log",
     pluginJars = pluginJars,
     kotlinLanguageVersion = kotlinLanguageVersion,
     kotlinCompilerVersion = kotlinCompilerVersion,
@@ -271,7 +274,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -304,7 +307,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -323,20 +326,19 @@ class DaemonCompilerBackendConnectAndSpawnTest {
 
     val argv = assertNotNull(captured)
     assertFalse(
-      argv.contains("--plugin-jars"),
-      "spawnArgv must omit --plugin-jars when no plugins are enabled, got: $argv",
+      argv.contains("--plugin-jar"),
+      "spawnArgv must omit --plugin-jar when no plugins are enabled, got: $argv",
     )
   }
 
-  // #65: wire format is `alias=cp1:cp2` — ':' matches File.pathSeparator on the daemon side.
   @Test
-  fun spawnArgvSerialisesSinglePluginWithColonSeparatedClasspath() {
+  fun spawnArgvSendsEachPluginJarAsASeparateArgument() {
     var captured: List<String>? = null
     var attempt = 0
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -348,27 +350,26 @@ class DaemonCompilerBackendConnectAndSpawnTest {
           captured = argv
           Ok(Unit)
         },
-        pluginJars = mapOf("serialization" to listOf("/kt/lib/ser1.jar", "/kt/lib/ser2.jar")),
+        pluginJars = mapOf("serialization" to listOf("C:/kt/lib/ser 1.jar", "D:/kt/lib/ser2.jar")),
       )
 
     backend.compile(sampleRequest())
 
     val argv = assertNotNull(captured)
-    val flagIdx = argv.indexOf("--plugin-jars")
-    assertTrue(flagIdx >= 0, "spawnArgv must include --plugin-jars, got: $argv")
-    assertEquals("serialization=/kt/lib/ser1.jar:/kt/lib/ser2.jar", argv[flagIdx + 1])
+    assertEquals(
+      listOf("serialization=C:/kt/lib/ser 1.jar", "serialization=D:/kt/lib/ser2.jar"),
+      argv.windowed(2).filter { it[0] == "--plugin-jar" }.map { it[1] },
+    )
   }
 
-  // Multiple aliases joined with ';'. Iteration order matters — a
-  // non-LinkedHashMap would break daemonInputsFingerprint stability.
   @Test
-  fun spawnArgvSerialisesMultiplePluginsSemicolonSeparated() {
+  fun spawnArgvPreservesEachPluginAlias() {
     var captured: List<String>? = null
     var attempt = 0
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -387,9 +388,10 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     backend.compile(sampleRequest())
 
     val argv = assertNotNull(captured)
-    val flagIdx = argv.indexOf("--plugin-jars")
-    assertTrue(flagIdx >= 0, "spawnArgv must include --plugin-jars, got: $argv")
-    assertEquals("serialization=/p/ser.jar;allopen=/p/open.jar", argv[flagIdx + 1])
+    assertEquals(
+      listOf("serialization=/p/ser.jar", "allopen=/p/open.jar"),
+      argv.windowed(2).filter { it[0] == "--plugin-jar" }.map { it[1] },
+    )
   }
 
   @Test
@@ -399,7 +401,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -429,7 +431,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -464,7 +466,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     val connector: DaemonConnector = {
       attempts++
       if (attempts == 1) {
-        Err(UnixSocketError.ConnectFailed(it, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(it, missingSocketError, "No such file"))
       } else {
         Ok(fake)
       }
@@ -490,7 +492,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     val connector: DaemonConnector = {
       attempts++
       if (attempts == 1) {
-        Err(UnixSocketError.ConnectFailed(it, platform.posix.ECONNREFUSED, "Connection refused"))
+        Err(UnixSocketError.ConnectFailed(it, refusedSocketError, "Connection refused"))
       } else {
         Ok(FakeConnection())
       }
@@ -533,7 +535,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
   @Test
   fun spawnFailureIsMappedToBackendUnavailable() {
     val connector: DaemonConnector = {
-      Err(UnixSocketError.ConnectFailed(it, platform.posix.ENOENT, "No such file"))
+      Err(UnixSocketError.ConnectFailed(it, missingSocketError, "No such file"))
     }
     val backend =
       newBackend(connector = connector, spawner = { _, _, _ -> Err(ProcessError.ForkFailed) })
@@ -548,7 +550,7 @@ class DaemonCompilerBackendConnectAndSpawnTest {
     var attempts = 0
     val connector: DaemonConnector = {
       attempts++
-      Err(UnixSocketError.ConnectFailed(it, platform.posix.ENOENT, "No such file"))
+      Err(UnixSocketError.ConnectFailed(it, missingSocketError, "No such file"))
     }
     val backend =
       newBackend(connector = connector, spawner = { _, _, _ -> Ok(Unit) }, clock = clock)
@@ -695,14 +697,14 @@ class IsRetryableConnectErrorTest {
   @Test
   fun enoentIsRetryable() {
     assertTrue(
-      isRetryableConnectError(UnixSocketError.ConnectFailed("/p", platform.posix.ENOENT, "x"))
+      isRetryableConnectError(UnixSocketError.ConnectFailed("/p", missingSocketError, "x"))
     )
   }
 
   @Test
   fun econnrefusedIsRetryable() {
     assertTrue(
-      isRetryableConnectError(UnixSocketError.ConnectFailed("/p", platform.posix.ECONNREFUSED, "x"))
+      isRetryableConnectError(UnixSocketError.ConnectFailed("/p", refusedSocketError, "x"))
     )
   }
 
@@ -731,7 +733,7 @@ class DaemonCompilerBackendNoColorEnvTest {
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -759,7 +761,7 @@ class DaemonCompilerBackendNoColorEnvTest {
     val connector: DaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }

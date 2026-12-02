@@ -33,7 +33,7 @@ class NativeSubprocessBackend(
 
   override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
     val argv =
-      if (isWindowsHost) windowsNativeSubprocessArgv(konancBin, args, javaHome, jdkMajorVersion)
+      if (isWindowsHost) windowsKonanToolArgv(konancBin, "konanc", args, javaHome, jdkMajorVersion)
       else nativeSubprocessArgv(konancBin, args, jdkMajorVersion)
     val env = buildMap {
       if (javaHome != null) put("JAVA_HOME", javaHome)
@@ -50,13 +50,14 @@ class NativeSubprocessBackend(
 }
 
 // CreateProcessW launches executables directly. Invoke the compiler main used by run_konan.bat.
-private fun windowsNativeSubprocessArgv(
-  konancBin: String,
+internal fun windowsKonanToolArgv(
+  toolPath: String,
+  tool: String,
   args: List<String>,
   javaHome: String?,
   jdkMajorVersion: Int?,
 ): List<String> = buildList {
-  val konanHome = konancBin.substringBeforeLast("/bin/")
+  val konanHome = toolPath.substringBeforeLast("/bin/")
   add(if (javaHome == null) "java.exe" else "$javaHome/bin/java.exe")
   if (jdkMajorVersion != null && jdkMajorVersion >= 23) {
     add("--sun-misc-unsafe-memory-access=allow")
@@ -70,7 +71,7 @@ private fun windowsNativeSubprocessArgv(
   add("-cp")
   add("$konanHome/konan/lib/kotlin-native-compiler-embeddable.jar")
   add("org.jetbrains.kotlin.cli.utilities.MainKt")
-  add("konanc")
+  add(tool)
   addAll(args)
 }
 

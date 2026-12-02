@@ -2,23 +2,20 @@ package kolt.infra
 
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import kolt.infra.testfixture.createTestTempDir
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
-import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
 class ZipWriterTest {
 
   @Test
   fun roundTripsEntriesThroughExtractArchive() {
-    val tempDir = createTempDir("kolt_zipwriter_roundtrip_")
+    val tempDir = createTestTempDir("kolt_zipwriter_roundtrip_")
     try {
       val entries =
         listOf(
@@ -63,7 +60,7 @@ class ZipWriterTest {
 
   @Test
   fun setsUtf8FlagOnlyForNonAsciiEntryNames() {
-    val tempDir = createTempDir("kolt_zipwriter_utf8flag_")
+    val tempDir = createTestTempDir("kolt_zipwriter_utf8flag_")
     try {
       val asciiPath = "$tempDir/ascii.zip"
       val utf8Path = "$tempDir/utf8.zip"
@@ -87,7 +84,7 @@ class ZipWriterTest {
 
   @Test
   fun producesByteIdenticalOutputForIdenticalEntries() {
-    val tempDir = createTempDir("kolt_zipwriter_determinism_")
+    val tempDir = createTestTempDir("kolt_zipwriter_determinism_")
     try {
       val entries =
         listOf(
@@ -114,7 +111,7 @@ class ZipWriterTest {
 
   @Test
   fun writesValidEmptyArchive() {
-    val tempDir = createTempDir("kolt_zipwriter_empty_")
+    val tempDir = createTestTempDir("kolt_zipwriter_empty_")
     try {
       val zipPath = "$tempDir/empty.zip"
       assertNull(writeStoredZip(zipPath, emptyList()).getError())
@@ -128,15 +125,6 @@ class ZipWriterTest {
         fail("extractArchive failed on empty zip: ${extract.getError()}")
     } finally {
       removeDirectoryRecursive(tempDir)
-    }
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
     }
   }
 }

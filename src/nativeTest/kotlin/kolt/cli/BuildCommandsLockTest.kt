@@ -3,11 +3,10 @@
 package kolt.cli
 
 import kolt.concurrency.ProjectLock
+import kolt.infra.testfixture.setTestEnvironment
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import platform.posix.setenv
-import platform.posix.unsetenv
 
 class BuildCommandsLockTimeoutEnvTest {
 
@@ -15,48 +14,48 @@ class BuildCommandsLockTimeoutEnvTest {
 
   @AfterTest
   fun cleanup() {
-    unsetenv(envVar)
+    setTestEnvironment(envVar)
   }
 
   @Test
   fun unsetReturnsDefault() {
-    unsetenv(envVar)
+    setTestEnvironment(envVar)
     assertEquals(ProjectLock.DEFAULT_TIMEOUT_MS, parseLockTimeoutMs())
   }
 
   @Test
   fun emptyStringReturnsDefault() {
-    setenv(envVar, "", 1)
+    setTestEnvironment(envVar, "")
     assertEquals(ProjectLock.DEFAULT_TIMEOUT_MS, parseLockTimeoutMs())
   }
 
   @Test
   fun nonNumericReturnsDefault() {
-    setenv(envVar, "abc", 1)
+    setTestEnvironment(envVar, "abc")
     assertEquals(ProjectLock.DEFAULT_TIMEOUT_MS, parseLockTimeoutMs())
   }
 
   @Test
   fun negativeReturnsDefault() {
-    setenv(envVar, "-5", 1)
+    setTestEnvironment(envVar, "-5")
     assertEquals(ProjectLock.DEFAULT_TIMEOUT_MS, parseLockTimeoutMs())
   }
 
   @Test
   fun zeroIsAccepted() {
-    setenv(envVar, "0", 1)
+    setTestEnvironment(envVar, "0")
     assertEquals(0L, parseLockTimeoutMs())
   }
 
   @Test
   fun positiveValueIsAccepted() {
-    setenv(envVar, "200", 1)
+    setTestEnvironment(envVar, "200")
     assertEquals(200L, parseLockTimeoutMs())
   }
 
   @Test
   fun defaultMagnitudeReturnsThirtySeconds() {
-    setenv(envVar, "30000", 1)
+    setTestEnvironment(envVar, "30000")
     assertEquals(30_000L, parseLockTimeoutMs())
   }
 }

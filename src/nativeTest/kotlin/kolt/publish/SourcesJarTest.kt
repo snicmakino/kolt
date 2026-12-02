@@ -8,6 +8,7 @@ import kolt.infra.fileExists
 import kolt.infra.listKotlinFiles
 import kolt.infra.readFileBytes
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.Test
@@ -22,7 +23,6 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import platform.posix.chdir
-import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
 class SourcesJarTest {
@@ -159,7 +159,7 @@ class SourcesJarTest {
   // throwaway tree; restore cwd in finally so other tests are unaffected.
   private fun withTempProject(body: TempProject.(root: String) -> Unit) {
     val originalCwd = currentDir()
-    val root = createTempDir("kolt_sourcesjar_")
+    val root = createTestTempDir("kolt_sourcesjar_")
     try {
       if (chdir(root) != 0) error("chdir to temp project failed")
       TempProject.body(root)
@@ -184,15 +184,6 @@ class SourcesJarTest {
     buf.usePinned { pinned ->
       val result = platform.posix.getcwd(pinned.addressOf(0), buf.size.convert())
       return result?.toKString() ?: error("getcwd failed")
-    }
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
     }
   }
 }

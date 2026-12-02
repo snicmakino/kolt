@@ -1,5 +1,7 @@
 package kolt.build
 
+import kolt.infra.pathListSeparator
+
 data class TestRunCommand(val args: List<String>)
 
 fun testRunCommand(
@@ -19,7 +21,7 @@ fun testRunCommand(
         addAll(testResourceDirs)
         if (!classpath.isNullOrEmpty()) add(classpath)
       }
-      .joinToString(":")
+      .joinToString(pathListSeparator)
   // JUnit Platform Console Launcher 1.11 rejects `--scan-class-path`
   // together with any `--select-*` flag. Suppress the implicit scan so
   // `kolt test -- --select-class=...` is honoured. `--include-*` /

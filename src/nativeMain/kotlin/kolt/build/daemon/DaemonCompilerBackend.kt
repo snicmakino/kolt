@@ -19,6 +19,7 @@ import kolt.infra.net.UnixSocketError
 import kolt.infra.net.isRetryableUnixSocketError
 import kolt.infra.output.ColorPolicy
 import kolt.infra.output.Stream
+import kolt.infra.pathListSeparator
 import kolt.infra.spawnDetached
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
@@ -166,12 +167,14 @@ internal constructor(
     add("--socket")
     add(socketPath)
     add("--compiler-jars")
-    add(compilerJars.joinToString(":"))
+    add(compilerJars.joinToString(pathListSeparator))
     add("--bta-impl-jars")
-    add(btaImplJars.joinToString(":"))
-    if (pluginJars.isNotEmpty()) {
-      add("--plugin-jars")
-      add(pluginJars.entries.joinToString(";") { (alias, cp) -> "$alias=${cp.joinToString(":")}" })
+    add(btaImplJars.joinToString(pathListSeparator))
+    for ((alias, paths) in pluginJars) {
+      for (path in paths) {
+        add("--plugin-jar")
+        add("$alias=$path")
+      }
     }
     if (kotlinLanguageVersion != null) {
       add("--kotlin-language-version")

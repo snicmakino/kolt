@@ -2,21 +2,17 @@ package kolt.cli
 
 import com.github.michaelbull.result.getOrElse
 import kolt.config.BuildTargetConfig
+import kolt.infra.mkdirCompat
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
-import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
-import platform.posix.mkdir
-import platform.posix.mkdtemp
 import platform.posix.remove
 import platform.posix.rmdir
 import platform.posix.utimbuf
@@ -63,9 +59,9 @@ class CacheSourceInputTest {
     )
 
   private fun setup() {
-    root = createTempDir("kolt-cache-source-input-")
+    root = createTestTempDir("kolt-cache-source-input-")
     for (dir in listOf(common, activeLeaf, nonActiveLeaf)) {
-      mkdir(dir, 0b111_111_111.convert())
+      mkdirCompat(dir, 0b111_111_111u)
     }
     writeKt("$common/Common.kt", commonMtime)
     writeKt("$activeLeaf/Linux.kt", activeLeafMtime)
@@ -132,15 +128,6 @@ class CacheSourceInputTest {
       buf.actime = mtime
       buf.modtime = mtime
       utime(path, buf.ptr)
-    }
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
     }
   }
 }

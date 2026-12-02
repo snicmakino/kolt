@@ -2,6 +2,7 @@ package kolt.infra
 
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import kolt.infra.testfixture.testTempRoot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -14,7 +15,7 @@ class Sha256Test {
 
   @Test
   fun computeSha256OfKnownContent() {
-    val path = "/tmp/kolt_test_sha256.txt"
+    val path = "$testTempRoot/kolt_test_sha256.txt"
     writeTestFile(path, "hello")
     try {
       val result = computeSha256(path)
@@ -30,7 +31,7 @@ class Sha256Test {
 
   @Test
   fun computeSha256OfEmptyFile() {
-    val path = "/tmp/kolt_test_sha256_empty.txt"
+    val path = "$testTempRoot/kolt_test_sha256_empty.txt"
     writeTestFile(path, "")
     try {
       val result = computeSha256(path)
@@ -46,7 +47,7 @@ class Sha256Test {
 
   @Test
   fun computeSha256OfNonExistentFileReturnsErr() {
-    val result = computeSha256("/tmp/kolt_nonexistent_sha256.txt")
+    val result = computeSha256("$testTempRoot/kolt_nonexistent_sha256.txt")
     assertIs<Sha256Error>(result.getError())
   }
 

@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.infra.isDirectory
+import kolt.infra.isWindowsHost
 import kolt.infra.listJarFiles
 import kolt.infra.net.SUN_PATH_CAPACITY
 import kolt.resolve.compareVersions
@@ -28,13 +29,9 @@ internal data class DaemonSetup(
 // SharedApiClassesClassLoader exposes.
 internal const val KOTLIN_VERSION_FLOOR = "2.3.0"
 
-// `applyPluginsFingerprintToFile` (in BuildCommands.kt) injects either
-// `-noplugins` (10 bytes) or `-<8hex>` (9 bytes) before `.sock`. The
-// no-plugins case is the worst case; use it as a conservative upper bound
-// so the precondition stays independent of the plugin set. Over-estimating
-// by 1 byte is fine — sun_path is a hard kernel limit, and we'd rather
-// fall back to subprocess one byte early than crash at bind().
-private const val MAX_FINGERPRINT_SUFFIX_BYTES: Int = "-noplugins".length
+internal const val JVM_DAEMON_FINGERPRINT_LENGTH = 8
+// OpenJDK 25 on Windows rejects paths over 106 bytes in UnixDomainSockets.bind0.
+internal val jvmDaemonSocketMaxBytes: Int = if (isWindowsHost) 106 else SUN_PATH_CAPACITY - 1
 
 // None of these are build failures — ADR 0016 §5.
 internal sealed interface DaemonPreconditionError {
@@ -97,13 +94,14 @@ internal fun resolveDaemonPreconditions(
   // `-noplugins` variant so the gate is plugin-set-agnostic.
   val projectHash = projectHashOf(absProjectPath)
   val baseSocketPath = paths.daemonSocketPath(projectHash, kotlincVersion)
-  val projectedSocketBytes = baseSocketPath.length + MAX_FINGERPRINT_SUFFIX_BYTES
-  if (projectedSocketBytes > SUN_PATH_CAPACITY) {
+  val projectedSocketBytes =
+    baseSocketPath.encodeToByteArray().size + 1 + JVM_DAEMON_FINGERPRINT_LENGTH
+  if (projectedSocketBytes > jvmDaemonSocketMaxBytes) {
     return Err(
       DaemonPreconditionError.SocketPathTooLong(
         socketPath = baseSocketPath,
         projectedBytes = projectedSocketBytes,
-        maxBytes = SUN_PATH_CAPACITY,
+        maxBytes = jvmDaemonSocketMaxBytes,
       )
     )
   }

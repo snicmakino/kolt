@@ -17,7 +17,6 @@ import libcurl.CURLOPT_WRITEDATA
 import libcurl.CURLOPT_WRITEFUNCTION
 import libcurl.curl_easy_cleanup
 import libcurl.curl_easy_getinfo
-import libcurl.curl_easy_init
 import libcurl.curl_easy_perform
 import libcurl.curl_easy_setopt
 import libcurl.curl_easy_strerror
@@ -65,7 +64,7 @@ fun downloadFile(
   val tempPath = "$destPath.tmp.${getpid()}"
 
   val curl =
-    curl_easy_init()
+    createCurlHandle()
       ?: return Err(
         DownloadError.NetworkError(redactUrlUserinfo(url), "failed to initialize libcurl")
       )

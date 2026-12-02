@@ -134,11 +134,13 @@ Self-heal wipes `workingDir` before retrying so the next request does not read t
 
 ### §9 Plugin and compilerArguments plumbing: inside the adapter
 
-`IcRequest` does not carry `pluginClasspaths` or `compilerOptions`. The native client owns `kolt.toml`: it parses `[kotlin.plugins]` and `[kotlin]`, ships the resolved plugin-jar map via `--plugin-jars`, and ships the user's declared language/compiler version pair via `--kotlin-language-version` / `--kotlin-compiler-version`. The adapter's `PluginTranslator` and `LanguageVersionTranslator` consume those wire-supplied values directly; neither reads `kolt.toml`. Plugin jars load into the same classloader hierarchy as `kotlin-build-tools-impl`.
+`IcRequest` does not carry `pluginClasspaths` or `compilerOptions`. The native client owns `kolt.toml`: it parses `[kotlin.plugins]` and `[kotlin]`, ships the resolved plugin paths at daemon startup, and ships the user's declared language/compiler version pair via `--kotlin-language-version` / `--kotlin-compiler-version`. The adapter's `PluginTranslator` and `LanguageVersionTranslator` consume those wire-supplied values directly; neither reads `kolt.toml`. Plugin jars load into the same classloader hierarchy as `kotlin-build-tools-impl`.
 
 Plugin passthrough mechanism (post-#148): the adapter emits `-Xplugin=<jar>` tokens via `CommonToolArguments.applyArgumentStrings`, not the structured `CommonCompilerArguments.COMPILER_PLUGINS` key. The structured key was added only in BTA 2.3.20 and rejects assignment on 2.3.0 / 2.3.10 impls even with an empty list. `applyArgumentStrings` is the passthrough surface present across the full 2.3.x family. Call order is load-bearing: `applyArgumentStrings` must precede any structured `set(...)` call because it resets non-mentioned arguments to parser defaults. `LanguageVersionTranslator` rides the same single `applyArgumentStrings` batch — splitting into a second call would wipe the plugin freeArgs. See `spike/bta-compat-138/REPORT.md` for the empirical record.
 
 Passing translation inputs through `IcRequest` (option b) would force daemon core to carry fields whose shape is dictated by BTA's `JvmCompilerArguments` — the adapter boundary leaking by a different door. The wire-supplied shape (string keys, path lists, raw version strings) is BTA-neutral and lets daemon core stay free of `kolt.toml` semantics.
+
+Compiler and BTA startup classpaths use the host path separator. The client passes one `--plugin-jar alias=path` argument pair per plugin JAR, preserving alias and classpath order without nested delimiters.
 
 ### §10 Rollout: default-on from day one
 

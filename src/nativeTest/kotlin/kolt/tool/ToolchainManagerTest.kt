@@ -4,6 +4,7 @@ import com.github.michaelbull.result.get
 import kolt.config.KoltPaths
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.testTempRoot
 import kolt.infra.writeFileAsString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,7 +54,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKotlincPathReturnsBinPathWhenManagedVersionInstalled() {
-    val paths = KoltPaths("/tmp/kolt_tc_resolve_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_resolve_installed")
     val binDir = "${paths.toolchainsDir}/kotlinc/2.1.0/bin"
     val binPath = "$binDir/kotlinc"
     ensureDirectoryRecursive(binDir)
@@ -69,7 +70,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKotlincPathDelegatesPathConstructionToKoltPaths() {
-    val paths = KoltPaths("/tmp/kolt_tc_resolve_delegation")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_resolve_delegation")
     val expectedBin = paths.kotlincBin("2.3.20")
     val binDir = expectedBin.substringBeforeLast("/")
     ensureDirectoryRecursive(binDir)
@@ -85,7 +86,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKotlincPathReturnsNullWhenToolchainsDirAbsent() {
-    val paths = KoltPaths("/tmp/kolt_tc_resolve_no_dir")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_resolve_no_dir")
 
     val result = resolveKotlincPath("2.1.0", paths)
 
@@ -94,7 +95,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKotlincPathReturnsNullWhenVersionDirExistsButBinMissing() {
-    val paths = KoltPaths("/tmp/kolt_tc_resolve_no_bin")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_resolve_no_bin")
     val versionDir = "${paths.toolchainsDir}/kotlinc/2.1.0"
     ensureDirectoryRecursive(versionDir)
     try {
@@ -108,7 +109,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKotlincPathReturnsNullForDifferentInstalledVersion() {
-    val paths = KoltPaths("/tmp/kolt_tc_resolve_version_isolation")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_resolve_version_isolation")
     val binDir = "${paths.toolchainsDir}/kotlinc/2.3.0/bin"
     val binPath = "$binDir/kotlinc"
     ensureDirectoryRecursive(binDir)
@@ -124,7 +125,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKotlincPathReturnsBinPathForCorrectVersionAmongMultiple() {
-    val paths = KoltPaths("/tmp/kolt_tc_resolve_multi_version")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_resolve_multi_version")
     val bin210 = "${paths.toolchainsDir}/kotlinc/2.1.0/bin"
     val bin230 = "${paths.toolchainsDir}/kotlinc/2.3.0/bin"
     ensureDirectoryRecursive(bin210)
@@ -289,9 +290,9 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveJavaBinPathReturnsBinPathWhenManagedVersionInstalled() {
-    val paths = KoltPaths("/tmp/kolt_tc_jdk_resolve_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jdk_resolve_installed")
     val binDir = "${paths.toolchainsDir}/jdk/21/bin"
-    val binPath = "$binDir/java"
+    val binPath = paths.javaBin("21")
     ensureDirectoryRecursive(binDir)
     writeFileAsString(binPath, "#!/bin/sh")
     try {
@@ -305,14 +306,14 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveJavaBinPathReturnsNullWhenToolchainsDirAbsent() {
-    val paths = KoltPaths("/tmp/kolt_tc_jdk_resolve_no_dir")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jdk_resolve_no_dir")
 
     assertNull(resolveJavaBinPath("21", paths))
   }
 
   @Test
   fun resolveJavaBinPathReturnsNullWhenVersionDirExistsButBinMissing() {
-    val paths = KoltPaths("/tmp/kolt_tc_jdk_resolve_no_bin")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jdk_resolve_no_bin")
     val versionDir = "${paths.toolchainsDir}/jdk/21"
     ensureDirectoryRecursive(versionDir)
     try {
@@ -324,9 +325,9 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveJavaBinPathReturnsNullForDifferentInstalledVersion() {
-    val paths = KoltPaths("/tmp/kolt_tc_jdk_resolve_version_isolation")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jdk_resolve_version_isolation")
     val binDir = "${paths.toolchainsDir}/jdk/17/bin"
-    val binPath = "$binDir/java"
+    val binPath = paths.javaBin("21")
     ensureDirectoryRecursive(binDir)
     writeFileAsString(binPath, "#!/bin/sh")
     try {
@@ -338,7 +339,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveJavaBinPathDelegatesPathConstructionToKoltPaths() {
-    val paths = KoltPaths("/tmp/kolt_tc_jdk_resolve_delegation")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jdk_resolve_delegation")
     val expectedBin = paths.javaBin("21")
     val binDir = expectedBin.substringBeforeLast("/")
     ensureDirectoryRecursive(binDir)
@@ -354,9 +355,9 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveJarBinPathReturnsBinPathWhenManagedVersionInstalled() {
-    val paths = KoltPaths("/tmp/kolt_tc_jar_resolve_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jar_resolve_installed")
     val binDir = "${paths.toolchainsDir}/jdk/21/bin"
-    val binPath = "$binDir/jar"
+    val binPath = paths.jarBin("21")
     ensureDirectoryRecursive(binDir)
     writeFileAsString(binPath, "#!/bin/sh")
     try {
@@ -370,14 +371,14 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveJarBinPathReturnsNullWhenToolchainsDirAbsent() {
-    val paths = KoltPaths("/tmp/kolt_tc_jar_resolve_no_dir")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jar_resolve_no_dir")
 
     assertNull(resolveJarBinPath("21", paths))
   }
 
   @Test
   fun resolveJarBinPathReturnsNullWhenVersionDirExistsButBinMissing() {
-    val paths = KoltPaths("/tmp/kolt_tc_jar_resolve_no_bin")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_jar_resolve_no_bin")
     val versionDir = "${paths.toolchainsDir}/jdk/21"
     ensureDirectoryRecursive(versionDir)
     try {
@@ -389,7 +390,7 @@ class ToolchainManagerTest {
 
   @Test
   fun ensureKotlincBinReturnsPathWhenAlreadyInstalled() {
-    val paths = KoltPaths("/tmp/kolt_tc_ensure_kotlinc_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_ensure_kotlinc_installed")
     val binDir = "${paths.toolchainsDir}/kotlinc/2.1.0/bin"
     ensureDirectoryRecursive(binDir)
     writeFileAsString("$binDir/kotlinc", "#!/bin/sh")
@@ -502,7 +503,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKonancPathReturnsBinPathWhenManagedVersionInstalled() {
-    val paths = KoltPaths("/tmp/kolt_tc_konanc_resolve_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_konanc_resolve_installed")
     val binDir = "${paths.toolchainsDir}/konanc/2.1.0/bin"
     val binPath = "$binDir/konanc"
     ensureDirectoryRecursive(binDir)
@@ -518,7 +519,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKonancPathReturnsNullWhenToolchainsDirAbsent() {
-    val paths = KoltPaths("/tmp/kolt_tc_konanc_resolve_no_dir")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_konanc_resolve_no_dir")
 
     val result = resolveKonancPath("2.1.0", paths)
 
@@ -527,7 +528,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKonancPathReturnsNullWhenVersionDirExistsButBinMissing() {
-    val paths = KoltPaths("/tmp/kolt_tc_konanc_resolve_no_bin")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_konanc_resolve_no_bin")
     val versionDir = "${paths.toolchainsDir}/konanc/2.1.0"
     ensureDirectoryRecursive(versionDir)
     try {
@@ -541,7 +542,7 @@ class ToolchainManagerTest {
 
   @Test
   fun resolveKonancPathReturnsNullForDifferentInstalledVersion() {
-    val paths = KoltPaths("/tmp/kolt_tc_konanc_resolve_version_isolation")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_konanc_resolve_version_isolation")
     val binDir = "${paths.toolchainsDir}/konanc/2.3.0/bin"
     ensureDirectoryRecursive(binDir)
     writeFileAsString("$binDir/konanc", "#!/bin/sh")
@@ -556,7 +557,7 @@ class ToolchainManagerTest {
 
   @Test
   fun ensureKonancBinReturnsPathWhenAlreadyInstalled() {
-    val paths = KoltPaths("/tmp/kolt_tc_ensure_konanc_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_ensure_konanc_installed")
     val binDir = "${paths.toolchainsDir}/konanc/2.1.0/bin"
     ensureDirectoryRecursive(binDir)
     writeFileAsString("$binDir/konanc", "#!/bin/sh")
@@ -571,11 +572,11 @@ class ToolchainManagerTest {
 
   @Test
   fun ensureJdkBinsReturnsPathsWhenAlreadyInstalled() {
-    val paths = KoltPaths("/tmp/kolt_tc_ensure_jdk_installed")
+    val paths = KoltPaths("$testTempRoot/kolt_tc_ensure_jdk_installed")
     val binDir = "${paths.toolchainsDir}/jdk/21/bin"
     ensureDirectoryRecursive(binDir)
-    writeFileAsString("$binDir/java", "#!/bin/sh")
-    writeFileAsString("$binDir/jar", "#!/bin/sh")
+    writeFileAsString(paths.javaBin("21"), "#!/bin/sh")
+    writeFileAsString(paths.jarBin("21"), "#!/bin/sh")
     try {
       val result = ensureJdkBins("21", paths)
 

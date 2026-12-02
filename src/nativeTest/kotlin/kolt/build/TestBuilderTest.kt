@@ -1,5 +1,6 @@
 package kolt.build
 
+import kolt.infra.pathListSeparator
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,14 +37,14 @@ class TestBuilderTest {
       testBuildCommand(
         config = testConfig(),
         classesDir = "build/classes",
-        classpath = "/cache/dep.jar:/cache/junit.jar",
+        classpath = "/cache/dep.jar${pathListSeparator}/cache/junit.jar",
       )
 
     assertEquals(
       listOf(
         "kotlinc",
         "-cp",
-        "build/classes:/cache/dep.jar:/cache/junit.jar",
+        "build/classes${pathListSeparator}/cache/dep.jar${pathListSeparator}/cache/junit.jar",
         "test",
         "-jvm-target",
         "17",
@@ -259,7 +260,7 @@ class TestBuilderTest {
       listOf(
         managedKotlincBin,
         "-cp",
-        "build/classes:/cache/dep.jar",
+        "build/classes${pathListSeparator}/cache/dep.jar",
         "test",
         "-jvm-target",
         "17",
@@ -290,7 +291,7 @@ class TestBuilderTest {
       listOf(
         "kotlinc",
         "-cp",
-        "build/classes:/cache/dep.jar",
+        "build/classes${pathListSeparator}/cache/dep.jar",
         "test",
         "-jvm-target",
         "17",

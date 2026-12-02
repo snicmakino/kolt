@@ -9,6 +9,7 @@ import kolt.infra.md5Hex
 import kolt.infra.readFileBytes
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.sha1Hex
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,10 +17,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
-import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
 class BundleAssemblerTest {
@@ -161,20 +158,11 @@ class BundleAssemblerTest {
   }
 
   private fun withTempDir(body: (root: String) -> Unit) {
-    val root = createTempDir("kolt_bundle_")
+    val root = createTestTempDir("kolt_bundle_")
     try {
       body(root)
     } finally {
       removeDirectoryRecursive(root)
-    }
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
     }
   }
 }

@@ -11,17 +11,15 @@ import kolt.infra.listFiles
 import kolt.infra.listSubdirectories
 import kolt.infra.readFileBytes
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
 import platform.posix.getenv
-import platform.posix.mkdtemp
 import platform.posix.remove
 
 // End-to-end Dokka run: real `DokkaToolchain.resolve` downloads the Dokka jar
@@ -62,7 +60,7 @@ class DokkaJavadocWireTest {
   fun realDokkaRunProducesHtmlForPublicDeclaration() {
     if (!enabled()) return
 
-    val projectRoot = createTempDir("kolt_dokka_wire_it_")
+    val projectRoot = createTestTempDir("kolt_dokka_wire_it_")
     val outputJar = "$projectRoot/javadoc.jar"
     val extractDir = "$projectRoot/extracted"
     try {
@@ -140,14 +138,5 @@ class DokkaJavadocWireTest {
         return
       }
     for (s in subs) walk("$dir/$s", if (prefix.isEmpty()) s else "$prefix/$s", out)
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
   }
 }

@@ -8,7 +8,10 @@ import kolt.build.runCommand
 import kolt.infra.deleteFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
+import kolt.infra.mkdirCompat
+import kolt.infra.pathListSeparator
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.AfterTest
@@ -19,16 +22,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
 import platform.posix.PATH_MAX
 import platform.posix.chdir
 import platform.posix.getcwd
-import platform.posix.mkdir
-import platform.posix.mkdtemp
 
 /**
  * Req 2.8 / ADR 0027 §5 regression: `kolt run` (JVM app path) must assemble the runtime classpath
@@ -56,11 +56,11 @@ class KoltRunManifestIndependenceTest {
   fun setUp() {
     originalCwd = memScoped {
       val buf = allocArray<ByteVar>(PATH_MAX)
-      getcwd(buf, PATH_MAX.toULong())?.toKString() ?: error("getcwd failed")
+      getcwd(buf, PATH_MAX.convert())?.toKString() ?: error("getcwd failed")
     }
-    tmpDir = createTempDir("kolt-run-manifest-indep-")
+    tmpDir = createTestTempDir("kolt-run-manifest-indep-")
     check(chdir(tmpDir) == 0) { "chdir to $tmpDir failed" }
-    check(mkdir(BUILD_DIR, 0b111111101u) == 0) { "mkdir $BUILD_DIR failed" }
+    check(mkdirCompat(BUILD_DIR, 0b111111101u) == 0) { "mkdir $BUILD_DIR failed" }
   }
 
   @AfterTest
@@ -88,7 +88,12 @@ class KoltRunManifestIndependenceTest {
     val cmd = runCommand(config, main = "com.example.main", classpath = resolverClasspath)
 
     assertEquals(
-      listOf("java", "-cp", "build/classes:$resolverClasspath", "com.example.MainKt"),
+      listOf(
+        "java",
+        "-cp",
+        "build/classes$pathListSeparator$resolverClasspath",
+        "com.example.MainKt",
+      ),
       cmd.args,
       "runCommand must build -cp from the in-process classpath parameter, not the manifest file",
     )
@@ -110,7 +115,7 @@ class KoltRunManifestIndependenceTest {
     val config = testConfig(name = "myapp", target = "jvm").copy(kind = "app")
     val manifestPath = outputRuntimeClasspathPath(config)
     val resolverClasspath =
-      "/cache/org.jetbrains/kotlin-stdlib/2.3.20/kotlin-stdlib-2.3.20.jar:" +
+      "/cache/org.jetbrains/kotlin-stdlib/2.3.20/kotlin-stdlib-2.3.20.jar$pathListSeparator" +
         "/cache/com.akuleshov7/ktoml-core-jvm/0.7.1/ktoml-core-jvm-0.7.1.jar"
 
     // Simulate the post-`kolt build` state, then delete the manifest as
@@ -138,7 +143,12 @@ class KoltRunManifestIndependenceTest {
       "runCommand output must be byte-for-byte identical regardless of manifest presence",
     )
     assertEquals(
-      listOf("java", "-cp", "build/classes:$resolverClasspath", "com.example.MainKt"),
+      listOf(
+        "java",
+        "-cp",
+        "build/classes$pathListSeparator$resolverClasspath",
+        "com.example.MainKt",
+      ),
       withoutManifest.args,
       "runCommand must assemble -cp from the in-process classpath, not from the (absent) manifest",
     )
@@ -166,7 +176,12 @@ class KoltRunManifestIndependenceTest {
     val cmd = runCommand(config, main = "com.example.main", classpath = resolverClasspath)
 
     assertEquals(
-      listOf("java", "-cp", "build/classes:$resolverClasspath", "com.example.MainKt"),
+      listOf(
+        "java",
+        "-cp",
+        "build/classes$pathListSeparator$resolverClasspath",
+        "com.example.MainKt",
+      ),
       cmd.args,
       "runCommand must use the resolver's in-process classpath, ignoring stale manifest content",
     )
@@ -174,14 +189,5 @@ class KoltRunManifestIndependenceTest {
       cmd.args.any { it.contains("STALE") },
       "runCommand argv must not carry any entry from the stale on-disk manifest",
     )
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
   }
 }

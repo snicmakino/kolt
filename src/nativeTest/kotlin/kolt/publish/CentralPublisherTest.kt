@@ -18,6 +18,7 @@ import kolt.config.RepositoryAuth
 import kolt.infra.HttpPostError
 import kolt.infra.HttpResponse
 import kolt.infra.ProcessError
+import kolt.infra.testfixture.testTempRoot
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.AfterTest
@@ -84,7 +85,7 @@ private class FakeSignerRun(
 
 @OptIn(ExperimentalForeignApi::class)
 private fun stagedTempCount(): Int {
-  val dir = opendir("/tmp") ?: return 0
+  val dir = opendir(testTempRoot) ?: return 0
   var count = 0
   try {
     while (true) {
@@ -274,7 +275,7 @@ private fun centralPublishSection(mode: PublishingMode): PublishSection =
   publishSection().copy(central = CentralPublishSpec(publishingMode = mode))
 
 private fun stagedFakeJarPath(): String =
-  "/tmp/kolt_publisher_test_input_${platform.posix.getpid()}.jar"
+  "$testTempRoot/kolt_publisher_test_input_${platform.posix.getpid()}.jar"
 
 private fun stagedFakeJar(): String {
   val path = stagedFakeJarPath()

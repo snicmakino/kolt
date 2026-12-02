@@ -4,6 +4,7 @@ import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -14,15 +15,13 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
 import platform.posix.PATH_MAX
 import platform.posix.chdir
 import platform.posix.getcwd
-import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
 class LoadProjectForInfoTest {
@@ -33,9 +32,9 @@ class LoadProjectForInfoTest {
   fun setUp() {
     originalCwd = memScoped {
       val buf = allocArray<ByteVar>(PATH_MAX)
-      getcwd(buf, PATH_MAX.toULong())?.toKString() ?: error("getcwd failed")
+      getcwd(buf, PATH_MAX.convert())?.toKString() ?: error("getcwd failed")
     }
-    tmpDir = createTempDir("kolt-info-load-")
+    tmpDir = createTestTempDir("kolt-info-load-")
     check(chdir(tmpDir) == 0) { "chdir to $tmpDir failed" }
   }
 
@@ -99,15 +98,6 @@ class LoadProjectForInfoTest {
     val outcome = doInfo(emptyList())
 
     outcome.getOrElse { fail("expected Ok, got exit=$it") }
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
   }
 
   companion object {
