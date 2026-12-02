@@ -473,12 +473,11 @@ private constructor(
       // ClasspathEntrySnapshot files. When null, a temp directory is used
       // (test convenience — production always passes the real path).
       classpathSnapshotsDir: Path? = null,
-      // Shared content-keyed cache for BTA's shrunk-classpath snapshot.
-      // When null, a tempDir-backed instance is constructed so test
-      // callers that do not care about cache observability stay terse;
-      // production passes a `~/.kolt/daemon/ic/<v>/shrunk-snapshots/`
-      // instance so the cache survives across daemon lifetimes.
-      shrunkSnapshotCache: ShrunkClasspathSnapshotCache? = null,
+      // Shared directory for the content-keyed cache of BTA's
+      // shrunk-classpath snapshot. When null, a temp directory is used;
+      // production passes `~/.kolt/daemon/ic/<v>/shrunk-snapshots/` so
+      // the cache survives across daemon lifetimes.
+      shrunkSnapshotsDir: Path? = null,
     ): Result<BtaIncrementalCompiler, IcError.InternalError> =
       try {
         require(btaImplJars.isNotEmpty()) {
@@ -487,13 +486,22 @@ private constructor(
         val urls = btaImplJars.map { it.toUri().toURL() }.toTypedArray()
         val implLoader = URLClassLoader(urls, SharedApiClassesClassLoader())
         val toolchain = KotlinToolchains.loadImplementation(implLoader)
-        val snapshotsDir = classpathSnapshotsDir ?: Files.createTempDirectory("kolt-cp-snapshots-")
+        // Snapshot files are impl-format-specific and one cache root serves
+        // daemons running different impls (ADR 0022 §7), so both caches
+        // are partitioned by the loaded impl's compiler version.
+        val implVersion = toolchain.getCompilerVersion()
+        val snapshotsDir =
+          (classpathSnapshotsDir ?: Files.createTempDirectory("kolt-cp-snapshots-")).resolve(
+            implVersion
+          )
         val effectiveShrunkCache =
-          shrunkSnapshotCache
-            ?: ShrunkClasspathSnapshotCache(
-              cacheDir = Files.createTempDirectory("kolt-shrunk-snapshots-"),
-              metrics = metrics,
-            )
+          ShrunkClasspathSnapshotCache(
+            cacheDir =
+              (shrunkSnapshotsDir ?: Files.createTempDirectory("kolt-shrunk-snapshots-")).resolve(
+                implVersion
+              ),
+            metrics = metrics,
+          )
         Ok(
           BtaIncrementalCompiler(
             toolchain = toolchain,

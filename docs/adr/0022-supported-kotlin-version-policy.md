@@ -114,7 +114,7 @@ The single-version pin from ADR 0019 §1 (`kotlin-build-tools-api:2.3.20`) is re
 - **Socket path segmentation**: `~/.kolt/daemon/<projectHash>/<kotlinVersion>/daemon.sock`, one daemon per `(project, kotlin version)` pair.
 - **BTA-impl JAR fetching**: `BtaImplFetcher` mirrors `PluginJarFetcher` (#65) and follows the ADR 0009 `ensureKotlincBin` template. Per-version BTA-API/impl artifacts are downloaded on first use and cached under `~/.kolt/`.
 - **Daemon CLI `--bta-impl-jars <path>`**: the native client passes the resolved per-version JAR set at daemon spawn time. The daemon's classloader hierarchy (ADR 0019 §3) is unchanged in shape; only the URLs loaded into the impl loader vary.
-- **IC state isolation**: free. ADR 0019 §5 already version-stamps `~/.kolt/daemon/ic/<kotlinVersion>/<projectHash>/`.
+- **IC state isolation**: the `<kotlinVersion>` segment of `~/.kolt/daemon/ic/<kotlinVersion>/` (ADR 0019 §5) is the *bundled* baseline, shared by every daemon regardless of the impl it loaded, so it isolates nothing between impls. The two snapshot caches under it are partitioned by the loaded impl's compiler version (`classpath-snapshots/<implVersion>/`, `shrunk-snapshots/<implVersion>/`) because snapshot files are impl-format-specific (#543). Per-project working directories are not partitioned; a project that changes its Kotlin version relies on self-heal.
 - **First-build cost**: a one-time BTA-impl fetch on the order of seconds, not tens of seconds. Subsequent builds hit the cached JARs.
 
 `BtaImplFetcher` is not invoked on the `< 2.3` path — that path goes through subprocess and has no BTA coupling.
