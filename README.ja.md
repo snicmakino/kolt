@@ -25,6 +25,12 @@ curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | s
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+macOS では、kolt のバイナリが Homebrew の `curl` と `libarchive` を使います。インストーラーを実行する前に `brew install curl libarchive` を実行するか、kolt 自体を Homebrew でインストールしてください。Homebrew でインストールする場合は、両方とも自動で入ります。
+
+```sh
+brew install snicmakino/kolt/kolt
+```
+
 ### 環境変数
 
 - `KOLT_VERSION=<v>` — 最新版ではなく特定 version をインストール

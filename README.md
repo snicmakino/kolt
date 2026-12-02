@@ -25,7 +25,7 @@ The installer fetches the matching tarball from GitHub Releases, verifies its SH
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-On macOS (Apple Silicon), [Homebrew](https://brew.sh) is an alternative:
+On macOS the kolt binary uses Homebrew's `curl` and `libarchive`. Run `brew install curl libarchive` before the installer, or install kolt itself through [Homebrew](https://brew.sh), which pulls them in:
 
 ```sh
 brew install snicmakino/kolt/kolt
