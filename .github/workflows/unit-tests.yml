@@ -509,9 +509,6 @@ jobs:
           $konan = ./scripts/setup-windows-konanc.ps1 -InstallDirectory $env:RUNNER_TEMP
           $mingw = Join-Path $env:MSYS2_LOCATION 'mingw64'
           & ./scripts/check-mingw-cinterop.ps1 -KonanHome $konan -MingwPrefix $mingw
-          New-Item -ItemType Directory -Force -Path build/mingw64/bin | Out-Null
-          Get-ChildItem -File -LiteralPath "$mingw/bin" -Filter '*.dll' |
-            Copy-Item -Destination build/mingw64/bin
 
       - uses: actions/upload-artifact@v4
         with:
@@ -542,7 +539,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
-      - name: Build the Windows CLI and native compiler daemon
+      - name: Build the Windows CLI and compiler daemons
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -555,14 +552,18 @@ jobs:
           "$BOOTSTRAP_KOLT" --version
           "$BOOTSTRAP_KOLT" build --no-daemon
           build/debug/linuxX64/kolt.kexe build --target=mingwX64 --no-daemon
-          (cd kolt-native-compiler-daemon && "$BOOTSTRAP_KOLT" build --no-daemon)
-          daemon_build=kolt-native-compiler-daemon/build/debug
-          mkdir -p build/windows-client/native-daemon/deps
+          mkdir -p build/windows-client
           cp build/debug/mingwX64/kolt.exe build/windows-client/
-          cp "$daemon_build/kolt-native-compiler-daemon.jar" build/windows-client/native-daemon/
-          while IFS= read -r jar || [[ -n "$jar" ]]; do
-            cp "$jar" build/windows-client/native-daemon/deps/
-          done < "$daemon_build/kolt-native-compiler-daemon-runtime.classpath"
+          for kind in native jvm; do
+            stem="kolt-$kind-compiler-daemon"
+            (cd "$stem" && "$BOOTSTRAP_KOLT" build --no-daemon)
+            stage="build/windows-client/$kind-daemon"
+            mkdir -p "$stage/deps"
+            cp "$stem/build/debug/$stem.jar" "$stage/"
+            while IFS= read -r jar || [[ -n "$jar" ]]; do
+              cp "$jar" "$stage/deps/"
+            done < "$stem/build/debug/$stem-runtime.classpath"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -614,3 +615,35 @@ jobs:
         run: |
           & ./scripts/check-windows-daemon.ps1 -ClientDirectory build/windows-client `
             -KonanHome $env:KONAN_HOME -RuntimeDllDirectory build/mingw64/bin
+
+  mingwX64-self-host:
+    name: Windows self-host and JVM tests
+    needs: [mingwX64-cinterop, mingwX64-cross-build]
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mingw64-libraries
+          path: build/mingw64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mingw64-client
+          path: build/windows-client
+
+      - name: Self-host and test with a fresh Windows toolchain cache
+        shell: pwsh
+        run: |
+          & ./scripts/check-windows-self-host.ps1 -ClientDirectory build/windows-client `
+            -RuntimeDllDirectory build/mingw64/bin -WorkDirectory (Join-Path $env:RUNNER_TEMP 'w')
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-self-host-logs
+          path: |
+            ${{ runner.temp }}/w/*.log
+            ${{ runner.temp }}/w/k/.kolt/daemon/*/*/*.log

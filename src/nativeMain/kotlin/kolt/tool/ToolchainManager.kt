@@ -13,7 +13,11 @@ internal data class ToolchainError(val message: String)
 // Konan's host detection returns "macos" / "x86_64", but Adoptium's URL
 // scheme uses "mac" / "x64". The two mappers are split out for testability.
 internal fun jdkOsForAdoptium(konancOs: String): String =
-  if (konancOs == "macos") "mac" else "linux"
+  when (konancOs) {
+    "macos" -> "mac"
+    "windows" -> "windows"
+    else -> "linux"
+  }
 
 internal fun jdkArchForAdoptium(konancArch: String): String =
   if (konancArch == "aarch64") "aarch64" else "x64"
@@ -52,11 +56,6 @@ internal fun parseJdkChecksum(json: String): String? =
   } catch (_: Exception) {
     null
   }
-
-internal fun findSingleEntry(lsOutput: String): String? {
-  val entries = lsOutput.trim().lines().filter { it.isNotBlank() }
-  return if (entries.size == 1) entries.first().trim() else null
-}
 
 internal fun resolveJavaBinPath(version: String, paths: KoltPaths): String? {
   val binPath = paths.javaBin(version)
@@ -101,7 +100,8 @@ internal fun installJdkToolchain(
     return Err(ToolchainError("could not create directory ${error.path}"))
   }
 
-  val tarPath = "$jdkBaseDir/$version.tar.gz"
+  val extension = if (isWindowsHost) "zip" else "tar.gz"
+  val tarPath = "$jdkBaseDir/$version.$extension"
   val metadataPath = "$jdkBaseDir/$version.metadata.json"
   val extractTempDir = "$jdkBaseDir/${version}_extract"
 
@@ -164,21 +164,21 @@ internal fun installJdkToolchain(
   }
   deleteFile(tarPath)
 
-  val lsOutput =
-    executeAndCapture("ls '$extractTempDir'").getOrElse { _ ->
+  val extractedDirectories =
+    listSubdirectories(extractTempDir).getOrElse { _ ->
       removeDirectoryRecursive(extractTempDir).getOrElse { e ->
         eprintln("warning: could not remove temp directory ${e.path}")
       }
       return Err(ToolchainError("could not list extracted jdk directory"))
     }
-  val topLevelDir = findSingleEntry(lsOutput)
+  val topLevelDir = extractedDirectories.singleOrNull()
   if (topLevelDir == null) {
     removeDirectoryRecursive(extractTempDir).getOrElse { e ->
       eprintln("warning: could not remove temp directory ${e.path}")
     }
     return Err(
       ToolchainError(
-        "expected exactly one top-level directory in jdk archive, got: ${lsOutput.trim()}"
+        "expected exactly one top-level directory in jdk archive, got: $extractedDirectories"
       )
     )
   }
@@ -193,11 +193,11 @@ internal fun installJdkToolchain(
   val bundleRoot = "$extractTempDir/$topLevelDir/Contents/Home"
   val moveSource =
     if (fileExists("$bundleRoot/bin/java")) bundleRoot else "$extractTempDir/$topLevelDir"
-  executeCommand(listOf("mv", moveSource, finalPath)).getOrElse { error ->
+  if (renameReplacing(moveSource, finalPath) != 0) {
     removeDirectoryRecursive(extractTempDir).getOrElse { e ->
       eprintln("warning: could not remove temp directory ${e.path}")
     }
-    return Err(ToolchainError(formatProcessError(error, "mv")))
+    return Err(ToolchainError("could not move extracted JDK to $finalPath"))
   }
   removeDirectoryRecursive(extractTempDir).getOrElse { e ->
     eprintln("warning: could not remove temp directory ${e.path}")
@@ -330,11 +330,11 @@ internal fun installKotlincToolchain(
   }
   deleteFile(zipPath)
 
-  executeCommand(listOf("mv", "$extractTempDir/kotlinc", finalPath)).getOrElse { error ->
+  if (renameReplacing("$extractTempDir/kotlinc", finalPath) != 0) {
     removeDirectoryRecursive(extractTempDir).getOrElse { e ->
       eprintln("warning: could not remove temp directory ${e.path}")
     }
-    return Err(ToolchainError(formatProcessError(error, "mv")))
+    return Err(ToolchainError("could not move extracted kotlinc to $finalPath"))
   }
   removeDirectoryRecursive(extractTempDir).getOrElse { e ->
     eprintln("warning: could not remove temp directory ${e.path}")
@@ -388,7 +388,9 @@ internal fun konancDownloadUrl(
   arch: String = konancHostArch(),
   os: String = konancHostOs(),
 ): String =
-  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-$os-$arch-$version.tar.gz"
+  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-$os-$arch-$version.${konancArchiveExtension(os)}"
+
+private fun konancArchiveExtension(os: String): String = if (os == "windows") "zip" else "tar.gz"
 
 internal fun konancSha256Url(
   version: String,
@@ -432,8 +434,8 @@ internal fun installKonancToolchain(
     return Err(ToolchainError("could not create directory ${error.path}"))
   }
 
-  val tarPath = "$konancBaseDir/$version.tar.gz"
-  val sha256Path = "$konancBaseDir/$version.tar.gz.sha256"
+  val tarPath = "$konancBaseDir/$version.${konancArchiveExtension(os)}"
+  val sha256Path = "$tarPath.sha256"
   val extractTempDir = "$konancBaseDir/${version}_extract"
   val archiveTopLevelDir = "kotlin-native-prebuilt-$os-$arch-$version"
 
@@ -493,12 +495,11 @@ internal fun installKonancToolchain(
   }
   deleteFile(tarPath)
 
-  executeCommand(listOf("mv", "$extractTempDir/$archiveTopLevelDir", finalPath)).getOrElse { error
-    ->
+  if (renameReplacing("$extractTempDir/$archiveTopLevelDir", finalPath) != 0) {
     removeDirectoryRecursive(extractTempDir).getOrElse { e ->
       eprintln("warning: could not remove temp directory ${e.path}")
     }
-    return Err(ToolchainError(formatProcessError(error, "mv")))
+    return Err(ToolchainError("could not move extracted konanc to $finalPath"))
   }
   removeDirectoryRecursive(extractTempDir).getOrElse { e ->
     eprintln("warning: could not remove temp directory ${e.path}")

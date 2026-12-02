@@ -1,0 +1,22 @@
+name = "windows-jvm-fixture"
+version = "0.1.0"
+
+[kotlin]
+version = "2.3.20"
+
+[kotlin.plugins]
+serialization = true
+
+[build]
+target = "jvm"
+jdk = "25"
+jvm_target = "25"
+main = "smoke.main"
+sources = ["src"]
+test_sources = ["test"]
+
+[dependencies]
+"org.jetbrains.kotlinx:kotlinx-serialization-json" = "1.7.3"
+
+[test-dependencies]
+"org.junit.jupiter:junit-jupiter" = "5.11.3"

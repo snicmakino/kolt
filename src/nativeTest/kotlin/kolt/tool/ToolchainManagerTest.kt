@@ -269,23 +269,12 @@ class ToolchainManagerTest {
   }
 
   @Test
-  fun findSingleEntryReturnsTrimmedNameWhenOneEntry() {
-    assertEquals("jdk-21.0.2+13", findSingleEntry("jdk-21.0.2+13\n"))
-  }
-
-  @Test
-  fun findSingleEntryReturnsNullWhenMultipleEntries() {
-    assertNull(findSingleEntry("jdk-21.0.2+13\nextra-dir\n"))
-  }
-
-  @Test
-  fun findSingleEntryReturnsNullWhenEmpty() {
-    assertNull(findSingleEntry(""))
-  }
-
-  @Test
-  fun findSingleEntryReturnsNullWhenBlank() {
-    assertNull(findSingleEntry("   \n  \n"))
+  fun windowsUsesAdoptiumWindowsAndKotlinNativeZip() {
+    assertEquals("windows", jdkOsForAdoptium("windows"))
+    assertEquals(
+      "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-windows-x86_64-2.3.20.zip.sha256",
+      konancSha256Url("2.3.20", "x86_64", "windows"),
+    )
   }
 
   @Test

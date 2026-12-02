@@ -53,6 +53,8 @@ The version declared in `[build] kotlinc_version` and `[build] jdk` is what runs
 
 ### §5 `kolt toolchain install` preserved
 
+Windows JDK and Kotlin/Native distributions use upstream ZIP archives with the same checksum verification and managed directory layout.
+
 Users who want to pre-populate `~/.kolt/toolchains/` for CI timing predictability or offline use can still run `kolt toolchain install` explicitly. Auto-install is idempotent: the `ensure*` functions skip to the re-resolve step when the toolchain directory already exists.
 
 ### Consequences
