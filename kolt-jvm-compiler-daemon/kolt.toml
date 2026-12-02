@@ -34,6 +34,12 @@ url = "https://repo1.maven.org/maven2"
 [classpaths.fixture]
 "org.jetbrains.kotlin:kotlin-stdlib" = "2.3.20"
 
+[classpaths.bta_impl_2_5]
+"org.jetbrains.kotlin:kotlin-build-tools-impl" = "2.5.0"
+
+[classpaths.fixture_2_5]
+"org.jetbrains.kotlin:kotlin-stdlib" = "2.5.0"
+
 [classpaths.serialization_plugin]
 # `-embeddable` redirects via Gradle module metadata to the unsuffixed
 # artifact, but kolt's `reuseBundleFromLock` keeps the lockfile entry
@@ -51,6 +57,8 @@ url = "https://repo1.maven.org/maven2"
 [test.sys_props]
 "kolt.ic.btaImplClasspath" = { classpath = "bta_impl" }
 "kolt.ic.fixtureClasspath" = { classpath = "fixture" }
+"kolt.ic.btaImpl25Classpath" = { classpath = "bta_impl_2_5" }
+"kolt.ic.fixture25Classpath" = { classpath = "fixture_2_5" }
 "kolt.ic.serializationPluginClasspath" = { classpath = "serialization_plugin" }
 "kolt.ic.serializationRuntimeClasspath" = { classpath = "serialization_runtime" }
 "kolt.daemon.coreMainSourceRoot" = { project_dir = "src/main/kotlin" }

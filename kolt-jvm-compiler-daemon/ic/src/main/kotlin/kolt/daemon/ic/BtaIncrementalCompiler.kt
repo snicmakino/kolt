@@ -196,24 +196,26 @@ private constructor(
     val translatedPluginArgs = PluginTranslator.translate(pluginJars)
     val translatedLanguageArgs =
       LanguageVersionTranslator.translate(kotlinLanguageVersion, kotlinCompilerVersion)
-    val freeArgs = translatedPluginArgs + translatedLanguageArgs
+    // Path-valued arguments ride the passthrough too: the structured
+    // `CLASSPATH` / `X_FRIEND_PATHS` keys are `String` / `Array<String>` up
+    // to BTA 2.4.x and `List<Path>` from 2.5.0, so no single typed value
+    // works across impls.
+    val classpathArgs =
+      if (request.classpath.isEmpty()) emptyList()
+      else
+        listOf("-classpath", request.classpath.joinToString(File.pathSeparator) { it.toString() })
+    // #376: test compile gets `-Xfriend-paths=<main classes dir>` so it
+    // sees `internal` symbols from the main classes — same friend-path
+    // contract as `testBuildCommand` on the subprocess path.
+    val friendPathArgs =
+      if (request.friendPaths.isEmpty()) emptyList()
+      else listOf("-Xfriend-paths=" + request.friendPaths.joinToString(",") { it.toString() })
+    val freeArgs = translatedPluginArgs + translatedLanguageArgs + classpathArgs + friendPathArgs
     if (freeArgs.isNotEmpty()) {
       builder.compilerArguments.applyArgumentStrings(freeArgs)
     }
 
-    if (request.classpath.isNotEmpty()) {
-      builder.compilerArguments[JvmCompilerArguments.CLASSPATH] =
-        request.classpath.joinToString(File.pathSeparator) { it.toString() }
-    }
     builder.compilerArguments[JvmCompilerArguments.MODULE_NAME] = moduleNameFor(request)
-    if (request.friendPaths.isNotEmpty()) {
-      // #376: test compile gets `-Xfriend-paths=<main classes dir>` so it
-      // sees `internal` symbols from the main classes — same friend-path
-      // contract as `testBuildCommand` on the subprocess path.
-      builder.compilerArguments[JvmCompilerArguments.X_FRIEND_PATHS] =
-        request.friendPaths.map { it.toString() }.toTypedArray()
-    }
-
     // #127: cached by ClasspathSnapshotCache; see class doc for key/error policy.
     val dependenciesSnapshotFiles = classpathSnapshotCache.getOrComputeSnapshots(request.classpath)
 
