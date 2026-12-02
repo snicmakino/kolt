@@ -11,26 +11,26 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import platform.posix.AF_UNIX
+import platform.posix.INVALID_SOCKET
+import platform.posix.SD_SEND
+import platform.posix.SOCKET
 import platform.posix.SOCK_STREAM
-import platform.posix.WSAData
+import platform.posix.WSACleanup
+import platform.posix.WSADATA
+import platform.posix.WSAEADDRNOTAVAIL
+import platform.posix.WSAECONNREFUSED
+import platform.posix.WSAGetLastError
+import platform.posix.WSAStartup
+import platform.posix.closesocket
 import platform.posix.connect
 import platform.posix.recv
 import platform.posix.send
 import platform.posix.shutdown
 import platform.posix.sockaddr
 import platform.posix.socket
-import platform.windows.WSACleanup
-import platform.windows.WSAEADDRNOTAVAIL
-import platform.windows.WSAECONNREFUSED
-import platform.windows.WSAGetLastError
-import platform.windows.WSAStartup
-import platform.windows.closesocket
 import un.sockaddr_un
 
-// Kotlin/Native 2.3.20 does not bind Winsock's SD_SEND macro.
-private const val SD_SEND = 1
-
-internal actual class UnixSocketHandle(private val socket: ULong) {
+internal actual class UnixSocketHandle(private val socket: SOCKET) {
   @OptIn(ExperimentalForeignApi::class)
   actual fun send(buffer: CPointer<ByteVar>, length: Int): Result<Int, SocketFailure> =
     socketResult(send(socket, buffer, length, 0))
@@ -53,10 +53,10 @@ internal actual class UnixSocketHandle(private val socket: ULong) {
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun connectUnixSocket(path: String): Result<UnixSocketHandle, SocketFailure> =
   memScoped {
-    val startup = WSAStartup(0x0202u, alloc<WSAData>().ptr)
+    val startup = WSAStartup(0x0202u, alloc<WSADATA>().ptr)
     if (startup != 0) return@memScoped Err(winsockFailure(startup))
     val socket = socket(AF_UNIX, SOCK_STREAM, 0)
-    if (socket == ULong.MAX_VALUE) {
+    if (socket == INVALID_SOCKET) {
       val error = WSAGetLastError()
       WSACleanup()
       return@memScoped Err(winsockFailure(error))

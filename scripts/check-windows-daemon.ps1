@@ -30,20 +30,31 @@ $env:KOLT_NATIVE_DAEMON_JAR = $daemon
 
 function Invoke-Kolt {
     Write-Host "Running kolt $args"
-    $logName = $args -join '-'
-    $stdout = Join-Path $env:RUNNER_TEMP "kolt-$logName.stdout"
-    $stderr = Join-Path $env:RUNNER_TEMP "kolt-$logName.stderr"
-    $process = Start-Process -FilePath $kolt -ArgumentList $args -WorkingDirectory (Get-Location).Path `
-        -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
-    if (!$process.WaitForExit(300000)) {
-        $process.Kill($true)
-        Get-Content -LiteralPath $stdout, $stderr
-        throw "kolt $args timed out"
+    $start = [System.Diagnostics.ProcessStartInfo]::new($kolt)
+    $start.WorkingDirectory = (Get-Location).Path
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($arg in $args) { $start.ArgumentList.Add($arg) }
+    $process = [System.Diagnostics.Process]::Start($start)
+    try {
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit(420000)) {
+            $process.Kill($true)
+            throw "kolt $args timed out"
+        }
+        if (![System.Threading.Tasks.Task]::WaitAll(@($stdout, $stderr), 5000)) {
+            throw "kolt $args exited while a child still held its output pipes"
+        }
+        $output = $stdout.Result + "`n" + $stderr.Result
+        Write-Host $output
+        if ($process.ExitCode -ne 0) { throw "kolt $args exited with $($process.ExitCode)" }
+        $output
+    } finally {
+        $process.Dispose()
     }
-    $output = (Get-Content -Raw -LiteralPath $stdout) + "`n" + (Get-Content -Raw -LiteralPath $stderr)
-    Write-Host $output
-    if ($process.ExitCode -ne 0) { throw "kolt $args exited with $($process.ExitCode)" }
-    $output
 }
 
 $fixture = Join-Path $env:RUNNER_TEMP 'daemon-fixture'
