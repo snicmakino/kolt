@@ -17,6 +17,12 @@ struct sockaddr_un {
     unsigned char   sun_family;
     char            sun_path[104];
 };
+#elif defined(_WIN32)
+// Mirrors Winsock's <afunix.h> layout so cinterop emits the binding (#529).
+struct sockaddr_un {
+    unsigned short  sun_family;
+    char            sun_path[108];
+};
 #else
 #include <sys/un.h>
 #endif

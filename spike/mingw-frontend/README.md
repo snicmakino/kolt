@@ -1,5 +1,11 @@
 # mingwX64 frontend verification harness
 
+This is the historical frontend harness from before #529. Its patch applies to
+revisions before the permanent mingwX64 cinterop definitions. For the current
+Windows binding and link check, run
+[`check-mingw-cinterop.ps1`](../../scripts/check-mingw-cinterop.ps1) with the
+Windows Kotlin/Native compiler directory and the MSYS2 `mingw64` prefix.
+
 Reproducible harness for R7.1 of spec `527-mingw-fs-types`: cross-compile kolt
 for `mingwX64` from Linux and confirm the set of files reporting Kotlin/Native
 **frontend** errors stays within the process-spawn / unix-socket cluster.
