@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.build.daemon.projectHashOf
 import kolt.config.jvmDaemonSocketStem
+import kolt.config.nativeDaemonSocketName
 import kolt.config.resolveKoltPaths
 import kolt.daemon.wire.FrameCodec as JvmFrameCodec
 import kolt.daemon.wire.Message as JvmMessage
@@ -108,7 +109,7 @@ internal fun isJvmDaemonSocket(name: String): Boolean =
       name.endsWith(".sock") &&
       name.length > "$jvmDaemonSocketStem-.sock".length)
 
-internal fun isNativeDaemonSocket(name: String): Boolean = name == "native-compiler-daemon.sock"
+internal fun isNativeDaemonSocket(name: String): Boolean = name == nativeDaemonSocketName
 
 private fun stopAllDaemons(daemonBaseDir: String) {
   if (!infraFileExists(daemonBaseDir)) {

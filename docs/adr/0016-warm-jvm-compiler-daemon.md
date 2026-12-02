@@ -68,7 +68,7 @@ Wire format spec (sufficient to write a client without reading `FrameCodec.kt`):
 Socket path lifecycle:
 
 - The native client picks the socket path and passes it to the daemon via `--socket <path>`.
-- On Windows, the JVM socket uses the shorter `jvm-<fingerprint>.sock` name and the client checks the JDK 25 bind limit of 106 bytes.
+- On Windows, the daemons use shorter `jvm-<fingerprint>.sock` and `native.sock` names. The client checks the JDK 25 bind limit of 106 bytes.
 - Windows uses Winsock AF_UNIX with the same protocol for both compiler daemons. Each client socket owns a matching Winsock startup and cleanup. Detached daemons inherit only their redirected standard handles.
 - The daemon creates missing parent directories (`Files.createDirectories`), removes any stale socket, and deletes the socket on clean exit.
 - If the parent cannot be created, `DaemonServer.serve()` returns `Err(DaemonError.BindFailed)` before bind; no partial state is left.

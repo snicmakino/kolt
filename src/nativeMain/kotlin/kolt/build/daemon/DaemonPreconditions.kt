@@ -6,9 +6,8 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.infra.isDirectory
-import kolt.infra.isWindowsHost
 import kolt.infra.listJarFiles
-import kolt.infra.net.SUN_PATH_CAPACITY
+import kolt.infra.net.javaUnixSocketMaxBytes
 import kolt.resolve.compareVersions
 import kolt.resolve.defaultResolverDeps
 
@@ -30,8 +29,6 @@ internal data class DaemonSetup(
 internal const val KOTLIN_VERSION_FLOOR = "2.3.0"
 
 internal const val JVM_DAEMON_FINGERPRINT_LENGTH = 8
-// OpenJDK 25 on Windows rejects paths over 106 bytes in UnixDomainSockets.bind0.
-internal val jvmDaemonSocketMaxBytes: Int = if (isWindowsHost) 106 else SUN_PATH_CAPACITY - 1
 
 // None of these are build failures — ADR 0016 §5.
 internal sealed interface DaemonPreconditionError {
@@ -96,12 +93,12 @@ internal fun resolveDaemonPreconditions(
   val baseSocketPath = paths.daemonSocketPath(projectHash, kotlincVersion)
   val projectedSocketBytes =
     baseSocketPath.encodeToByteArray().size + 1 + JVM_DAEMON_FINGERPRINT_LENGTH
-  if (projectedSocketBytes > jvmDaemonSocketMaxBytes) {
+  if (projectedSocketBytes > javaUnixSocketMaxBytes) {
     return Err(
       DaemonPreconditionError.SocketPathTooLong(
         socketPath = baseSocketPath,
         projectedBytes = projectedSocketBytes,
-        maxBytes = jvmDaemonSocketMaxBytes,
+        maxBytes = javaUnixSocketMaxBytes,
       )
     )
   }
@@ -195,7 +192,7 @@ internal fun formatDaemonPreconditionWarning(err: DaemonPreconditionError): Stri
         "(${formatBtaImplFetchError(err.cause)}) — falling back to subprocess compile"
     is DaemonPreconditionError.SocketPathTooLong ->
       "warning: daemon socket path ${err.socketPath} would be ${err.projectedBytes} bytes, " +
-        "exceeding the Linux AF_UNIX ${err.maxBytes}-byte limit — falling back to subprocess compile. " +
+        "exceeding the AF_UNIX ${err.maxBytes}-byte limit — falling back to subprocess compile. " +
         "Move the project under a shorter \$HOME, or pass --no-daemon to silence this warning."
   }
 

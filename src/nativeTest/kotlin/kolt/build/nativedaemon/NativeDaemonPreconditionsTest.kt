@@ -7,6 +7,7 @@ import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kolt.build.daemon.BootstrapJdkError
 import kolt.config.KoltPaths
+import kolt.config.nativeDaemonSocketName
 import kolt.tool.ToolchainError
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,7 +59,7 @@ class NativeDaemonPreconditionsTest {
       "/home/test/.kolt/toolchains/konanc/2.3.20/konan/lib/kotlin-native-compiler-embeddable.jar",
       setup.konancJar,
     )
-    assertTrue(setup.socketPath.endsWith("/native-compiler-daemon.sock"))
+    assertTrue(setup.socketPath.endsWith("/$nativeDaemonSocketName"))
     assertTrue(setup.logPath.endsWith("/native-compiler-daemon.log"))
   }
 

@@ -8,6 +8,8 @@ import kolt.infra.isWindowsHost
 
 internal const val KOLT_LOCAL_TOML = "kolt.local.toml"
 internal val jvmDaemonSocketStem: String = if (isWindowsHost) "jvm" else "jvm-compiler-daemon"
+internal val nativeDaemonSocketName: String =
+  if (isWindowsHost) "native.sock" else "native-compiler-daemon.sock"
 
 internal data class KoltPaths(val home: String) {
   val cacheBase: String = "$home/.kolt/cache"
@@ -30,7 +32,7 @@ internal data class KoltPaths(val home: String) {
   // Keeping both sockets under one directory lets `kolt daemon stop`
   // enumerate them in a single pass (ADR 0020 §2).
   fun nativeDaemonSocketPath(projectHash: String, kotlinVersion: String): String =
-    "${daemonDir(projectHash, kotlinVersion)}/native-compiler-daemon.sock"
+    "${daemonDir(projectHash, kotlinVersion)}/$nativeDaemonSocketName"
 
   fun nativeDaemonLogPath(projectHash: String, kotlinVersion: String): String =
     "${daemonDir(projectHash, kotlinVersion)}/native-compiler-daemon.log"
