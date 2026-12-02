@@ -17,6 +17,7 @@ import platform.posix.O_CREAT
 import platform.posix.O_WRONLY
 import platform.posix.chmod
 import platform.posix.close
+import platform.posix.geteuid
 import platform.posix.getpid
 import platform.posix.open
 import platform.posix.symlink
@@ -234,6 +235,14 @@ class SelfUpdaterLayoutTest {
   // rename would fail after a full network + extract.
   @Test
   fun verifyWritableRejectsReadOnlyBinDirEvenWhenTargetWritable() {
+    // access(2) grants root write on a 0555 directory, so the read-only
+    // precondition cannot be staged under euid 0 (root-run containers).
+    if (geteuid() == 0u) {
+      println(
+        "verifyWritableRejectsReadOnlyBinDirEvenWhenTargetWritable: skipped (running as root)"
+      )
+      return
+    }
     val home = tempHome()
     removeDirectoryRecursive(home)
     try {

@@ -116,6 +116,12 @@ class FileSystemTest {
 
   @Test
   fun canWriteReturnsFalseForReadOnlyDirectory() {
+    // access(2) grants root write regardless of mode bits, so a read-only
+    // directory cannot be staged under euid 0 (root-run containers).
+    if (platform.posix.geteuid() == 0u) {
+      println("canWriteReturnsFalseForReadOnlyDirectory: skipped (running as root)")
+      return
+    }
     val dir = "/tmp/kolt_can_write_readonly_${platform.posix.getpid()}"
     platform.posix.mkdir(dir, 0b101000000u) // 0500: read+execute, no write
     try {
