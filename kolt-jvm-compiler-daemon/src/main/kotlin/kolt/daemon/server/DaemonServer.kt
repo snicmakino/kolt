@@ -243,7 +243,7 @@ class DaemonServer(
     // legacy `-Xplugin=...` plugin args into `extraArgs` for the
     // subprocess fallback path, which execs raw kotlinc and needs
     // them. The daemon path uses structured channels instead:
-    // - plugins flow through `--plugin-jars` → `pluginJars` →
+    // - plugins flow through `--plugin-jar` → `pluginJars` →
     //   `PluginTranslator` → `-Xplugin=<jar>` freeArgs forwarded into
     //   BTA via `applyArgumentStrings` (ADR 0019 §9, post-#148).
     // - jvm target is hard-coded by the daemon's BTA setup.

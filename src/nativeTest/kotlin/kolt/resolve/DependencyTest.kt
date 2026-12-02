@@ -3,6 +3,7 @@ package kolt.resolve
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kolt.config.MAVEN_CENTRAL_BASE
+import kolt.infra.pathListSeparator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -109,7 +110,10 @@ class DependencyTest {
   @Test
   fun buildClasspathJoinsWithColon() {
     val paths = listOf("/home/user/.kolt/cache/a.jar", "/home/user/.kolt/cache/b.jar")
-    assertEquals("/home/user/.kolt/cache/a.jar:/home/user/.kolt/cache/b.jar", buildClasspath(paths))
+    assertEquals(
+      "/home/user/.kolt/cache/a.jar${pathListSeparator}/home/user/.kolt/cache/b.jar",
+      buildClasspath(paths),
+    )
   }
 
   @Test

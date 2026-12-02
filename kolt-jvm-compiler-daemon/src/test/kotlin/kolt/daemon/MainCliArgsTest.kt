@@ -17,7 +17,7 @@ import kotlin.test.assertNotNull
 // `--compiler-jars` is intentionally retained after the B-2a refactor even
 // though daemon-core code no longer loads kotlin-compiler-embeddable itself
 // (the reflective `SharedCompilerHost` was removed in commit ad05de8). B-2c
-// chose to introduce a separate `--plugin-jars` flag rather than overload
+// chose to introduce a separate `--plugin-jar` flag rather than overload
 // `--compiler-jars`, so the two channels stay decoupled. Dropping
 // `--compiler-jars` remains a back-incompatible change because the native
 // client still passes it on every spawn; this test is the explicit record
@@ -126,7 +126,7 @@ class MainCliArgsTest {
 
   @Test
   fun pluginJarsOptionalDefaultsToEmptyMap() {
-    // ADR 0019 §9 + B-2c: `--plugin-jars` is optional. A project that uses
+    // ADR 0019 §9 + B-2c: `--plugin-jar` is optional. A project that uses
     // no compiler plugins (kolt.toml has no `[kotlin.plugins]` section or all
     // entries are `false`) must not be forced to pass the flag.
     val result =
@@ -139,10 +139,6 @@ class MainCliArgsTest {
 
   @Test
   fun pluginJarsParsesAliasToClasspath() {
-    // Format: `<alias>=<cp>[;<alias>=<cp>...]`. Inside each `<cp>` the
-    // usual File.pathSeparator splits entries. The `;` outer separator
-    // avoids colliding with `:` (pathSeparator) on Linux.
-    val sep = java.io.File.pathSeparator
     val result =
       parseArgs(
         arrayOf(
@@ -152,13 +148,17 @@ class MainCliArgsTest {
           "/a.jar",
           "--bta-impl-jars",
           "/b.jar",
-          "--plugin-jars",
-          "serialization=/plugins/ser1.jar${sep}/plugins/ser2.jar",
+          "--plugin-jar",
+          "serialization=/plugins/ser 1.jar",
+          "--plugin-jar",
+          "serialization=/plugins/ser;2.jar",
         )
       )
     val cli = assertNotNull(result.get())
     assertEquals(
-      mapOf("serialization" to listOf(Path.of("/plugins/ser1.jar"), Path.of("/plugins/ser2.jar"))),
+      mapOf(
+        "serialization" to listOf(Path.of("/plugins/ser 1.jar"), Path.of("/plugins/ser;2.jar"))
+      ),
       cli.pluginJars,
     )
   }
@@ -174,8 +174,10 @@ class MainCliArgsTest {
           "/a.jar",
           "--bta-impl-jars",
           "/b.jar",
-          "--plugin-jars",
-          "serialization=/p/ser.jar;allopen=/p/open.jar",
+          "--plugin-jar",
+          "serialization=/p/ser.jar",
+          "--plugin-jar",
+          "allopen=/p/open.jar",
         )
       )
     val cli = assertNotNull(result.get())
@@ -199,7 +201,7 @@ class MainCliArgsTest {
           "/a.jar",
           "--bta-impl-jars",
           "/b.jar",
-          "--plugin-jars",
+          "--plugin-jar",
           "serialization",
         )
       )
@@ -218,7 +220,7 @@ class MainCliArgsTest {
           "/a.jar",
           "--bta-impl-jars",
           "/b.jar",
-          "--plugin-jars",
+          "--plugin-jar",
           "=foo.jar",
         )
       )
@@ -227,8 +229,6 @@ class MainCliArgsTest {
 
   @Test
   fun pluginJarsEmptyClasspathRejected() {
-    // `alias=` has a trailing `=` with no classpath; `eq == entry.length - 1`
-    // catches it before the pathSeparator split even runs.
     val result =
       parseArgs(
         arrayOf(
@@ -238,7 +238,7 @@ class MainCliArgsTest {
           "/a.jar",
           "--bta-impl-jars",
           "/b.jar",
-          "--plugin-jars",
+          "--plugin-jar",
           "serialization=",
         )
       )

@@ -3,6 +3,7 @@ package kolt.selfupdate
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KOLT_VERSION
@@ -10,18 +11,22 @@ import kolt.infra.SelfExeError
 import kolt.infra.SymlinkError
 import kolt.infra.canWrite as fsCanWrite
 import kolt.infra.computeSha256
+import kolt.infra.deleteFile
 import kolt.infra.downloadFile
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.extractArchive
 import kolt.infra.fileExists
 import kolt.infra.hostUname
 import kolt.infra.isProcessDead
+import kolt.infra.isWindowsHost
 import kolt.infra.listSubdirectories
 import kolt.infra.readFileAsString
 import kolt.infra.readSelfExe
 import kolt.infra.readSymlinkOrNull
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.renameReplacing
 import kolt.infra.replaceSymlinkAtomically
+import kolt.infra.writeFileAsString
 import kolt.resolve.compareVersions
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.posix.getpid
@@ -48,6 +53,7 @@ internal fun koltReleasePlatform(sysname: String, machine: String): String? =
         "aarch64" -> "macos-arm64"
         else -> null
       }
+    "Windows" -> if (machine == "x86_64" || machine == "amd64") "windows-x64" else null
     else -> null
   }
 
@@ -206,23 +212,51 @@ class SelfUpdater(
     val wrapper = "$extractDir/kolt-$newVersion-$platform"
     val payloadDir = if (fileExists(wrapper)) wrapper else extractDir
     val newInstallDir = "${layout.shareRoot}/$newVersion"
-    removeDirectoryRecursive(newInstallDir)
-    if (rename(payloadDir, newInstallDir) != 0) {
-      return Err(SelfUpdateError.Extract("could not place new version at $newInstallDir"))
+    if (layout.windows) {
+      if (!isWindowsInstall(payloadDir, newVersion)) {
+        return Err(SelfUpdateError.Extract("Windows release payload is incomplete"))
+      }
+      if (
+        !isWindowsInstall(newInstallDir, newVersion) &&
+          renameReplacing(payloadDir, newInstallDir) != 0
+      ) {
+        return Err(SelfUpdateError.Extract("could not place new version at $newInstallDir"))
+      }
+    } else {
+      removeDirectoryRecursive(newInstallDir)
+      if (rename(payloadDir, newInstallDir) != 0) {
+        return Err(SelfUpdateError.Extract("could not place new version at $newInstallDir"))
+      }
     }
 
     out("switching to new version")
-    replaceSymlink(layout.binSymlink, "$newInstallDir/bin/kolt").getError()?.let {
+    val activated =
+      if (layout.windows) replaceVersionFile(layout.binSymlink, newVersion)
+      else replaceSymlink(layout.binSymlink, "$newInstallDir/bin/kolt").isOk
+    if (!activated) {
       return Err(
         SelfUpdateError.Layout(
           detectedPath = layout.binSymlink,
-          detail = "could not swap the bin symlink to the new version",
+          detail = "could not activate the new version",
         )
       )
     }
 
     removeDirectoryRecursive(staging)
     return Ok(UpdateOutcome.Switched(from = currentVersion, to = newVersion))
+  }
+
+  private fun isWindowsInstall(directory: String, version: String): Boolean =
+    readFileAsString("$directory/VERSION").get()?.trim() == version &&
+      fileExists("$directory/bin/kolt.exe")
+
+  @OptIn(ExperimentalForeignApi::class)
+  private fun replaceVersionFile(path: String, version: String): Boolean {
+    val temporary = "$path-${getpid()}.tmp"
+    val replaced =
+      writeFileAsString(temporary, "$version\r\n").isOk && renameReplacing(temporary, path) == 0
+    if (!replaced) deleteFile(temporary)
+    return replaced
   }
 
   // A `.staging-<pid>/` whose owning process is no longer alive is debris
@@ -278,6 +312,7 @@ class SelfUpdater(
   // `Layout` error; the caller only needs "re-run install.sh", not a taxonomy.
   internal fun detectLayout(): Result<Layout, SelfUpdateError> {
     val shareRoot = "$home/.local/share/kolt"
+    if (isWindowsHost) return detectWindowsLayout(shareRoot)
     val binSymlink = "$home/.local/bin/kolt"
     val guidance = "install.sh で入れ直してください"
 
@@ -310,6 +345,24 @@ class SelfUpdater(
     )
   }
 
+  private fun detectWindowsLayout(shareRoot: String): Result<Layout, SelfUpdateError> {
+    val pointer = "$shareRoot/current"
+    val version = readFileAsString(pointer).get()?.trim()
+    val directory = "$shareRoot/$version"
+    val actual = readSelfExe().get()?.replace('\\', '/')
+    if (
+      version == null ||
+        !windowsInstalledVersion.matches(version) ||
+        !isWindowsInstall(directory, version) ||
+        !actual.equals("$directory/bin/kolt.exe", ignoreCase = true)
+    ) {
+      return Err(SelfUpdateError.Layout(pointer, "reinstall kolt with install.ps1"))
+    }
+    return Ok(Layout(pointer, directory, shareRoot, windows = true))
+  }
+
+  private val windowsInstalledVersion = Regex("""\d+\.\d+\.\d+(?:-(?:rc|beta)\.[1-9][0-9]*)?""")
+
   // Refuse before any network or extraction work if the user cannot write
   // the share root (where the new version dir lands) or the bin symlink's
   // parent directory. The swap is `symlink()` + `rename(2)` *inside*
@@ -339,6 +392,7 @@ class SelfUpdater(
     val binSymlink: String, // ~/.local/bin/kolt
     val currentInstallDir: String, // ~/.local/share/kolt/<ver>/
     val shareRoot: String, // ~/.local/share/kolt/
+    val windows: Boolean = false,
   )
 }
 

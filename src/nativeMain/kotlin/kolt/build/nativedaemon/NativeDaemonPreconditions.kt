@@ -9,14 +9,12 @@ import kolt.build.daemon.ensureBootstrapJavaBin
 import kolt.build.daemon.projectHashOf
 import kolt.config.KoltPaths
 import kolt.infra.fileExists as infraFileExists
-import kolt.infra.net.SUN_PATH_CAPACITY
+import kolt.infra.net.javaUnixSocketMaxBytes
 import kolt.resolve.compareVersions
 
 // Parallel to `kolt.build.daemon.DaemonSetup` but tailored for ADR 0024:
 // no compilerJars list (one jar is passed to the daemon via `--konanc-jar`),
-// no btaImplJars (BTA has no native equivalent per §6), a distinct socket
-// filename (`native-compiler-daemon.sock`) co-located under the same project/version
-// directory as the JVM daemon so `daemon stop` enumerates both in one pass.
+// Both compiler sockets share one project/version directory so daemon stop can enumerate them.
 internal data class NativeDaemonSetup(
   val javaBin: String,
   val daemonLaunchArgs: List<String>,
@@ -83,12 +81,13 @@ internal fun resolveNativeDaemonPreconditions(
 
   val projectHash = projectHashOf(absProjectPath)
   val socketPath = paths.nativeDaemonSocketPath(projectHash, kotlincVersion)
-  if (socketPath.length > SUN_PATH_CAPACITY) {
+  val socketBytes = socketPath.encodeToByteArray().size
+  if (socketBytes > javaUnixSocketMaxBytes) {
     return Err(
       NativeDaemonPreconditionError.SocketPathTooLong(
         socketPath = socketPath,
-        projectedBytes = socketPath.length,
-        maxBytes = SUN_PATH_CAPACITY,
+        projectedBytes = socketBytes,
+        maxBytes = javaUnixSocketMaxBytes,
       )
     )
   }
@@ -142,6 +141,6 @@ internal fun formatNativeDaemonPreconditionWarning(err: NativeDaemonPrecondition
         "falling back to subprocess compile. Pass --no-daemon to silence this warning."
     is NativeDaemonPreconditionError.SocketPathTooLong ->
       "warning: native daemon socket path ${err.socketPath} would be ${err.projectedBytes} bytes, " +
-        "exceeding the Linux AF_UNIX ${err.maxBytes}-byte limit — falling back to subprocess compile. " +
+        "exceeding the AF_UNIX ${err.maxBytes}-byte limit — falling back to subprocess compile. " +
         "Move the project under a shorter \$HOME, or pass --no-daemon to silence this warning."
   }

@@ -11,6 +11,7 @@ import kolt.build.daemon.BOOTSTRAP_JDK_VERSION
 import kolt.build.daemon.DaemonCompilerBackend
 import kolt.build.daemon.DaemonPreconditionError
 import kolt.build.daemon.DaemonSetup
+import kolt.build.daemon.JVM_DAEMON_FINGERPRINT_LENGTH
 import kolt.build.daemon.cleanDaemonIcStateForProject
 import kolt.build.daemon.formatDaemonPreconditionWarning
 import kolt.build.daemon.resolveDaemonPreconditions
@@ -416,9 +417,12 @@ private fun doCheckInner(useDaemon: Boolean, profile: Profile): Result<Unit, Int
       return Err(it.exitCode)
     }
   val cmd = checkCommand(config, classpath, pArgs, kotlincPath = managedKotlincBin)
+  val argv =
+    if (isWindowsHost) windowsKotlincArgv(cmd, managedJdkBins.home, jdkMajorVersionFor(config))
+    else cmd
 
   println("checking ${config.name}...")
-  executeCommand(cmd, mapOf("JAVA_HOME" to managedJdkBins.home)).getOrElse { error ->
+  executeCommand(argv, mapOf("JAVA_HOME" to managedJdkBins.home)).getOrElse { error ->
     eprintError(formatProcessError(error, "check"))
     return Err(EXIT_BUILD_ERROR)
   }
@@ -596,7 +600,11 @@ private fun doBuildInner(
       }
 
   val subprocessBackend =
-    SubprocessCompilerBackend(kotlincBin = managedKotlincBin, javaHome = managedJdkBins.home)
+    SubprocessCompilerBackend(
+      kotlincBin = managedKotlincBin,
+      javaHome = managedJdkBins.home,
+      jdkMajorVersion = jdkMajorVersionFor(config),
+    )
   val backend: CompilerBackend =
     resolveCompilerBackend(
       config = config,
@@ -625,11 +633,7 @@ private fun doBuildInner(
       workingDir = cwd,
       // Main compile only sees main closure deps (ADR 0027 §1; spec
       // main-test-closure-separation): test-origin jars never reach kotlinc.
-      // TODO(#14 S5+): teach resolveDependencies to return List<String>
-      // directly and delete this split.
-      classpath =
-        if (mainClasspath.isNullOrEmpty()) emptyList()
-        else mainClasspath.split(":").filter { it.isNotEmpty() },
+      classpath = resolutionOutcome.mainJars.map { it.cachePath },
       // BTA requires individual .kt files, not directories (#117). Sources are
       // the effective set (common + active leaf) so a split JVM build compiles
       // the same selection as the native path (ADR 0035 §3).
@@ -851,7 +855,8 @@ private fun doNativeBuildInner(
   // ADR 0014 stage 2 × ADR 0023 §1: skip the native link step for library
   // kind; stage 1 already produced the `.klib` artifact.
   if (stagePlan.linkMain != null) {
-    ensureDirectoryRecursive(nativeIcCacheDir(config, profile)).getOrElse { error ->
+    val cacheDir = nativeIcCacheDir(config, profile)
+    ensureDirectoryRecursive(cacheDir).getOrElse { error ->
       eprintError("could not create directory ${error.path}")
       return Err(EXIT_BUILD_ERROR)
     }
@@ -866,7 +871,7 @@ private fun doNativeBuildInner(
       )
     println("linking ${config.name} (native)...")
     runNativeLinkWithIcFallback(backend, linkCmd.args.drop(1)) {
-        wipeNativeIcCache(config, profile)
+        wipeNativeIcCache(config, profile) && ensureDirectoryRecursive(cacheDir).isOk
       }
       .getOrElse { error ->
         reportNativeCompileError(error, "linking")
@@ -947,7 +952,10 @@ private fun runCinterop(
 ): Result<List<String>, Int> {
   if (config.cinterop.isEmpty()) return Ok(emptyList())
   val managedCinteropBin = paths.cinteropBin(config.kotlin.effectiveCompiler)
-  val cinteropEnv = if (javaHome != null) mapOf("JAVA_HOME" to javaHome) else emptyMap()
+  val cinteropEnv = buildMap {
+    if (javaHome != null) put("JAVA_HOME", javaHome)
+    if (isWindowsHost) put("LIBCLANG_DISABLE_CRASH_RECOVERY", "1")
+  }
   val target = config.build.target
   val klibs = mutableListOf<String>()
   for (entry in config.cinterop) {
@@ -970,14 +978,24 @@ private fun runCinterop(
         entry,
         target = target,
         cinteropPath = managedCinteropBin,
-        jdkMajorVersion = jdkMajorVersion,
+        jdkMajorVersion = if (isWindowsHost) null else jdkMajorVersion,
       )
     ensureDirectoryRecursive(cmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
       eprintError("could not create directory ${error.path}")
       return Err(EXIT_BUILD_ERROR)
     }
     println("generating cinterop klib for ${entry.name}...")
-    executeCommand(cmd.args, cinteropEnv).getOrElse { error ->
+    val argv =
+      if (isWindowsHost)
+        windowsKonanToolArgv(
+          managedCinteropBin,
+          "cinterop",
+          cmd.args.drop(1),
+          javaHome,
+          jdkMajorVersion,
+        )
+      else cmd.args
+    executeCommand(argv, cinteropEnv).getOrElse { error ->
       eprintError(formatProcessError(error, "cinterop (${entry.name})"))
       return Err(EXIT_BUILD_ERROR)
     }
@@ -1274,7 +1292,11 @@ private fun doTestInner(
       }
 
   val testSubprocessBackend =
-    SubprocessCompilerBackend(kotlincBin = managedKotlincBin, javaHome = javaHome)
+    SubprocessCompilerBackend(
+      kotlincBin = managedKotlincBin,
+      javaHome = javaHome,
+      jdkMajorVersion = jdkMajorVersionFor(config),
+    )
   // #376: route the test compile through the same daemon-or-fallback path as
   // the main compile. The compileScope=Test segment isolates the BTA
   // workingDirectory so test-side IC state cannot wipe `build/classes/` via
@@ -1299,7 +1321,7 @@ private fun doTestInner(
   val testRequestClasspath = buildList {
     add(absMainClassesDir)
     if (!testClasspath.isNullOrEmpty()) {
-      addAll(testClasspath.split(":").filter { it.isNotEmpty() })
+      addAll(testClasspath.split(pathListSeparator).filter { it.isNotEmpty() })
     }
   }
   val testRequest =
@@ -1720,7 +1742,7 @@ internal fun daemonInputsFingerprint(
       .joinToString(";") { (alias, cp) -> "$alias=${cp.joinToString(":")}" }
   val canonical =
     "plugins=$pluginsCanonical|lang=${kotlinLanguageVersion ?: ""}|cc=${kotlinCompilerVersion ?: ""}"
-  return kolt.infra.sha256Hex(canonical.encodeToByteArray()).take(8)
+  return kolt.infra.sha256Hex(canonical.encodeToByteArray()).take(JVM_DAEMON_FINGERPRINT_LENGTH)
 }
 
 internal fun applyDaemonInputsFingerprintToFile(path: String, fingerprint: String): String {

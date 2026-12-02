@@ -35,7 +35,7 @@ internal data class CliArgs(
   // Retained per post-B-2a review decision: kolt-compiler-embeddable still
   // flows through this flag even though Phase B routes compile traffic through
   // BtaIncrementalCompiler. B-2c chose **not** to reuse it for plugin jars and
-  // added a separate `--plugin-jars` flag instead (see `pluginJars` below), so
+  // added separate `--plugin-jar` arguments instead (see `pluginJars` below), so
   // the two channels stay decoupled and a future retirement of `--compiler-jars`
   // does not need to coordinate with the plugin-plumbing code path. Unused
   // paths are ignored by the daemon rather than failing startup.
@@ -50,8 +50,7 @@ internal data class CliArgs(
   // the developer's real cache.
   val icRoot: Path,
   // ADR 0019 §9 + B-2c: `kolt.toml [kotlin.plugins]` alias → compiler plugin
-  // classpath mapping. Parsed from `--plugin-jars alias=cp[;alias=cp]`
-  // where each `cp` is a File.pathSeparator-joined list. Empty map =
+  // classpath mapping. Parsed from repeated `--plugin-jar alias=path` arguments. Empty map =
   // no plugins requested; the adapter's PluginTranslator still drives
   // the no-op path in that case. The daemon is the sole consumer;
   // resolving these jars is the native client's responsibility.
@@ -163,7 +162,7 @@ internal fun parseArgs(args: Array<String>): Result<CliArgs, CliError> {
   var compilerJars: String? = null
   var btaImplJars: String? = null
   var icRoot: String? = null
-  var pluginJarsRaw: String? = null
+  val pluginJarsRaw = mutableListOf<String>()
   var kotlinLanguageVersion: String? = null
   var kotlinCompilerVersion: String? = null
   var i = 0
@@ -185,8 +184,8 @@ internal fun parseArgs(args: Array<String>): Result<CliArgs, CliError> {
         icRoot = args.getOrNull(i + 1)
         i += 2
       }
-      "--plugin-jars" -> {
-        pluginJarsRaw = args.getOrNull(i + 1)
+      "--plugin-jar" -> {
+        pluginJarsRaw.add(args.getOrNull(i + 1) ?: return Err(CliError.MalformedPluginJars("")))
         i += 2
       }
       "--kotlin-language-version" -> {
@@ -229,22 +228,17 @@ internal fun parseArgs(args: Array<String>): Result<CliArgs, CliError> {
   )
 }
 
-// Parses `alias=cp[;alias=cp]` where each `cp` is a File.pathSeparator-joined
-// list of plugin jar paths. `null` or empty input collapses to an empty map.
-// Each entry must contain exactly one `=` and a non-empty alias + classpath;
-// otherwise `MalformedPluginJars` carries the offending raw entry back.
-internal fun parsePluginJars(raw: String?): Result<Map<String, List<Path>>, CliError> {
-  if (raw.isNullOrBlank()) return Ok(emptyMap())
-  val out = linkedMapOf<String, List<Path>>()
-  for (entry in raw.split(';')) {
-    if (entry.isBlank()) continue
+internal fun parsePluginJars(entries: List<String>): Result<Map<String, List<Path>>, CliError> {
+  val out = linkedMapOf<String, MutableList<Path>>()
+  for (entry in entries) {
     val eq = entry.indexOf('=')
     if (eq <= 0 || eq == entry.length - 1) return Err(CliError.MalformedPluginJars(entry))
     val alias = entry.substring(0, eq).trim()
-    val cp =
-      entry.substring(eq + 1).split(File.pathSeparator).filter { it.isNotBlank() }.map(Path::of)
-    if (alias.isEmpty() || cp.isEmpty()) return Err(CliError.MalformedPluginJars(entry))
-    out[alias] = cp
+    val value = entry.substring(eq + 1)
+    if (alias.isEmpty() || value.isBlank()) return Err(CliError.MalformedPluginJars(entry))
+    val path =
+      runCatching { Path.of(value) }.getOrNull() ?: return Err(CliError.MalformedPluginJars(entry))
+    out.getOrPut(alias) { mutableListOf() }.add(path)
   }
   return Ok(out)
 }
@@ -258,5 +252,5 @@ private fun formatCliError(err: CliError): String =
     CliError.MissingBtaImplJars -> "--bta-impl-jars is required"
     CliError.EmptyBtaImplJars -> "--bta-impl-jars resolved to zero paths"
     is CliError.MalformedPluginJars ->
-      "--plugin-jars entry is malformed (expected `alias=cp[;alias=cp]`): ${err.entry}"
+      "--plugin-jar entry is malformed (expected `alias=path`): ${err.entry}"
   }

@@ -2,6 +2,7 @@ package kolt.infra
 
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import kolt.infra.testfixture.testTempRoot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -47,7 +48,7 @@ class ChecksumsTest {
 
   @Test
   fun computeMd5MatchesInMemoryHex() {
-    val path = "/tmp/kolt_test_md5.txt"
+    val path = "$testTempRoot/kolt_test_md5.txt"
     writeTestFile(path, "abc")
     try {
       assertEquals("900150983cd24fb0d6963f7d28e17f72", assertNotNull(computeMd5(path).get()))
@@ -58,7 +59,7 @@ class ChecksumsTest {
 
   @Test
   fun computeSha1MatchesInMemoryHex() {
-    val path = "/tmp/kolt_test_sha1.txt"
+    val path = "$testTempRoot/kolt_test_sha1.txt"
     writeTestFile(path, "abc")
     try {
       assertEquals(
@@ -72,7 +73,7 @@ class ChecksumsTest {
 
   @Test
   fun computeMd5OfEmptyFile() {
-    val path = "/tmp/kolt_test_md5_empty.txt"
+    val path = "$testTempRoot/kolt_test_md5_empty.txt"
     writeTestFile(path, "")
     try {
       assertEquals("d41d8cd98f00b204e9800998ecf8427e", assertNotNull(computeMd5(path).get()))
@@ -83,13 +84,13 @@ class ChecksumsTest {
 
   @Test
   fun computeMd5OfNonExistentFileReturnsErr() {
-    val result = computeMd5("/tmp/kolt_nonexistent_md5.txt")
+    val result = computeMd5("$testTempRoot/kolt_nonexistent_md5.txt")
     assertIs<ChecksumError>(result.getError())
   }
 
   @Test
   fun computeSha1OfNonExistentFileReturnsErr() {
-    val result = computeSha1("/tmp/kolt_nonexistent_sha1.txt")
+    val result = computeSha1("$testTempRoot/kolt_nonexistent_sha1.txt")
     assertIs<ChecksumError>(result.getError())
   }
 

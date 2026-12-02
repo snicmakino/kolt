@@ -1,0 +1,117 @@
+name: Windows distribution
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  mingw:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-curl mingw-w64-x86_64-libarchive
+      - name: Stage Windows build and runtime dependencies
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: ./scripts/stage-mingw-imports.ps1 -MingwPrefix (Join-Path $env:MSYS2_LOCATION 'mingw64')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-mingw64
+          path: build/mingw64/
+          if-no-files-found: error
+          retention-days: 1
+
+  assemble:
+    needs: mingw
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      KOLT_BOOTSTRAP_TAG: v0.27.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows-mingw64
+          path: build/mingw64
+      - name: Install Linux cross-build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
+      - name: Cross-build and package the Windows executable
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          bootstrap="$(mktemp -d)"
+          gh release download "$KOLT_BOOTSTRAP_TAG" --repo snicmakino/kolt \
+            --pattern 'kolt-*-linux-x64.tar.gz*' --dir "$bootstrap"
+          (cd "$bootstrap" && sha256sum -c kolt-*-linux-x64.tar.gz.sha256)
+          tar -xzf "$bootstrap"/kolt-*-linux-x64.tar.gz -C "$bootstrap" --strip-components=1
+          export PATH="$bootstrap/bin:$PATH"
+          kolt build --no-daemon
+          client="$PWD/build/debug/linuxX64/kolt.kexe"
+          "$client" build --target=mingwX64 --release --no-daemon
+          for kind in native jvm; do
+            (cd "kolt-$kind-compiler-daemon" && "$client" build --no-daemon)
+          done
+          bash scripts/assemble-windows-dist.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x64
+          path: dist/kolt-*-windows-x64.tar.gz*
+          if-no-files-found: error
+
+  validate:
+    needs: assemble
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows-x64
+          path: dist
+      - name: Verify installation and cold builds from the packaged executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $workspace = (Get-Location).Path
+          $archive = (Get-ChildItem -LiteralPath dist -File -Filter 'kolt-*-windows-x64.tar.gz').FullName
+          $env:HOME = (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'k')).FullName
+          $env:KONAN_DATA_DIR = Join-Path $env:HOME 'konan'
+          $env:JAVA_TOOL_OPTIONS = '"-Duser.home=' + $env:HOME + '"'
+          ./install.ps1 -Archive $archive -NoPath
+          $kolt = Join-Path $env:HOME '.local/bin/kolt.cmd'
+          $expected = (Split-Path -Leaf $archive) -replace '^kolt-(.*)-windows-x64\.tar\.gz$', '$1'
+          $actual = & $kolt --version
+          if ($LASTEXITCODE -ne 0 -or $actual -ne "kolt $expected") { throw 'Packaged version mismatch' }
+          foreach ($fixture in 'windows-daemon', 'windows-jvm-daemon') {
+            $project = Join-Path $env:RUNNER_TEMP $fixture
+            Copy-Item -LiteralPath "$workspace/test/fixtures/$fixture" -Destination $project -Recurse
+            Push-Location $project
+            try {
+              foreach ($command in 'build', 'test') {
+                $output = & $kolt $command 2>&1
+                $code = $LASTEXITCODE
+                $output | Out-Host
+                if ($code -ne 0 -or ($output -join "`n") -match 'falling back to subprocess') {
+                  throw "Packaged kolt $command failed for $fixture"
+                }
+              }
+            } finally {
+              Pop-Location
+            }
+          }

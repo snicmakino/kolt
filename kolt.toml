@@ -15,20 +15,23 @@ test_sources = ["src/nativeTest/kotlin"]
 
 [build.targets.linuxX64]
 sources = ["src/linuxMain/kotlin", "src/posixMain/kotlin"]
-test_sources = ["src/linuxTest/kotlin"]
+test_sources = ["src/linuxTest/kotlin", "src/posixTest/kotlin"]
 
 [build.targets.linuxArm64]
 sources = ["src/linuxMain/kotlin", "src/posixMain/kotlin"]
-test_sources = ["src/linuxTest/kotlin"]
+test_sources = ["src/linuxTest/kotlin", "src/posixTest/kotlin"]
 
 [build.targets.macosArm64]
 sources = ["src/darwinMain/kotlin", "src/posixMain/kotlin"]
+test_sources = ["src/posixTest/kotlin"]
 
 [build.targets.macosX64]
 sources = ["src/darwinMain/kotlin", "src/posixMain/kotlin"]
+test_sources = ["src/posixTest/kotlin"]
 
 [build.targets.mingwX64]
 sources = ["src/mingwMain/kotlin"]
+test_sources = ["src/mingwTest/kotlin"]
 
 [dependencies]
 "org.jetbrains.kotlinx:kotlinx-serialization-json" = "1.7.3"

@@ -1,6 +1,7 @@
 package kolt.build
 
 import kolt.config.KoltConfig
+import kolt.infra.pathListSeparator
 
 internal const val TEST_CLASSES_DIR = "$BUILD_DIR/test-classes"
 
@@ -19,7 +20,7 @@ fun testBuildCommand(
         add(classesDir)
         if (!classpath.isNullOrEmpty()) add(classpath)
       }
-      .joinToString(":")
+      .joinToString(pathListSeparator)
   val args = buildList {
     add(kotlincPath ?: "kotlinc")
     add("-cp")

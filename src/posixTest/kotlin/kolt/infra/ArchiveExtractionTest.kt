@@ -2,6 +2,7 @@ package kolt.infra
 
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import kolt.infra.testfixture.createTestTempDir
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -9,7 +10,6 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
@@ -18,12 +18,10 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.set
 import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
 import platform.posix.S_IFLNK
 import platform.posix.S_IFMT
 import platform.posix.S_IXUSR
 import platform.posix.lstat
-import platform.posix.mkdtemp
 import platform.posix.readlink
 import platform.posix.stat
 
@@ -33,7 +31,7 @@ class ArchiveExtractionTest {
   @Test
   fun extractsZipWithRegularFileExecutableSubdirAndInternalSymlink() {
     val archive = fixturePath("happy.zip")
-    val tempDir = createTempDir("kolt_extract_zip_")
+    val tempDir = createTestTempDir("kolt_extract_zip_")
     try {
       val result = extractArchive(archive, tempDir)
       if (result.getError() != null) fail("extractArchive failed: ${result.getError()}")
@@ -63,7 +61,7 @@ class ArchiveExtractionTest {
   @Test
   fun extractsTarGzWithRegularFileExecutableSubdirAndInternalSymlink() {
     val archive = fixturePath("happy.tar.gz")
-    val tempDir = createTempDir("kolt_extract_tar_")
+    val tempDir = createTestTempDir("kolt_extract_tar_")
     try {
       val result = extractArchive(archive, tempDir)
       if (result.getError() != null) fail("extractArchive failed: ${result.getError()}")
@@ -92,7 +90,7 @@ class ArchiveExtractionTest {
 
   @Test
   fun returnsArchiveNotFoundWhenArchivePathDoesNotExist() {
-    val tempDir = createTempDir("kolt_extract_missing_")
+    val tempDir = createTestTempDir("kolt_extract_missing_")
     try {
       val result = extractArchive("/nonexistent/path/to/archive.zip", tempDir)
       assertIs<ExtractError.ArchiveNotFound>(result.getError())
@@ -171,7 +169,7 @@ class ArchiveExtractionTest {
   @Test
   fun returnsReadFailedForCorruptArchive() {
     val archive = fixturePath("corrupt.zip")
-    val tempDir = createTempDir("kolt_extract_corrupt_")
+    val tempDir = createTestTempDir("kolt_extract_corrupt_")
     try {
       val result = extractArchive(archive, tempDir)
 
@@ -184,7 +182,7 @@ class ArchiveExtractionTest {
   }
 
   private fun createNestedDestDir(prefix: String): Pair<String, String> {
-    val grandparent = createTempDir(prefix)
+    val grandparent = createTestTempDir(prefix)
     val dest = "$grandparent/dest"
     val r = ensureDirectoryRecursive(dest)
     if (r.getError() != null) error("ensureDirectoryRecursive failed: ${r.getError()}")
@@ -205,15 +203,6 @@ class ArchiveExtractionTest {
       current = current.substring(0, cut)
     }
     fail("could not locate project root (no .git ancestor) from cwd")
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
   }
 
   private fun hasExecutableBit(path: String): Boolean = memScoped {

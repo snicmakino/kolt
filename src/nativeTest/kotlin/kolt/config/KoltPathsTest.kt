@@ -1,9 +1,11 @@
 package kolt.config
 
+import kolt.infra.isWindowsHost
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class KoltPathsTest {
+  private val executableSuffix = if (isWindowsHost) ".exe" else ""
 
   @Test
   fun cacheBaseConstructedFromHome() {
@@ -70,28 +72,34 @@ class KoltPathsTest {
   fun javaBinBuildsVersionedBinPath() {
     val paths = KoltPaths("/home/user")
 
-    assertEquals("/home/user/.kolt/toolchains/jdk/21/bin/java", paths.javaBin("21"))
+    assertEquals(
+      "/home/user/.kolt/toolchains/jdk/21/bin/java${executableSuffix}",
+      paths.javaBin("21"),
+    )
   }
 
   @Test
   fun javaBinDifferentHome() {
     val paths = KoltPaths("/root")
 
-    assertEquals("/root/.kolt/toolchains/jdk/17/bin/java", paths.javaBin("17"))
+    assertEquals("/root/.kolt/toolchains/jdk/17/bin/java${executableSuffix}", paths.javaBin("17"))
   }
 
   @Test
   fun jarBinBuildsVersionedBinPath() {
     val paths = KoltPaths("/home/user")
 
-    assertEquals("/home/user/.kolt/toolchains/jdk/21/bin/jar", paths.jarBin("21"))
+    assertEquals(
+      "/home/user/.kolt/toolchains/jdk/21/bin/jar${executableSuffix}",
+      paths.jarBin("21"),
+    )
   }
 
   @Test
   fun jarBinDifferentHome() {
     val paths = KoltPaths("/root")
 
-    assertEquals("/root/.kolt/toolchains/jdk/17/bin/jar", paths.jarBin("17"))
+    assertEquals("/root/.kolt/toolchains/jdk/17/bin/jar${executableSuffix}", paths.jarBin("17"))
   }
 
   @Test
@@ -130,8 +138,8 @@ class KoltPathsTest {
   fun jdkJavaBinAndJarBinShareSameVersionedDirectory() {
     val paths = KoltPaths("/home/user")
     val base = paths.jdkPath("21")
-    assertEquals("$base/bin/java", paths.javaBin("21"))
-    assertEquals("$base/bin/jar", paths.jarBin("21"))
+    assertEquals("$base/bin/java${executableSuffix}", paths.javaBin("21"))
+    assertEquals("$base/bin/jar${executableSuffix}", paths.jarBin("21"))
   }
 
   @Test
@@ -169,7 +177,8 @@ class KoltPathsTest {
   fun daemonSocketPathSegmentedByKotlinVersion() {
     val paths = KoltPaths("/home/user")
     assertEquals(
-      "/home/user/.kolt/daemon/abc123/2.3.10/jvm-compiler-daemon.sock",
+      "/home/user/.kolt/daemon/abc123/2.3.10/" +
+        (if (isWindowsHost) "jvm.sock" else "jvm-compiler-daemon.sock"),
       paths.daemonSocketPath("abc123", "2.3.10"),
     )
   }

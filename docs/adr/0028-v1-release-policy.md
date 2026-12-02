@@ -168,10 +168,7 @@ informal decision that currently lives only in conversation.
   both issues, so this follows from §1 transitively, but the all-four
   rule is called out to prevent a "ship what we have, chase the rest
   as 1.1.0" shortcut.
-- **Windows is out of scope** for v1.0 and has no tracking issue.
-  Windows issues filed pre-v1 are closed with a pointer to this
-  section. The decision is not "never", it is "not required to call
-  kolt stable on Linux and macOS"; a future ADR revisits post-v1.
+- **Windows x64** is tracked in #518. Its release archive follows the same tag and checksum rules.
 - Target addition post-v1.0 is a minor-release event. Removing a
   supported target is a major.
 
@@ -210,7 +207,6 @@ informal decision that currently lives only in conversation.
   protocol and on-disk-layout deprecations carry detection code
   (legacy `protocolVersion` branches, legacy `~/.kolt/` path probes)
   that survives the window and then gets deleted.
-- Windows users get no v1 story.
 - `kolt init` / `kolt new` have a chicken-and-egg question — what
   kolt version does a generated `kolt.toml` pin — that this ADR does
   not answer. Tracked as a follow-up under the `kolt new` feature

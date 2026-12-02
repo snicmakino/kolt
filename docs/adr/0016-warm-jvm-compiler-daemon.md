@@ -68,6 +68,7 @@ Wire format spec (sufficient to write a client without reading `FrameCodec.kt`):
 Socket path lifecycle:
 
 - The native client picks the socket path and passes it to the daemon via `--socket <path>`.
+- On Windows, the daemons use shorter `jvm-<fingerprint>.sock` and `native.sock` names. The client checks the JDK 25 bind limit of 106 bytes.
 - Windows uses Winsock AF_UNIX with the same protocol for both compiler daemons. Each client socket owns a matching Winsock startup and cleanup. Detached daemons inherit only their redirected standard handles.
 - The daemon creates missing parent directories (`Files.createDirectories`), removes any stale socket, and deletes the socket on clean exit.
 - If the parent cannot be created, `DaemonServer.serve()` returns `Err(DaemonError.BindFailed)` before bind; no partial state is left.
@@ -90,6 +91,8 @@ Client action: exit 0 → spawn fresh daemon next build; exit 64 → kolt bug, f
 ### §5 Default-on with subprocess fallback
 
 The daemon is the default backend from PR3 of #14. `kolt build` wires `FallbackCompilerBackend(DaemonCompilerBackend, SubprocessCompilerBackend)`. `BackendUnavailable` (missing JDK, unwritable daemon dir, stale socket, connect refused) and `InternalMisuse` (kolt bug) trigger fallback. `CompilationFailed` (user code errors) does not — the daemon's verdict is the build's verdict.
+
+On Windows the subprocess backend starts the bundled Kotlin preloader directly with the managed Java executable.
 
 `reportFallback` emits one stderr line per fallback: `warning` for `BackendUnavailable.*`, `error` for `InternalMisuse`. `InternalMisuse` is deliberately loud so dogfooding surfaces bugs. `kolt build --no-daemon` bypasses the daemon for a single invocation; no `kolt.toml` knob exists.
 

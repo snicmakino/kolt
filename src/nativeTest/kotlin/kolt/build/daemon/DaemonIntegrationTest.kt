@@ -8,6 +8,7 @@ import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.listJarFiles
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.testTempRoot
 import kolt.infra.writeFileAsString
 import kotlin.test.Test
 import kotlin.test.assertNotNull
@@ -25,7 +26,7 @@ class DaemonIntegrationTest {
     if (!integrationTestsEnabled()) return
     val env = requireEnv()
 
-    val projectDir = "/tmp/kolt_daemon_it_${getpid()}"
+    val projectDir = "$testTempRoot/kolt_daemon_it_${getpid()}"
     val stateDir = "$projectDir/state"
     val outputDir = "$projectDir/out"
     val srcFile = "$projectDir/Hello.kt"

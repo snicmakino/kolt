@@ -47,6 +47,8 @@ Define `src/nativeInterop/cinterop/libcurl.def` binding `curl/curl.h`. Use the `
 
 For `mingwX64`, source curl from the MSYS2 `mingw64` repository. Stage its headers and DLL import library under `build/mingw64`; the native executable needs the matching DLL and its runtime dependencies.
 
+On Windows, kolt uses the Windows CA store for verification so a relocated MSYS2 runtime does not depend on its compiled-in certificate bundle path.
+
 Developers and CI must have `libcurl4-openssl-dev` (or equivalent) installed for the cinterop header-generation step. The `.def` file contains `-I/usr/include/x86_64-linux-gnu`, which may need adjustment for aarch64 or macOS. On macOS, `linkerOpts.osx = -lcurl` works without additional installation since libcurl ships with the OS. cinterop is Kotlin/Native only; a JVM build variant would need a separate HTTP implementation (e.g. `java.net.URL`). Error handling requires manual `curl_easy_perform` return-code and `CURLINFO_RESPONSE_CODE` checks rather than Ktor's typed `HttpResponse`.
 
 ### Consequences

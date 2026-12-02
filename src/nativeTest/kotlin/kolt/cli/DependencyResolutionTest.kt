@@ -2,7 +2,9 @@ package kolt.cli
 
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.fileExists
+import kolt.infra.pathListSeparator
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.resolve.Origin
 import kolt.resolve.ResolvedDep
 import kolt.resolve.buildLockfileFromResolved
@@ -19,15 +21,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
 import platform.posix.PATH_MAX
 import platform.posix.chdir
 import platform.posix.getcwd
-import platform.posix.mkdtemp
 
 class FindOverlappingDependenciesTest {
 
@@ -94,9 +94,9 @@ class ResolveDependenciesNoDepsTest {
   fun setUp() {
     originalCwd = memScoped {
       val buf = allocArray<ByteVar>(PATH_MAX)
-      getcwd(buf, PATH_MAX.toULong())?.toKString() ?: error("getcwd failed")
+      getcwd(buf, PATH_MAX.convert())?.toKString() ?: error("getcwd failed")
     }
-    tmpDir = createTempDir("kolt-resolve-deps-")
+    tmpDir = createTestTempDir("kolt-resolve-deps-")
     check(chdir(tmpDir) == 0) { "chdir to $tmpDir failed" }
   }
 
@@ -122,15 +122,6 @@ class ResolveDependenciesNoDepsTest {
     assertNull(outcome.mainClasspath)
     assertTrue(outcome.mainJars.isEmpty())
     assertTrue(outcome.allJars.isEmpty())
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
   }
 }
 
@@ -191,7 +182,7 @@ class SplitJvmOutcomeTest {
 
     val mainClasspath = outcome.mainClasspath
     assertNotNull(mainClasspath)
-    assertTrue(mainClasspath.split(":").toSet() == mainPaths)
+    assertTrue(mainClasspath.split(pathListSeparator).toSet() == mainPaths)
     assertFalse(mainClasspath.contains("/cache/junit-jupiter.jar"))
   }
 

@@ -13,12 +13,9 @@ $previousPath = $env:Path
 
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
-    $prefix = 'build/mingw64'
     $output = 'build/mingw-cinterop-smoke'
-    New-Item -ItemType Directory -Force -Path "$prefix/include", "$prefix/lib", $output | Out-Null
-    Copy-Item -LiteralPath "$mingw/include/curl" -Destination "$prefix/include" -Recurse -Force
-    Copy-Item -LiteralPath "$mingw/include/archive.h", "$mingw/include/archive_entry.h" -Destination "$prefix/include"
-    Copy-Item -LiteralPath "$mingw/lib/libcurl.dll.a", "$mingw/lib/libarchive.dll.a" -Destination "$prefix/lib"
+    New-Item -ItemType Directory -Force -Path $output | Out-Null
+    & (Join-Path $PSScriptRoot 'stage-mingw-imports.ps1') -MingwPrefix $mingw
 
     $libraries = @()
     foreach ($name in 'libcurl', 'libarchive', 'un', 'selfexe') {

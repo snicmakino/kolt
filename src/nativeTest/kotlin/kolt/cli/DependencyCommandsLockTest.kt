@@ -3,11 +3,10 @@
 package kolt.cli
 
 import kolt.concurrency.ProjectLock
+import kolt.infra.testfixture.setTestEnvironment
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import platform.posix.setenv
-import platform.posix.unsetenv
 
 // Sanity check that DependencyCommands carries its own private
 // `parseLockTimeoutMs` env parser (tasks.md 3.2 explicitly disallows
@@ -22,18 +21,18 @@ class DependencyCommandsLockTimeoutEnvTest {
 
   @AfterTest
   fun cleanup() {
-    unsetenv(envVar)
+    setTestEnvironment(envVar)
   }
 
   @Test
   fun unsetReturnsDefault() {
-    unsetenv(envVar)
+    setTestEnvironment(envVar)
     assertEquals(ProjectLock.DEFAULT_TIMEOUT_MS, parseDependencyLockTimeoutMs())
   }
 
   @Test
   fun positiveValueIsAccepted() {
-    setenv(envVar, "200", 1)
+    setTestEnvironment(envVar, "200")
     assertEquals(200L, parseDependencyLockTimeoutMs())
   }
 }

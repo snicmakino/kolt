@@ -9,6 +9,8 @@ import kolt.config.PublishAuthSpec
 import kolt.config.PublishSection
 import kolt.config.RepositoryAuth
 import kolt.infra.UploadError
+import kolt.infra.testfixture.setTestEnvironment
+import kolt.infra.testfixture.testTempRoot
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.AfterTest
@@ -19,8 +21,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.posix.remove
-import platform.posix.setenv
-import platform.posix.unsetenv
 
 private const val JAR_NAME = "my-app-0.1.0.jar"
 private const val POM_NAME = "my-app-0.1.0.pom"
@@ -65,7 +65,7 @@ private class StubUploader(private val responses: List<Result<Unit, UploadError>
 @OptIn(ExperimentalForeignApi::class)
 class PublisherTest {
 
-  private val jarPath = "/tmp/kolt_publisher_test_my-app-0.1.0.jar"
+  private val jarPath = "$testTempRoot/kolt_publisher_test_my-app-0.1.0.jar"
 
   private fun writeJar() {
     assertNotNull(writeFileAsString(jarPath, "jar-bytes").get())
@@ -74,43 +74,43 @@ class PublisherTest {
   @AfterTest
   fun cleanup() {
     remove(jarPath)
-    unsetenv("PUBLISH_TOKEN")
-    unsetenv("PUBLISH_PASSWORD")
+    setTestEnvironment("PUBLISH_TOKEN")
+    setTestEnvironment("PUBLISH_PASSWORD")
   }
 
   // ---- resolvePublishAuth ----
 
   @Test
   fun envUnsetYieldsEnvMissing() {
-    unsetenv("PUBLISH_TOKEN")
+    setTestEnvironment("PUBLISH_TOKEN")
     val err = resolvePublishAuth(PublishAuthSpec.Bearer("PUBLISH_TOKEN")).getError()
     assertEquals(PublishError.EnvMissing("PUBLISH_TOKEN"), err)
   }
 
   @Test
   fun envEmptyYieldsEnvMissing() {
-    setenv("PUBLISH_TOKEN", "", 1)
+    setTestEnvironment("PUBLISH_TOKEN", "")
     val err = resolvePublishAuth(PublishAuthSpec.Bearer("PUBLISH_TOKEN")).getError()
     assertEquals(PublishError.EnvMissing("PUBLISH_TOKEN"), err)
   }
 
   @Test
   fun envWhitespaceYieldsEnvMissing() {
-    setenv("PUBLISH_TOKEN", "   \t  ", 1)
+    setTestEnvironment("PUBLISH_TOKEN", "   \t  ")
     val err = resolvePublishAuth(PublishAuthSpec.Bearer("PUBLISH_TOKEN")).getError()
     assertEquals(PublishError.EnvMissing("PUBLISH_TOKEN"), err)
   }
 
   @Test
   fun bearerResolvesToRepositoryAuthBearer() {
-    setenv("PUBLISH_TOKEN", "tok-123", 1)
+    setTestEnvironment("PUBLISH_TOKEN", "tok-123")
     val auth = resolvePublishAuth(PublishAuthSpec.Bearer("PUBLISH_TOKEN")).get()
     assertEquals(RepositoryAuth.Bearer("tok-123"), auth)
   }
 
   @Test
   fun basicResolvesToRepositoryAuthBasic() {
-    setenv("PUBLISH_PASSWORD", "pw-456", 1)
+    setTestEnvironment("PUBLISH_PASSWORD", "pw-456")
     val auth = resolvePublishAuth(PublishAuthSpec.Basic("owner", "PUBLISH_PASSWORD")).get()
     assertEquals(RepositoryAuth.Basic("owner", "pw-456"), auth)
   }
@@ -382,7 +382,7 @@ class PublisherTest {
 
   @Test
   fun secretNeverAppearsInPublishError() {
-    setenv("PUBLISH_TOKEN", "super-secret-token", 1)
+    setTestEnvironment("PUBLISH_TOKEN", "super-secret-token")
     val auth = resolvePublishAuth(PublishAuthSpec.Bearer("PUBLISH_TOKEN")).get()
     assertNotNull(auth)
     writeJar()

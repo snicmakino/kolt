@@ -73,7 +73,7 @@ data class WriteFailed(val path: String)
 
 @OptIn(ExperimentalForeignApi::class)
 fun writeFileAsString(path: String, content: String): Result<Unit, WriteFailed> {
-  val fp = fopen(path, "w") ?: return Err(WriteFailed(path))
+  val fp = fopen(path, "wb") ?: return Err(WriteFailed(path))
   try {
     val bytes = content.encodeToByteArray()
     if (bytes.isNotEmpty()) {
@@ -432,6 +432,7 @@ internal fun copyFile(src: String, dest: String): Result<Unit, CopyFailed> {
 data class HomeNotFound(val message: String = "HOME environment variable is not set")
 
 internal val isWindowsHost: Boolean = hostUname()?.sysname == "Windows"
+internal val pathListSeparator: String = if (isWindowsHost) ";" else ":"
 
 @OptIn(ExperimentalForeignApi::class)
 fun homeDirectory(): Result<String, HomeNotFound> {
@@ -452,10 +453,19 @@ fun currentWorkingDirectory(): String? = memScoped {
   getcwd(buf, PATH_MAX.convert())?.toKString()
 }
 
+internal fun isAbsolutePath(path: String): Boolean =
+  path.startsWith('/') ||
+    (isWindowsHost &&
+      (path.startsWith("\\\\") ||
+        (path.length >= 3 &&
+          path[0].lowercaseChar() in 'a'..'z' &&
+          path[1] == ':' &&
+          (path[2] == '/' || path[2] == '\\'))))
+
 // Does not resolve `..`, `.`, or symlinks — purely prepends cwd.
 fun absolutise(path: String, cwd: String): String {
-  if (path.startsWith('/')) return path
-  val base = if (cwd.endsWith('/')) cwd.dropLast(1) else cwd
+  if (isAbsolutePath(path)) return path
+  val base = if (isWindowsHost) cwd.trimEnd('/', '\\') else cwd.removeSuffix("/")
   return "$base/$path"
 }
 

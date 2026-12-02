@@ -2,6 +2,7 @@ package kolt.build
 
 import kolt.config.KoltConfig
 import kolt.config.jvmMainClass
+import kolt.infra.pathListSeparator
 
 data class RunCommand(val args: List<String>)
 
@@ -17,7 +18,8 @@ fun runCommand(
   @Suppress("UNUSED_PARAMETER") profile: Profile = Profile.Debug,
   sysProps: List<Pair<String, String>> = emptyList(),
 ): RunCommand {
-  val cp = if (!classpath.isNullOrEmpty()) "$CLASSES_DIR:$classpath" else CLASSES_DIR
+  val cp =
+    if (!classpath.isNullOrEmpty()) "$CLASSES_DIR$pathListSeparator$classpath" else CLASSES_DIR
   val args = buildList {
     add(javaPath ?: "java")
     for ((k, v) in sysProps) add("-D$k=$v")

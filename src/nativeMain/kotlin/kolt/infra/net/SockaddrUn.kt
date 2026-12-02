@@ -1,5 +1,6 @@
 package kolt.infra.net
 
+import kolt.infra.isWindowsHost
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.get
@@ -15,6 +16,9 @@ private const val SUN_PATH_OFFSET = 2
 
 @OptIn(ExperimentalForeignApi::class)
 internal val SUN_PATH_CAPACITY: Int = sizeOf<sockaddr_un>().toInt() - SUN_PATH_OFFSET
+
+// OpenJDK 25 on Windows rejects paths over 106 bytes in UnixDomainSockets.bind0.
+internal val javaUnixSocketMaxBytes: Int = if (isWindowsHost) 106 else SUN_PATH_CAPACITY - 1
 
 @OptIn(ExperimentalForeignApi::class)
 internal fun fillSockaddrUn(addr: sockaddr_un, pathBytes: ByteArray): Int {

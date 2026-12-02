@@ -1,5 +1,6 @@
 package kolt.build
 
+import kolt.infra.pathListSeparator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,7 +30,7 @@ class TestRunnerSysPropTest {
         "execute",
         "--disable-banner",
         "--class-path",
-        "build/classes:build/test-classes",
+        "build/classes${pathListSeparator}build/test-classes",
         "--scan-class-path",
       ),
       withEmpty.args,
@@ -58,7 +59,7 @@ class TestRunnerSysPropTest {
         "execute",
         "--disable-banner",
         "--class-path",
-        "build/classes:build/test-classes",
+        "build/classes${pathListSeparator}build/test-classes",
         "--scan-class-path",
       ),
       cmd.args,
@@ -86,7 +87,7 @@ class TestRunnerSysPropTest {
         "execute",
         "--disable-banner",
         "--class-path",
-        "build/classes:build/test-classes",
+        "build/classes${pathListSeparator}build/test-classes",
         "--scan-class-path",
       ),
       cmd.args,
@@ -115,7 +116,7 @@ class TestRunnerSysPropTest {
         "execute",
         "--disable-banner",
         "--class-path",
-        "build/classes:build/test-classes:/cache/dep.jar",
+        "build/classes${pathListSeparator}build/test-classes${pathListSeparator}/cache/dep.jar",
         "--scan-class-path",
         "--include-classname",
         ".*Test",

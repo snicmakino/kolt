@@ -149,6 +149,8 @@ the runtime cache.
 
 ### §2 Classpath launch for daemons
 
+Windows x64 uses the same relocatable archive layout with `bin/kolt.exe` and its runtime DLLs. The PowerShell installer places versions under `~/.local/share/kolt/`; `kolt.cmd` reads the current version file, which self-update replaces atomically while the previous executable remains open.
+
 Both daemons launch via:
 
 ```

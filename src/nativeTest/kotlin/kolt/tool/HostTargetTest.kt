@@ -9,6 +9,11 @@ import kotlin.test.assertTrue
 class HostTargetTest {
 
   @Test
+  fun mapsWindowsX64ToMingwX64() {
+    assertEquals("mingwX64", mapHostTargetPure("windows", "x86_64"))
+  }
+
+  @Test
   fun mapsLinuxX86_64ToLinuxX64() {
     val target = mapHostTargetPure("linux", "x86_64")
 

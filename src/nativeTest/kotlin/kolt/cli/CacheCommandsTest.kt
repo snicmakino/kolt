@@ -8,6 +8,7 @@ import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.formatBytes
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -17,10 +18,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
-import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
 class CacheCommandsTest {
@@ -70,7 +67,7 @@ class CacheCommandsTest {
 
   @Test
   fun directorySizeSumsRecursively() {
-    tmpDir = createTempDir("kolt-cache-size-")
+    tmpDir = createTestTempDir("kolt-cache-size-")
     ensureDirectoryRecursive("$tmpDir/nested").getOrElse { error("mkdir failed") }
     writeFileAsString("$tmpDir/a.txt", "0123456789").getOrElse { error("write failed") }
     writeFileAsString("$tmpDir/nested/b.txt", "abcde").getOrElse { error("write failed") }
@@ -85,7 +82,7 @@ class CacheCommandsTest {
 
   @Test
   fun cleanCacheDirsRemovesCacheAndReportsFreedBytes() {
-    tmpDir = createTempDir("kolt-clean-cache-")
+    tmpDir = createTestTempDir("kolt-clean-cache-")
     val paths = KoltPaths(home = tmpDir)
     ensureDirectoryRecursive(paths.cacheBase).getOrElse { error("mkdir cache failed") }
     writeFileAsString("${paths.cacheBase}/a.jar", "0123456789").getOrElse {
@@ -102,7 +99,7 @@ class CacheCommandsTest {
 
   @Test
   fun cleanCacheDirsReportsNothingWhenCacheMissing() {
-    tmpDir = createTempDir("kolt-clean-nothing-")
+    tmpDir = createTestTempDir("kolt-clean-nothing-")
     val paths = KoltPaths(home = tmpDir)
 
     val result = cleanCacheDirs(paths, includeTools = false)
@@ -114,7 +111,7 @@ class CacheCommandsTest {
 
   @Test
   fun cleanCacheDirsIncludesToolsWhenFlagSet() {
-    tmpDir = createTempDir("kolt-clean-tools-")
+    tmpDir = createTestTempDir("kolt-clean-tools-")
     val paths = KoltPaths(home = tmpDir)
     ensureDirectoryRecursive(paths.cacheBase).getOrElse { error("mkdir cache failed") }
     ensureDirectoryRecursive(paths.toolsDir).getOrElse { error("mkdir tools failed") }
@@ -134,7 +131,7 @@ class CacheCommandsTest {
 
   @Test
   fun cleanCacheDirsLeavesToolsWhenFlagOff() {
-    tmpDir = createTempDir("kolt-clean-leave-tools-")
+    tmpDir = createTestTempDir("kolt-clean-leave-tools-")
     val paths = KoltPaths(home = tmpDir)
     ensureDirectoryRecursive(paths.cacheBase).getOrElse { error("mkdir cache failed") }
     ensureDirectoryRecursive(paths.toolsDir).getOrElse { error("mkdir tools failed") }
@@ -152,7 +149,7 @@ class CacheCommandsTest {
     // Seed cacheBase as a directory we can clean, and toolsDir as a
     // *regular file* so removeDirectoryRecursive's opendir() bails.
     // After the failure, the cacheBase removal should still be reported.
-    tmpDir = createTempDir("kolt-clean-partial-")
+    tmpDir = createTestTempDir("kolt-clean-partial-")
     val paths = KoltPaths(home = tmpDir)
     ensureDirectoryRecursive(paths.cacheBase).getOrElse { error("mkdir cache failed") }
     writeFileAsString("${paths.cacheBase}/a.jar", "12345").getOrElse { error("seed a.jar failed") }
@@ -169,14 +166,5 @@ class CacheCommandsTest {
     assertEquals(5L, result.freedBytes)
     assertFalse(fileExists(paths.cacheBase))
     assertTrue(fileExists(paths.toolsDir), "tools 'dir' (actually a file) survives")
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
-    }
   }
 }

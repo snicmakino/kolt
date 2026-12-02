@@ -2,6 +2,7 @@ package kolt.infra
 
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import kolt.infra.testfixture.testTempRoot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,12 +11,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
 import platform.posix.closedir
-import platform.posix.mkdir
 import platform.posix.opendir
 import platform.posix.readdir
 import platform.posix.remove
@@ -30,7 +31,7 @@ class DownloaderTest {
 
   @Test
   fun downloadSmallFileFromMavenCentral() {
-    val destPath = "/tmp/kolt_test_download.xml"
+    val destPath = "$testTempRoot/kolt_test_download.xml"
     remove(destPath)
     try {
       val url = "https://repo1.maven.org/maven2/junit/junit/maven-metadata.xml"
@@ -53,7 +54,7 @@ class DownloaderTest {
 
   @Test
   fun downloadNonExistentUrlReturnsErr() {
-    val destPath = "/tmp/kolt_test_download_404.txt"
+    val destPath = "$testTempRoot/kolt_test_download_404.txt"
     try {
       val url = "https://repo1.maven.org/maven2/nonexistent/nonexistent/0.0.0/nonexistent-0.0.0.jar"
       val result = downloadFile(url, destPath)
@@ -68,9 +69,9 @@ class DownloaderTest {
   // no `*.tmp.*` siblings may remain in the parent directory.
   @Test
   fun successfulDownloadLeavesNoTempSibling() {
-    val dir = "/tmp/kolt_dl_test_success_${currentPid()}"
+    val dir = "$testTempRoot/kolt_dl_test_success_${currentPid()}"
     cleanDirectory(dir)
-    mkdir(dir, 0b111111101u) // 0755
+    mkdirCompat(dir, 0b111111101u) // 0755
     val destPath = "$dir/maven-metadata.xml"
     try {
       val url = "https://repo1.maven.org/maven2/junit/junit/maven-metadata.xml"
@@ -90,9 +91,9 @@ class DownloaderTest {
   // intermediate `.tmp.<pid>` file behind.
   @Test
   fun httpFailurePreservesDestPathAndLeavesNoTemp() {
-    val dir = "/tmp/kolt_dl_test_404_${currentPid()}"
+    val dir = "$testTempRoot/kolt_dl_test_404_${currentPid()}"
     cleanDirectory(dir)
-    mkdir(dir, 0b111111101u)
+    mkdirCompat(dir, 0b111111101u)
     val destPath = "$dir/preserved.jar"
     val sentinel = "PRE-EXISTING-CONTENT\n"
     try {
@@ -120,9 +121,9 @@ class DownloaderTest {
   // that no leftover sibling files remain.
   @Test
   fun networkErrorRemovesTempAndDoesNotTouchDestPath() {
-    val dir = "/tmp/kolt_dl_test_net_${currentPid()}"
+    val dir = "$testTempRoot/kolt_dl_test_net_${currentPid()}"
     cleanDirectory(dir)
-    mkdir(dir, 0b111111101u)
+    mkdirCompat(dir, 0b111111101u)
     val destPath = "$dir/should-not-appear.jar"
     try {
       // Unresolvable host triggers libcurl network error after fopen has
@@ -146,9 +147,9 @@ class DownloaderTest {
   // belonging to potentially live siblings must be left alone.
   @Test
   fun staleTempIsSweptOnDownload() {
-    val dir = "/tmp/kolt_dl_test_sweep_${currentPid()}"
+    val dir = "$testTempRoot/kolt_dl_test_sweep_${currentPid()}"
     cleanDirectory(dir)
-    mkdir(dir, 0b111111101u)
+    mkdirCompat(dir, 0b111111101u)
     val destPath = "$dir/maven-metadata.xml"
     val staleTemp = "$dir/maven-metadata.xml.tmp.999999"
     val recentTemp = "$dir/maven-metadata.xml.tmp.999998"
@@ -209,8 +210,8 @@ private fun backdateMtime(path: String, secondsFromNow: Long) {
     val now = time(nowVar.ptr)
     val target = now + secondsFromNow
     val buf = alloc<utimbuf>()
-    buf.actime = target
-    buf.modtime = target
+    buf.actime = target.convert()
+    buf.modtime = target.convert()
     utime(path, buf.ptr)
   }
 }

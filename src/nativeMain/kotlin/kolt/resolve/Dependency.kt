@@ -3,6 +3,7 @@ package kolt.resolve
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import kolt.infra.pathListSeparator
 
 data class InvalidCoordinate(val input: String)
 
@@ -77,4 +78,4 @@ fun buildKlibCachePath(coord: Coordinate, fileName: String): String {
   return "$groupPath/${coord.artifact}/${coord.version}/$fileName"
 }
 
-fun buildClasspath(paths: List<String>): String = paths.joinToString(":")
+fun buildClasspath(paths: List<String>): String = paths.joinToString(pathListSeparator)

@@ -10,6 +10,8 @@ import kolt.infra.fileExists
 import kolt.infra.readFileAsString
 import kolt.infra.readFileBytes
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
+import kolt.infra.testfixture.testTempRoot
 import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kotlin.test.Test
@@ -20,15 +22,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.toKString
-import kotlinx.cinterop.usePinned
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import platform.posix.getpid
-import platform.posix.mkdtemp
 
 @OptIn(ExperimentalForeignApi::class)
 class DokkaJavadocJarProducerTest {
@@ -159,7 +157,7 @@ class DokkaJavadocJarProducerTest {
 
   // The producer's intermediate work dir is pid-based and deterministic, so a
   // test can name it and assert it never leaks past build().
-  private val workDir = "/tmp/kolt_dokka_${getpid()}"
+  private val workDir = "$testTempRoot/kolt_dokka_${getpid()}"
 
   @Test
   fun provisioningFailureReturnsArtifactBuildFailedAndWritesNoJar() {
@@ -276,20 +274,11 @@ class DokkaJavadocJarProducerTest {
   }
 
   private fun withTempDir(body: (root: String) -> Unit) {
-    val root = createTempDir("kolt_dokkaprod_")
+    val root = createTestTempDir("kolt_dokkaprod_")
     try {
       body(root)
     } finally {
       removeDirectoryRecursive(root)
-    }
-  }
-
-  private fun createTempDir(prefix: String): String {
-    val template = "/tmp/${prefix}XXXXXX"
-    val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    buf.usePinned { pinned ->
-      val result = mkdtemp(pinned.addressOf(0)) ?: error("mkdtemp failed")
-      return result.toKString()
     }
   }
 }

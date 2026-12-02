@@ -11,8 +11,11 @@ import kolt.config.PublishSection
 import kolt.config.PublishingMode
 import kolt.config.RepositoryAuth
 import kolt.infra.deleteFile
+import kolt.infra.isWindowsHost
 import kolt.infra.writeFileAsString
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
+import platform.posix.getenv
 import platform.posix.getpid
 import platform.posix.sleep
 import platform.posix.time
@@ -201,7 +204,11 @@ private fun defaultSleepSeconds(seconds: Long) {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun tempPath(fileName: String): String = "/tmp/kolt_publish_${getpid()}_$fileName"
+private fun tempPath(fileName: String): String {
+  val directory =
+    if (isWindowsHost) getenv("TEMP")?.toKString()?.takeIf { it.isNotEmpty() } ?: "." else "/tmp"
+  return "$directory/kolt_publish_${getpid()}_$fileName"
+}
 
 private fun sourcesJarFailureMessage(error: SourcesJarError): String =
   when (error) {

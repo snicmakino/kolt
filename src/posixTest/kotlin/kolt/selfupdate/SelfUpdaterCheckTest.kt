@@ -126,13 +126,13 @@ class SelfUpdaterCheckTest {
             Downloader { _, _, _ ->
               fail("platform gate must reject before fetchLatest touches the metadata downloader")
             },
-            uname = { "Windows" to "x86_64" },
+            uname = { "Windows" to "arm64" },
           )
           .check()
           .getError() ?: fail("check must fail on an unsupported platform")
       val platform = assertIs<SelfUpdateError.Platform>(error)
       assertEquals("Windows", platform.sysname)
-      assertEquals("x86_64", platform.machine)
+      assertEquals("arm64", platform.machine)
     } finally {
       remove(tempPath())
     }

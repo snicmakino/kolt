@@ -31,7 +31,6 @@ import libcurl.CURLOPT_WRITEDATA
 import libcurl.CURLOPT_WRITEFUNCTION
 import libcurl.curl_easy_cleanup
 import libcurl.curl_easy_getinfo
-import libcurl.curl_easy_init
 import libcurl.curl_easy_perform
 import libcurl.curl_easy_setopt
 import libcurl.curl_easy_strerror
@@ -70,7 +69,7 @@ fun uploadFile(
 
   val fp = fopen(filePath, "rb") ?: return Err(UploadError.ReadFailed(filePath))
 
-  val curl = curl_easy_init()
+  val curl = createCurlHandle()
   if (curl == null) {
     fclose(fp)
     return Err(UploadError.Network(redactUrlUserinfo(url), "failed to initialize libcurl"))

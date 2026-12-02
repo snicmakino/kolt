@@ -10,6 +10,9 @@ import kolt.build.daemon.BOOTSTRAP_JDK_VERSION
 import kolt.infra.ProcessError
 import kolt.infra.net.UnixSocketError
 import kolt.infra.output.ColorPolicy
+import kolt.infra.testfixture.missingSocketError
+import kolt.infra.testfixture.refusedSocketError
+import kolt.infra.testfixture.testTempRoot
 import kolt.nativedaemon.wire.FrameError
 import kolt.nativedaemon.wire.Message
 import kotlin.test.Test
@@ -66,8 +69,8 @@ private fun newBackend(
       listOf("-cp", "/opt/kolt/libexec/native-daemon.jar", "kolt.nativedaemon.MainKt"),
     konancJar = "/opt/konan/konan/lib/kotlin-native-compiler-embeddable.jar",
     konanHome = "/opt/konan",
-    socketPath = "/tmp/kolt-native-daemon-test.sock",
-    logPath = "/tmp/kolt-native-daemon-test.log",
+    socketPath = "$testTempRoot/kolt-native-daemon-test.sock",
+    logPath = "$testTempRoot/kolt-native-daemon-test.log",
     connector = connector,
     spawner = spawner,
     clockMs = clock.clock,
@@ -356,7 +359,13 @@ class NativeDaemonBackendConnectAndSpawnTest {
         connector = { _ ->
           callCount++
           if (callCount == 1) {
-            Err(UnixSocketError.ConnectFailed(path = "/tmp/s", errno = 2, message = "ENOENT"))
+            Err(
+              UnixSocketError.ConnectFailed(
+                path = "/tmp/s",
+                errno = missingSocketError,
+                message = "ENOENT",
+              )
+            )
           } else {
             Ok(fake)
           }
@@ -379,7 +388,11 @@ class NativeDaemonBackendConnectAndSpawnTest {
           callCount++
           if (callCount == 1) {
             Err(
-              UnixSocketError.ConnectFailed(path = "/tmp/s", errno = 111, message = "ECONNREFUSED")
+              UnixSocketError.ConnectFailed(
+                path = "/tmp/s",
+                errno = refusedSocketError,
+                message = "ECONNREFUSED",
+              )
             )
           } else {
             Ok(fake)
@@ -432,7 +445,13 @@ class NativeDaemonBackendConnectAndSpawnTest {
     val backend =
       newBackend(
         connector = { _ ->
-          Err(UnixSocketError.ConnectFailed(path = "/tmp/s", errno = 2, message = "ENOENT"))
+          Err(
+            UnixSocketError.ConnectFailed(
+              path = "/tmp/s",
+              errno = missingSocketError,
+              message = "ENOENT",
+            )
+          )
         },
         spawner = { _, _, _ -> Err(ProcessError.ForkFailed) },
       )
@@ -451,7 +470,13 @@ class NativeDaemonBackendConnectAndSpawnTest {
       newBackend(
         connector = { _ ->
           calls++
-          Err(UnixSocketError.ConnectFailed(path = "/tmp/s", errno = 2, message = "ENOENT"))
+          Err(
+            UnixSocketError.ConnectFailed(
+              path = "/tmp/s",
+              errno = missingSocketError,
+              message = "ENOENT",
+            )
+          )
         },
         clock = clock,
       )
@@ -472,7 +497,13 @@ class NativeDaemonBackendConnectAndSpawnTest {
     val backend =
       newBackend(
         connector = { _ ->
-          Err(UnixSocketError.ConnectFailed(path = "/tmp/s", errno = 2, message = "ENOENT"))
+          Err(
+            UnixSocketError.ConnectFailed(
+              path = "/tmp/s",
+              errno = missingSocketError,
+              message = "ENOENT",
+            )
+          )
         },
         spawner = { argv, _, _ ->
           capturedArgv = argv
@@ -504,7 +535,13 @@ class NativeDaemonBackendConnectAndSpawnTest {
     val backend =
       newBackend(
         connector = { _ ->
-          Err(UnixSocketError.ConnectFailed(path = "/tmp/s", errno = 2, message = "ENOENT"))
+          Err(
+            UnixSocketError.ConnectFailed(
+              path = "/tmp/s",
+              errno = missingSocketError,
+              message = "ENOENT",
+            )
+          )
         },
         spawner = { argv, _, _ ->
           capturedArgv = argv
@@ -559,7 +596,13 @@ class NativeDaemonBackendConnectAndSpawnTest {
         connector = { _ ->
           callCount++
           if (callCount == 1)
-            Err(UnixSocketError.ConnectFailed("/tmp/s", errno = 2, message = "ENOENT"))
+            Err(
+              UnixSocketError.ConnectFailed(
+                "/tmp/s",
+                errno = missingSocketError,
+                message = "ENOENT",
+              )
+            )
           else Ok(fake)
         },
         onSpawn = { hits++ },
@@ -587,7 +630,13 @@ class NativeDaemonBackendConnectAndSpawnTest {
         socketPath = "/tmp/s",
         logPath = null,
         connector = { _ ->
-          Err(UnixSocketError.ConnectFailed(path = "/tmp/s", errno = 2, message = "ENOENT"))
+          Err(
+            UnixSocketError.ConnectFailed(
+              path = "/tmp/s",
+              errno = missingSocketError,
+              message = "ENOENT",
+            )
+          )
         },
         spawner = { _, _, _ -> Ok(Unit) },
         clockMs = clock.clock,
@@ -630,7 +679,7 @@ class NativeDaemonBackendNoColorEnvTest {
     val connector: NativeDaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }
@@ -658,7 +707,7 @@ class NativeDaemonBackendNoColorEnvTest {
     val connector: NativeDaemonConnector = { path ->
       attempt++
       if (attempt == 1) {
-        Err(UnixSocketError.ConnectFailed(path, platform.posix.ENOENT, "No such file"))
+        Err(UnixSocketError.ConnectFailed(path, missingSocketError, "No such file"))
       } else {
         Ok(FakeConnection())
       }

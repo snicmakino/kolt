@@ -11,6 +11,7 @@ import kolt.infra.DownloadError
 import kolt.infra.MkdirFailed
 import kolt.infra.OpenFailed
 import kolt.infra.Sha256Error
+import kolt.infra.pathListSeparator
 import kolt.resolve.BundleResolution
 import kolt.resolve.LockEntry
 import kolt.resolve.Lockfile
@@ -67,7 +68,7 @@ class BundleResolutionIntegrationTest {
                 ResolvedJar("/cache/com/example/u/2.0.0/u-2.0.0.jar", "com.example:u:2.0.0"),
               ),
             classpath =
-              "/cache/com/example/t/1.0.0/t-1.0.0.jar:/cache/com/example/u/2.0.0/u-2.0.0.jar",
+              "/cache/com/example/t/1.0.0/t-1.0.0.jar${pathListSeparator}/cache/com/example/u/2.0.0/u-2.0.0.jar",
             deps =
               listOf(
                 ResolvedDep(
@@ -98,7 +99,7 @@ class BundleResolutionIntegrationTest {
     assertEquals(2, merged.bundleClasspaths.size)
     assertEquals("/cache/com/example/fix/1.0.0/fix-1.0.0.jar", merged.bundleClasspaths["fixture"])
     assertEquals(
-      "/cache/com/example/t/1.0.0/t-1.0.0.jar:/cache/com/example/u/2.0.0/u-2.0.0.jar",
+      "/cache/com/example/t/1.0.0/t-1.0.0.jar${pathListSeparator}/cache/com/example/u/2.0.0/u-2.0.0.jar",
       merged.bundleClasspaths["tools"],
     )
     assertEquals(2, merged.bundleJars.size)

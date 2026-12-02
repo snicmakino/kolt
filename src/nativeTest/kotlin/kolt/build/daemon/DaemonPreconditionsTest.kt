@@ -5,8 +5,9 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kolt.config.KoltPaths
+import kolt.config.jvmDaemonSocketStem
 import kolt.infra.DownloadError
-import kolt.infra.net.SUN_PATH_CAPACITY
+import kolt.infra.net.javaUnixSocketMaxBytes
 import kolt.resolve.RepositoryAttempt
 import kolt.resolve.RepositoryDownloadFailure
 import kolt.resolve.ResolveError
@@ -57,7 +58,7 @@ class DaemonPreconditionsTest {
     val expectedHash = projectHashOf(absProject)
     assertEquals("/fake/home/.kolt/daemon/$expectedHash/$bundledVersion", setup.daemonDir)
     assertEquals(
-      "/fake/home/.kolt/daemon/$expectedHash/$bundledVersion/jvm-compiler-daemon.sock",
+      "/fake/home/.kolt/daemon/$expectedHash/$bundledVersion/$jvmDaemonSocketStem.sock",
       setup.socketPath,
     )
     assertEquals(
@@ -116,8 +117,8 @@ class DaemonPreconditionsTest {
       )
 
     val err = assertIs<DaemonPreconditionError.SocketPathTooLong>(result.getError())
-    assertEquals(SUN_PATH_CAPACITY, err.maxBytes)
-    assertTrue(err.projectedBytes > SUN_PATH_CAPACITY, "projected should exceed cap: $err")
+    assertEquals(javaUnixSocketMaxBytes, err.maxBytes)
+    assertTrue(err.projectedBytes > javaUnixSocketMaxBytes, "projected should exceed cap: $err")
     assertTrue(
       err.socketPath.startsWith(longHome),
       "socket path should be rooted at home: ${err.socketPath}",

@@ -5,6 +5,7 @@ import kolt.build.Profile
 import kolt.config.RunSection
 import kolt.config.SysPropValue
 import kolt.config.TestSection
+import kolt.infra.pathListSeparator
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,7 +84,7 @@ class BuildCommandsSysPropTest {
       jvmTestArgv(
         config = config,
         projectRoot = "/abs/proj",
-        bundleClasspaths = mapOf("tools" to "/cache/a.jar:/cache/b.jar"),
+        bundleClasspaths = mapOf("tools" to "/cache/a.jar${pathListSeparator}/cache/b.jar"),
         classesDir = "build/classes",
         testClassesDir = "build/test-classes",
         consoleLauncherPath = "/tools/launcher.jar",
@@ -97,14 +98,14 @@ class BuildCommandsSysPropTest {
       listOf(
         "java",
         "-Dkolt.literal=hello",
-        "-Dkolt.tools=/cache/a.jar:/cache/b.jar",
+        "-Dkolt.tools=/cache/a.jar${pathListSeparator}/cache/b.jar",
         "-Dkolt.fixture=/abs/proj/test/fixtures",
         "-jar",
         "/tools/launcher.jar",
         "execute",
         "--disable-banner",
         "--class-path",
-        "build/classes:build/test-classes",
+        "build/classes${pathListSeparator}build/test-classes",
         "--scan-class-path",
       ),
       args,
@@ -139,7 +140,7 @@ class BuildCommandsSysPropTest {
         "execute",
         "--disable-banner",
         "--class-path",
-        "build/classes:build/test-classes",
+        "build/classes${pathListSeparator}build/test-classes",
         "--scan-class-path",
       ),
       args,
@@ -239,7 +240,7 @@ class BuildCommandsSysPropTest {
       jvmRunArgv(
         config = config,
         projectRoot = "/abs/proj",
-        bundleClasspaths = mapOf("plugins" to "/cache/p1.jar:/cache/p2.jar"),
+        bundleClasspaths = mapOf("plugins" to "/cache/p1.jar${pathListSeparator}/cache/p2.jar"),
         classpath = null,
         appArgs = emptyList(),
         javaPath = null,
@@ -247,13 +248,13 @@ class BuildCommandsSysPropTest {
       )
 
     assertTrue(args.contains("-Dapp.lit=x"))
-    assertTrue(args.contains("-Dapp.plug=/cache/p1.jar:/cache/p2.jar"))
+    assertTrue(args.contains("-Dapp.plug=/cache/p1.jar${pathListSeparator}/cache/p2.jar"))
     assertTrue(args.contains("-Dapp.work=/abs/proj/workdir"))
     // Order: java, -Dapp.lit=x, -Dapp.plug=..., -Dapp.work=..., -cp, ...
     assertEquals(
       listOf(
         "-Dapp.lit=x",
-        "-Dapp.plug=/cache/p1.jar:/cache/p2.jar",
+        "-Dapp.plug=/cache/p1.jar${pathListSeparator}/cache/p2.jar",
         "-Dapp.work=/abs/proj/workdir",
       ),
       args.subList(1, 4),
@@ -336,14 +337,14 @@ class BuildCommandsSysPropTest {
         config = config,
         classpath = "/cache/dep.jar",
         javaPath = "/jdk/bin/java",
-        bundleClasspaths = mapOf("plugins" to "/cache/p1.jar:/cache/p2.jar"),
+        bundleClasspaths = mapOf("plugins" to "/cache/p1.jar${pathListSeparator}/cache/p2.jar"),
       )
 
     val cmd = runJvmCommandFor(buildResult, "/abs/proj", listOf("--app-arg"), Profile.Debug)
 
     assertEquals("/jdk/bin/java", cmd.args[0])
     assertEquals("-Drun.lit=v", cmd.args[1])
-    assertEquals("-Drun.plug=/cache/p1.jar:/cache/p2.jar", cmd.args[2])
+    assertEquals("-Drun.plug=/cache/p1.jar${pathListSeparator}/cache/p2.jar", cmd.args[2])
     assertEquals("-cp", cmd.args[3])
     assertEquals("--app-arg", cmd.args.last())
   }

@@ -2,15 +2,15 @@ package kolt.infra
 
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import kolt.infra.testfixture.testTempRoot
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class SpawnDetachedTest {
 
-  private val scratch = "/tmp/kolt_spawn_detached_test"
+  private val scratch = "$testTempRoot/kolt_spawn_detached_test"
 
   @AfterTest
   fun cleanup() {
@@ -26,17 +26,21 @@ class SpawnDetachedTest {
 
   @Test
   fun spawnRunsGrandchildAndReturnsOkImmediately() {
-    val result = spawnDetached(listOf("/bin/sh", "-c", "echo ok > $scratch.marker"))
+    val marker = "$scratch.marker"
+    val result =
+      if (isWindowsHost)
+        spawnDetached(listOf("cmd.exe", "/d", "/c", "echo", "ok"), logPath = marker)
+      else spawnDetached(listOf("/bin/sh", "-c", "echo ok > \"$marker\""))
     assertNull(result.getError(), "spawn failed: ${result.getError()}")
     // Poll up to 2 seconds for the detached write. CI jitter on
     // busy runners can push fork+exec latency past a few hundred
     // milliseconds, so a tight budget flakes.
     val deadline = kotlin.time.TimeSource.Monotonic.markNow().plus(kotlin.time.Duration.parse("2s"))
-    while (!fileExists("$scratch.marker")) {
+    while (readFileAsString(marker).get()?.trim() != "ok") {
       if (deadline.hasPassedNow()) break
       platform.posix.usleep(20_000u)
     }
-    assertTrue(fileExists("$scratch.marker"), "grandchild never produced marker file")
+    assertEquals("ok", readFileAsString(marker).get()?.trim())
   }
 
   @Test
@@ -45,7 +49,9 @@ class SpawnDetachedTest {
     deleteFile(logPath)
     val result =
       spawnDetached(
-        listOf("/bin/sh", "-c", "echo stdout-mark; echo stderr-mark 1>&2"),
+        if (isWindowsHost)
+          listOf("cmd.exe", "/d", "/c", "echo", "stdout-mark&echo", "stderr-mark", "1>&2")
+        else listOf("/bin/sh", "-c", "echo stdout-mark; echo stderr-mark 1>&2"),
         logPath = logPath,
       )
     assertNull(result.getError(), "spawn failed: ${result.getError()}")
@@ -71,7 +77,8 @@ class SpawnDetachedTest {
     deleteFile(logPath)
     val result =
       spawnDetached(
-        listOf("/bin/sh", "-c", "echo NO_COLOR=\$NO_COLOR"),
+        if (isWindowsHost) listOf("cmd.exe", "/d", "/c", "echo", "NO_COLOR=%NO_COLOR%")
+        else listOf("/bin/sh", "-c", "echo NO_COLOR=\$NO_COLOR"),
         logPath = logPath,
         extraEnv = mapOf("NO_COLOR" to "1"),
       )

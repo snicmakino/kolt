@@ -7,7 +7,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.infra.isDirectory
 import kolt.infra.listJarFiles
-import kolt.infra.net.SUN_PATH_CAPACITY
+import kolt.infra.net.javaUnixSocketMaxBytes
 import kolt.resolve.compareVersions
 import kolt.resolve.defaultResolverDeps
 
@@ -28,13 +28,7 @@ internal data class DaemonSetup(
 // SharedApiClassesClassLoader exposes.
 internal const val KOTLIN_VERSION_FLOOR = "2.3.0"
 
-// `applyPluginsFingerprintToFile` (in BuildCommands.kt) injects either
-// `-noplugins` (10 bytes) or `-<8hex>` (9 bytes) before `.sock`. The
-// no-plugins case is the worst case; use it as a conservative upper bound
-// so the precondition stays independent of the plugin set. Over-estimating
-// by 1 byte is fine — sun_path is a hard kernel limit, and we'd rather
-// fall back to subprocess one byte early than crash at bind().
-private const val MAX_FINGERPRINT_SUFFIX_BYTES: Int = "-noplugins".length
+internal const val JVM_DAEMON_FINGERPRINT_LENGTH = 8
 
 // None of these are build failures — ADR 0016 §5.
 internal sealed interface DaemonPreconditionError {
@@ -97,13 +91,14 @@ internal fun resolveDaemonPreconditions(
   // `-noplugins` variant so the gate is plugin-set-agnostic.
   val projectHash = projectHashOf(absProjectPath)
   val baseSocketPath = paths.daemonSocketPath(projectHash, kotlincVersion)
-  val projectedSocketBytes = baseSocketPath.length + MAX_FINGERPRINT_SUFFIX_BYTES
-  if (projectedSocketBytes > SUN_PATH_CAPACITY) {
+  val projectedSocketBytes =
+    baseSocketPath.encodeToByteArray().size + 1 + JVM_DAEMON_FINGERPRINT_LENGTH
+  if (projectedSocketBytes > javaUnixSocketMaxBytes) {
     return Err(
       DaemonPreconditionError.SocketPathTooLong(
         socketPath = baseSocketPath,
         projectedBytes = projectedSocketBytes,
-        maxBytes = SUN_PATH_CAPACITY,
+        maxBytes = javaUnixSocketMaxBytes,
       )
     )
   }
@@ -197,7 +192,7 @@ internal fun formatDaemonPreconditionWarning(err: DaemonPreconditionError): Stri
         "(${formatBtaImplFetchError(err.cause)}) — falling back to subprocess compile"
     is DaemonPreconditionError.SocketPathTooLong ->
       "warning: daemon socket path ${err.socketPath} would be ${err.projectedBytes} bytes, " +
-        "exceeding the Linux AF_UNIX ${err.maxBytes}-byte limit — falling back to subprocess compile. " +
+        "exceeding the AF_UNIX ${err.maxBytes}-byte limit — falling back to subprocess compile. " +
         "Move the project under a shorter \$HOME, or pass --no-daemon to silence this warning."
   }
 

@@ -1,5 +1,6 @@
 package kolt.build
 
+import kolt.infra.pathListSeparator
 import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,7 +19,12 @@ class RunnerSysPropTest {
       )
 
     assertEquals(
-      listOf("java", "-cp", "build/classes:/cache/lib.jar", "com.example.MainKt"),
+      listOf(
+        "java",
+        "-cp",
+        "build/classes${pathListSeparator}/cache/lib.jar",
+        "com.example.MainKt",
+      ),
       withEmpty.args,
     )
     assertEquals(without.args, withEmpty.args)
@@ -64,7 +70,7 @@ class RunnerSysPropTest {
       runCommand(
         testConfig(),
         main = "com.example.main",
-        classpath = "/cache/lib.jar:/cache/util.jar",
+        classpath = "/cache/lib.jar${pathListSeparator}/cache/util.jar",
         appArgs = listOf("--port", "8080"),
         sysProps = listOf("kolt.run.dir" to "/abs/dir", "feature.flag" to "on"),
       )
@@ -75,7 +81,7 @@ class RunnerSysPropTest {
         "-Dkolt.run.dir=/abs/dir",
         "-Dfeature.flag=on",
         "-cp",
-        "build/classes:/cache/lib.jar:/cache/util.jar",
+        "build/classes${pathListSeparator}/cache/lib.jar${pathListSeparator}/cache/util.jar",
         "com.example.MainKt",
         "--port",
         "8080",

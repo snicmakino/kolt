@@ -1,6 +1,7 @@
 package kolt.infra
 
 import com.github.michaelbull.result.getOrElse
+import kolt.infra.testfixture.testTempRoot
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -10,7 +11,7 @@ class FileWatcherLinuxTest {
 
   @Test
   fun subdirCreationMapsToCreateAndDirectory() {
-    val dir = "/tmp/kolt_filewatcher_dir_${getpid()}"
+    val dir = "$testTempRoot/kolt_filewatcher_dir_${getpid()}"
     ensureDirectoryRecursive(dir).getOrElse { fail("mkdir failed") }
     try {
       val watcher = createFileWatcher().getOrElse { fail("createFileWatcher failed: $it") }
@@ -34,7 +35,7 @@ class FileWatcherLinuxTest {
 
   @Test
   fun fileCreationIsNotMarkedDirectory() {
-    val dir = "/tmp/kolt_filewatcher_file_${getpid()}"
+    val dir = "$testTempRoot/kolt_filewatcher_file_${getpid()}"
     ensureDirectoryRecursive(dir).getOrElse { fail("mkdir failed") }
     try {
       val watcher = createFileWatcher().getOrElse { fail("createFileWatcher failed: $it") }

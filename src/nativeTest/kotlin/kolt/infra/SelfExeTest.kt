@@ -15,7 +15,7 @@ class SelfExeTest {
     // assert the exact suffix because the test binary name moves across
     // Kotlin versions.
     val path = assertNotNull(readSelfExe().get())
-    assertTrue(path.startsWith("/"), "expected absolute path, got: $path")
+    assertTrue(isAbsolutePath(path), "expected absolute path, got: $path")
     assertTrue(fileExists(path), "expected file to exist at: $path")
   }
 }

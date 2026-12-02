@@ -274,10 +274,10 @@ class SelfUpdaterLayoutTest {
   @Test
   fun ensureSupportedPlatformRejectsUnsupportedSysname() {
     val err =
-      updater(tempHome(), uname = { "Windows" to "x86_64" }).ensureSupportedPlatform().getError()
+      updater(tempHome(), uname = { "FreeBSD" to "x86_64" }).ensureSupportedPlatform().getError()
         ?: fail("expected Platform error on an unsupported sysname")
     assertIs<SelfUpdateError.Platform>(err)
-    assertEquals("Windows", err.sysname)
+    assertEquals("FreeBSD", err.sysname)
     assertEquals("x86_64", err.machine)
   }
 
