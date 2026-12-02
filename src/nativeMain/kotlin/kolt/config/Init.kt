@@ -11,7 +11,7 @@ const val DEFAULT_SCAFFOLD_TARGET = "jvm"
 // `kolt init` project hits the libexec BTA-impl bundle on first build (no
 // Maven Central round trip). Drift from the bundled version only costs
 // new users a one-time download; it does not break the daemon path.
-private const val INIT_TEMPLATE_KOTLIN_VERSION = "2.3.20"
+private const val INIT_TEMPLATE_KOTLIN_VERSION = "2.5.0"
 
 fun generateKoltToml(
   projectName: String,

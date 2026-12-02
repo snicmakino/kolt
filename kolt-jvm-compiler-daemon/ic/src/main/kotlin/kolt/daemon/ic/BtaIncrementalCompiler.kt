@@ -29,7 +29,7 @@ import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain.Companion.jv
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.trackers.BuildMetricsCollector
 
-// Adapter over kotlin-build-tools-api 2.3.20 per ADR 0019 §3. B-2a drives a
+// Adapter over kotlin-build-tools-api 2.5.0 per ADR 0019 §3. B-2a drives a
 // **full recompile** through BTA (no SourcesChanges / workingDirectory state,
 // no IC configuration attached to the JvmCompilationOperation). The goal of
 // this class in B-2a is to prove classloader topology + compile path work end
@@ -219,6 +219,8 @@ private constructor(
     // #127: cached by ClasspathSnapshotCache; see class doc for key/error policy.
     val dependenciesSnapshotFiles = classpathSnapshotCache.getOrComputeSnapshots(request.classpath)
 
+    // BTA picks this location itself: API 2.5.0 no longer takes a
+    // caller-supplied path. The seed and harvest below depend on the name.
     val shrunkClasspathSnapshot = btaWorkingDir.resolve(SHRUNK_CLASSPATH_SNAPSHOT)
 
     // Best-effort seed: place an exact-match or longest-prefix cache
@@ -234,7 +236,6 @@ private constructor(
           workingDirectory = btaWorkingDir,
           sourcesChanges = SourcesChanges.ToBeCalculated,
           dependenciesSnapshotFiles = dependenciesSnapshotFiles,
-          shrunkClasspathSnapshot = shrunkClasspathSnapshot,
         )
         .build()
     builder[JvmCompilationOperation.INCREMENTAL_COMPILATION] = icConfig

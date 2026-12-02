@@ -3,7 +3,7 @@ version = "0.27.0"
 kind = "app"
 
 [kotlin]
-version = "2.3.20"
+version = "2.5.0"
 
 [kotlin.plugins]
 serialization = true

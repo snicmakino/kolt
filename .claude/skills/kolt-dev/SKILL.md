@@ -19,7 +19,7 @@ Binary: `build/debug/linuxX64/kolt.kexe`
 
 ## Tech Stack
 
-- Kotlin 2.3.20 / Kotlin/Native (linuxX64)
+- Kotlin 2.5.0 / Kotlin/Native (linuxX64)
 - ktoml 0.7.1: kolt.toml parsing
 - kotlinx-serialization-json: kolt.lock parsing
 - kotlin-result (michael-bull) 2.3.1: error handling

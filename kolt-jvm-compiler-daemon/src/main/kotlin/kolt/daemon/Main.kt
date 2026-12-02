@@ -22,7 +22,7 @@ import kotlin.system.exitProcess
 // constant is read by `DaemonServer` to stamp the IC state directory
 // (`~/.kolt/daemon/ic/<this>/<projectHash>/`, ADR 0019 §5) so that a
 // compiler bump invalidates the cache in one move.
-internal const val KOLT_DAEMON_KOTLIN_VERSION: String = "2.3.20"
+internal const val KOLT_DAEMON_KOTLIN_VERSION: String = "2.5.0"
 
 // Root of daemon-owned IC state per ADR 0019 §5. Default resolves under
 // `$HOME/.kolt/daemon/ic`; overridable via `--ic-root <path>` for tests

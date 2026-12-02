@@ -123,6 +123,8 @@ The single-version pin from ADR 0019 §1 (`kotlin-build-tools-api:2.3.20`) is re
 
 The constant now names "the tested default baseline" — the version kolt's CI exercises as the primary path and the default when a user omits `config.kotlin`. Other 2.3.x versions run via `BtaImplFetcher` (§7); they are supported, not exceptional. The constant's sole remaining purpose is CI baseline + default, not a hard floor on `kolt.toml`.
 
+The baseline moved from 2.3.20 to 2.5.0 in #540. The adapter now compiles against BTA API 2.5.0, so the cross-version direction CI covers is downward: `BtaFloorImplCompatTest` runs it against the §1 floor impl (2.3.0).
+
 The 6-pin consistency check (covering `BundledKotlinVersion.kt`, both daemon `Main.kt` files, and the kotlinc/BTA artifact pins on both the daemon and IC subprojects) remains in place — migrated from the Gradle `verifyDaemonKotlinVersion` task to `DriftGuardsTest` in #268.
 
 ### §9 Interaction with the #136 stop-gap

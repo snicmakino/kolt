@@ -37,7 +37,7 @@ Both `--target VALUE` and `--target=VALUE` (and the same for `--group`) are acce
 
 Generated files for `kolt init`/`kolt new myapp` with no flags:
 
-- `kolt.toml` — `target = "jvm"`, `jvm_target = "25"`, `main = "main"`, `sources = ["src"]`, `[kotlin] version = "2.3.20"`
+- `kolt.toml` — `target = "jvm"`, `jvm_target = "25"`, `main = "main"`, `sources = ["src"]`, `[kotlin] version = "2.5.0"`
 - `src/Main.kt` — `fun main()` hello-world stub
 - `test/MainTest.kt` — `kotlin.test` example
 - `.gitignore` and a `git init` (skipped if already inside a worktree)
@@ -170,7 +170,7 @@ name = "my-app"
 version = "0.1.0"
 
 [kotlin]
-version = "2.3.20"
+version = "2.5.0"
 
 [kotlin.plugins]
 serialization = true
@@ -392,7 +392,7 @@ The `restore-keys` fallback lets a `kolt.toml` edit reuse the previous cache as 
 
 ## Kotlin Version Support
 
-kolt supports **Kotlin 2.3.0 and above** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.3.20 is the bundled default (no fetch on first build); other 2.3.x patches get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.3.0 is a soft floor — `kolt build` falls back to subprocess with a one-line warning, or silence it with `--no-daemon`. Forward support (2.4.x+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
+kolt supports **Kotlin 2.3.0 and above** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.5.0 is the bundled default (no fetch on first build); other versions get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.3.0 is a soft floor — `kolt build` falls back to subprocess with a one-line warning, or silence it with `--no-daemon`. Forward support (2.4.x+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
 
 ### Pinning `[kotlin] compiler` independently of `version`
 

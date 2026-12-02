@@ -1,11 +1,12 @@
 {
   "version": 4,
-  "kotlin": "2.3.20",
+  "kotlin": "2.5.0",
   "jvm_target": "25",
   "dependencies": {
     "com.michael-bull.kotlin-result:kotlin-result": {
       "version": "2.3.1",
-      "sha256": "96289c225b06d20156a0695432afc104f187ab68c84e9b8bed7af573e5194c83"
+      "sha256": "96289c225b06d20156a0695432afc104f187ab68c84e9b8bed7af573e5194c83",
+      "redirect_target": "com.michael-bull.kotlin-result:kotlin-result-jvm"
     },
     "org.apiguardian:apiguardian-api": {
       "version": "1.1.2",
@@ -14,18 +15,18 @@
       "test": true
     },
     "org.jetbrains.kotlin:kotlin-stdlib": {
-      "version": "2.3.20",
-      "sha256": "0ae12504a5040ebaf37703908483420d1a5624dd1d93f357665f8c77c848a01e"
+      "version": "2.5.0",
+      "sha256": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7"
     },
     "org.jetbrains.kotlin:kotlin-test": {
-      "version": "2.3.20",
-      "sha256": "d6c9ccf82f67e6cf7fdaf9e0cea419dac4dfa58620a1653d3dba45f544a289ac",
+      "version": "2.5.0",
+      "sha256": "6d174b485a4077f5f913fbd4d2ec5ac4db24dfc59cf9c79f4f063736c31bb569",
       "transitive": true,
       "test": true
     },
     "org.jetbrains.kotlin:kotlin-test-junit5": {
-      "version": "2.3.20",
-      "sha256": "90c554e254623cc49de7ae4c7c932a86287795e45875c47e1937c29c297eff02",
+      "version": "2.5.0",
+      "sha256": "f2ba8822909b4a036e402aecb81da9f900cca9b5da747d99e29220d4fbacc5d7",
       "test": true
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": {
@@ -35,7 +36,8 @@
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-json": {
       "version": "1.7.3",
-      "sha256": "b1e9138499ed8d20375edda3f2b1c95f3103a258eff6af9edc5ea07100f2b29c"
+      "sha256": "b1e9138499ed8d20375edda3f2b1c95f3103a258eff6af9edc5ea07100f2b29c",
+      "redirect_target": "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm"
     },
     "org.jetbrains:annotations": {
       "version": "13.0",

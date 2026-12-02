@@ -3,7 +3,7 @@ version = "0.27.0"
 kind = "app"
 
 [kotlin]
-version = "2.3.20"
+version = "2.5.0"
 
 [kotlin.plugins]
 serialization = true
@@ -17,7 +17,7 @@ sources = ["src/main/kotlin", "ic/src/main/kotlin"]
 test_sources = ["src/test/kotlin", "ic/src/test/kotlin"]
 
 [dependencies]
-"org.jetbrains.kotlin:kotlin-build-tools-api" = "2.3.20"
+"org.jetbrains.kotlin:kotlin-build-tools-api" = "2.5.0"
 "org.jetbrains.kotlinx:kotlinx-serialization-json" = "1.7.3"
 "com.michael-bull.kotlin-result:kotlin-result" = "2.3.1"
 
@@ -29,16 +29,16 @@ test_sources = ["src/test/kotlin", "ic/src/test/kotlin"]
 url = "https://repo1.maven.org/maven2"
 
 [classpaths.bta_impl]
-"org.jetbrains.kotlin:kotlin-build-tools-impl" = "2.3.20"
-
-[classpaths.fixture]
-"org.jetbrains.kotlin:kotlin-stdlib" = "2.3.20"
-
-[classpaths.bta_impl_2_5]
 "org.jetbrains.kotlin:kotlin-build-tools-impl" = "2.5.0"
 
-[classpaths.fixture_2_5]
+[classpaths.fixture]
 "org.jetbrains.kotlin:kotlin-stdlib" = "2.5.0"
+
+[classpaths.bta_impl_floor]
+"org.jetbrains.kotlin:kotlin-build-tools-impl" = "2.3.0"
+
+[classpaths.fixture_floor]
+"org.jetbrains.kotlin:kotlin-stdlib" = "2.3.0"
 
 [classpaths.serialization_plugin]
 # `-embeddable` redirects via Gradle module metadata to the unsuffixed
@@ -48,17 +48,17 @@ url = "https://repo1.maven.org/maven2"
 # aligns the lockfile key with the on-disk path. The unsuffixed artifact
 # is also what `[kotlin.plugins.serialization]=true` injects on the
 # build path (PluginJarFetcher), so both call sites converge.
-"org.jetbrains.kotlin:kotlin-serialization-compiler-plugin" = "2.3.20"
+"org.jetbrains.kotlin:kotlin-serialization-compiler-plugin" = "2.5.0"
 
 [classpaths.serialization_runtime]
-"org.jetbrains.kotlin:kotlin-stdlib" = "2.3.20"
+"org.jetbrains.kotlin:kotlin-stdlib" = "2.5.0"
 "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm" = "1.7.3"
 
 [test.sys_props]
 "kolt.ic.btaImplClasspath" = { classpath = "bta_impl" }
 "kolt.ic.fixtureClasspath" = { classpath = "fixture" }
-"kolt.ic.btaImpl25Classpath" = { classpath = "bta_impl_2_5" }
-"kolt.ic.fixture25Classpath" = { classpath = "fixture_2_5" }
+"kolt.ic.btaImplFloorClasspath" = { classpath = "bta_impl_floor" }
+"kolt.ic.fixtureFloorClasspath" = { classpath = "fixture_floor" }
 "kolt.ic.serializationPluginClasspath" = { classpath = "serialization_plugin" }
 "kolt.ic.serializationRuntimeClasspath" = { classpath = "serialization_runtime" }
 "kolt.daemon.coreMainSourceRoot" = { project_dir = "src/main/kotlin" }

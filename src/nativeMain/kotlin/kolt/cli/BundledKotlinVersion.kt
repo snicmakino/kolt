@@ -14,4 +14,4 @@
 // Gradle task having populated `build/generated/`.
 package kolt.cli
 
-internal const val BUNDLED_DAEMON_KOTLIN_VERSION: String = "2.3.20"
+internal const val BUNDLED_DAEMON_KOTLIN_VERSION: String = "2.5.0"
