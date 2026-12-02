@@ -16,6 +16,7 @@ import kolt.infra.ProcessError
 import kolt.infra.eprintln
 import kolt.infra.net.UnixSocket
 import kolt.infra.net.UnixSocketError
+import kolt.infra.net.isRetryableUnixSocketError
 import kolt.infra.output.ColorPolicy
 import kolt.infra.output.Stream
 import kolt.infra.spawnDetached
@@ -25,8 +26,6 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import platform.posix.CLOCK_MONOTONIC
-import platform.posix.ECONNREFUSED
-import platform.posix.ENOENT
 import platform.posix.clock_gettime
 import platform.posix.timespec
 import platform.posix.usleep
@@ -234,10 +233,9 @@ internal fun monotonicMs(): Long = memScoped {
   ts.tv_sec * 1000L + ts.tv_nsec / 1_000_000L
 }
 
-// ENOENT / ECONNREFUSED are expected transients in the spawn window.
 internal fun isRetryableConnectError(err: UnixSocketError): Boolean {
   if (err !is UnixSocketError.ConnectFailed) return false
-  return err.errno == ENOENT || err.errno == ECONNREFUSED
+  return isRetryableUnixSocketError(err.errno)
 }
 
 internal fun mapFatalConnectError(err: UnixSocketError): CompileError =

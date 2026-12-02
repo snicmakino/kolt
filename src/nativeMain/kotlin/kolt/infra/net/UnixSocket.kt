@@ -3,30 +3,17 @@ package kolt.infra.net
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getOrElse
+import com.github.michaelbull.result.map
+import com.github.michaelbull.result.mapError
+import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.convert
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
-import platform.posix.AF_UNIX
-import platform.posix.EINTR
-import platform.posix.SHUT_WR
-import platform.posix.SOCK_STREAM
-import platform.posix.errno
-import platform.posix.recv
-import platform.posix.send
-import platform.posix.shutdown
-import platform.posix.sockaddr
-import platform.posix.socket
-import platform.posix.strerror
-import un.sockaddr_un
 
-// Not thread-safe: concurrent close() can double-close the fd.
-class UnixSocket internal constructor(private val fd: Int) : AutoCloseable {
+// Socket ownership is confined to the calling thread.
+class UnixSocket internal constructor(private val handle: UnixSocketHandle) : AutoCloseable {
   private var closed = false
 
   @OptIn(ExperimentalForeignApi::class)
@@ -35,13 +22,10 @@ class UnixSocket internal constructor(private val fd: Int) : AutoCloseable {
     var offset = 0
     bytes.usePinned { pinned ->
       while (offset < bytes.size) {
-        val n = send(fd, pinned.addressOf(offset), (bytes.size - offset).convert(), 0)
-        if (n < 0L) {
-          val e = errno
-          if (e == EINTR) continue
-          return Err(UnixSocketError.SendFailed(e, strerrorMessage(e)))
+        val n = handle.send(pinned.addressOf(offset), bytes.size - offset).getOrElse {
+          return Err(UnixSocketError.SendFailed(it.code, it.message))
         }
-        if (n == 0L) {
+        if (n == 0) {
           return Err(
             UnixSocketError.SendFailed(
               errno = 0,
@@ -49,7 +33,7 @@ class UnixSocket internal constructor(private val fd: Int) : AutoCloseable {
             )
           )
         }
-        offset += n.toInt()
+        offset += n
       }
     }
     return Ok(Unit)
@@ -65,39 +49,28 @@ class UnixSocket internal constructor(private val fd: Int) : AutoCloseable {
     var offset = 0
     buf.usePinned { pinned ->
       while (offset < n) {
-        val got = recv(fd, pinned.addressOf(offset), (n - offset).convert(), 0)
-        if (got < 0L) {
-          val e = errno
-          if (e == EINTR) continue
-          return Err(UnixSocketError.RecvFailed(e, strerrorMessage(e)))
+        val got = handle.receive(pinned.addressOf(offset), n - offset).getOrElse {
+          return Err(UnixSocketError.RecvFailed(it.code, it.message))
         }
-        if (got == 0L) {
+        if (got == 0) {
           return Err(UnixSocketError.UnexpectedEof(received = offset, expected = n))
         }
-        offset += got.toInt()
+        offset += got
       }
     }
     return Ok(buf)
   }
 
-  @OptIn(ExperimentalForeignApi::class)
-  fun shutdownWrite(): Result<Unit, UnixSocketError> {
-    if (shutdown(fd, SHUT_WR) != 0) {
-      val e = errno
-      return Err(UnixSocketError.ShutdownFailed(e, strerrorMessage(e)))
-    }
-    return Ok(Unit)
-  }
+  fun shutdownWrite(): Result<Unit, UnixSocketError> =
+    handle.shutdownWrite().mapError { UnixSocketError.ShutdownFailed(it.code, it.message) }
 
-  @OptIn(ExperimentalForeignApi::class)
   override fun close() {
     if (closed) return
     closed = true
-    platform.posix.close(fd)
+    handle.close()
   }
 
   companion object {
-    @OptIn(ExperimentalForeignApi::class)
     fun connect(path: String): Result<UnixSocket, UnixSocketError> {
       val pathBytes = path.encodeToByteArray()
       if (pathBytes.size >= SUN_PATH_CAPACITY) {
@@ -108,33 +81,30 @@ class UnixSocket internal constructor(private val fd: Int) : AutoCloseable {
         )
       }
 
-      val fd = socket(AF_UNIX, SOCK_STREAM, 0)
-      if (fd < 0) {
-        val e = errno
-        return Err(UnixSocketError.ConnectFailed(path, e, strerrorMessage(e)))
-      }
-
-      return memScoped {
-        val addr = alloc<sockaddr_un>()
-        val addrLen = fillSockaddrUn(addr, pathBytes)
-        var rc: Int
-        while (true) {
-          rc = platform.posix.connect(fd, addr.ptr.reinterpret<sockaddr>(), addrLen)
-          if (rc == 0) break
-          val e = errno
-          if (e != EINTR) {
-            platform.posix.close(fd)
-            return@memScoped Err(UnixSocketError.ConnectFailed(path, e, strerrorMessage(e)))
-          }
-        }
-        Ok(UnixSocket(fd))
-      }
+      return connectUnixSocket(path)
+        .map(::UnixSocket)
+        .mapError { UnixSocketError.ConnectFailed(path, it.code, it.message) }
     }
-
-    @OptIn(ExperimentalForeignApi::class)
-    private fun strerrorMessage(e: Int): String = strerror(e)?.toKString() ?: "errno=$e"
   }
 }
+
+internal data class SocketFailure(val code: Int, val message: String)
+
+internal expect class UnixSocketHandle {
+  @OptIn(ExperimentalForeignApi::class)
+  fun send(buffer: CPointer<ByteVar>, length: Int): Result<Int, SocketFailure>
+
+  @OptIn(ExperimentalForeignApi::class)
+  fun receive(buffer: CPointer<ByteVar>, length: Int): Result<Int, SocketFailure>
+
+  fun shutdownWrite(): Result<Unit, SocketFailure>
+
+  fun close()
+}
+
+internal expect fun connectUnixSocket(path: String): Result<UnixSocketHandle, SocketFailure>
+
+internal expect fun isRetryableUnixSocketError(code: Int): Boolean
 
 sealed interface UnixSocketError {
   data class ConnectFailed(val path: String, val errno: Int, val message: String) : UnixSocketError

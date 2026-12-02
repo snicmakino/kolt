@@ -506,20 +506,96 @@ jobs:
         env:
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
-          $config = Get-Content -Raw -LiteralPath kolt.toml
-          $kotlin = [regex]::Match($config, '(?m)^\[kotlin\]\r?\nversion = "([^"]+)"')
-          if (!$kotlin.Success) { throw 'Missing [kotlin] version in kolt.toml' }
-          $version = $kotlin.Groups[1].Value
-          $asset = "kotlin-native-prebuilt-$version-windows-x86_64.zip"
-          $url = "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-native-prebuilt/$version/$asset"
-          $archive = Join-Path $env:RUNNER_TEMP $asset
-          Invoke-WebRequest -Uri $url -OutFile $archive
-          $checksum = (Invoke-RestMethod -Uri "$url.sha1").Trim()
-          if ((Get-FileHash -Algorithm SHA1 -LiteralPath $archive).Hash -ne $checksum) {
-            throw 'Kotlin/Native archive checksum mismatch'
-          }
-          tar.exe -xf $archive -C $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $konan = Join-Path $env:RUNNER_TEMP "kotlin-native-prebuilt-windows-x86_64-$version"
+          $konan = ./scripts/setup-windows-konanc.ps1 -InstallDirectory $env:RUNNER_TEMP
           $mingw = Join-Path $env:MSYS2_LOCATION 'mingw64'
           & ./scripts/check-mingw-cinterop.ps1 -KonanHome $konan -MingwPrefix $mingw
+          New-Item -ItemType Directory -Force -Path build/mingw64/bin | Out-Null
+          Get-ChildItem -File -LiteralPath "$mingw/bin" -Filter '*.dll' |
+            Copy-Item -Destination build/mingw64/bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mingw64-libraries
+          path: build/mingw64
+          if-no-files-found: error
+
+  mingwX64-cross-build:
+    name: mingwX64 cross-build
+    needs: mingwX64-cinterop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mingw64-libraries
+          path: build/mingw64
+
+      - name: Install Linux bootstrap build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
+
+      - name: Build the Windows CLI and native compiler daemon
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$BOOTSTRAP_DIR"
+          gh release download v0.27.0 --repo snicmakino/kolt \
+            --pattern 'kolt-*-linux-x64.tar.gz*' --dir "$BOOTSTRAP_DIR"
+          (cd "$BOOTSTRAP_DIR" && sha256sum -c kolt-*-linux-x64.tar.gz.sha256)
+          tar -xzf "$BOOTSTRAP_DIR"/kolt-*-linux-x64.tar.gz -C "$BOOTSTRAP_DIR" --strip-components=1
+          "$BOOTSTRAP_KOLT" --version
+          "$BOOTSTRAP_KOLT" build --no-daemon
+          build/debug/linuxX64/kolt.kexe build --target=mingwX64 --no-daemon
+          (cd kolt-native-compiler-daemon && "$BOOTSTRAP_KOLT" build --no-daemon)
+          daemon_build=kolt-native-compiler-daemon/build/debug
+          mkdir -p build/windows-client/native-daemon/deps
+          cp build/debug/mingwX64/kolt.exe build/windows-client/
+          cp "$daemon_build/kolt-native-compiler-daemon.jar" build/windows-client/native-daemon/
+          while IFS= read -r jar || [[ -n "$jar" ]]; do
+            cp "$jar" build/windows-client/native-daemon/deps/
+          done < "$daemon_build/kolt-native-compiler-daemon-runtime.classpath"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mingw64-client
+          path: build/windows-client
+          if-no-files-found: error
+
+  mingwX64-daemon-smoke:
+    name: mingwX64 daemon smoke
+    needs: [mingwX64-cinterop, mingwX64-cross-build]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mingw64-libraries
+          path: build/mingw64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mingw64-client
+          path: build/windows-client
+
+      - name: Build, test, reap, and fall back on Windows
+        shell: pwsh
+        run: |
+          $konan = ./scripts/setup-windows-konanc.ps1 -InstallDirectory $env:RUNNER_TEMP
+          & ./scripts/check-windows-daemon.ps1 -ClientDirectory build/windows-client `
+            -KonanHome $konan -RuntimeDllDirectory build/mingw64/bin

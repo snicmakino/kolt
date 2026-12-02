@@ -14,6 +14,7 @@ import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
@@ -102,7 +103,7 @@ class DaemonReaperTest {
     val aliveProjectDir = "$base/alive222"
     val aliveVersionDir = "$aliveProjectDir/2.3.20"
     ensureDirectoryRecursive(aliveVersionDir).getOrElse { error("mkdir failed") }
-    val socketPath = "$aliveVersionDir/jvm-compiler-daemon.sock"
+    val socketPath = "$aliveVersionDir/native-compiler-daemon.sock"
     val listenFd = bindAndListen(socketPath)
     try {
       val result = reapStaleDaemons(base)
@@ -124,7 +125,7 @@ class DaemonReaperTest {
     check(fd >= 0) { "socket() failed" }
     val addr = alloc<sockaddr_un>()
     val addrLen = fillSockaddrUn(addr, path.encodeToByteArray())
-    check(bind(fd, addr.ptr.reinterpret(), addrLen) == 0) {
+    check(bind(fd, addr.ptr.reinterpret(), addrLen.convert()) == 0) {
       "bind() failed: ${strerror(errno)?.toKString()}"
     }
     check(listen(fd, 1) == 0) { "listen() failed" }

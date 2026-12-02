@@ -18,7 +18,7 @@ internal actual fun isProcessDead(pid: Int): Boolean {
   if (handle == null) {
     // ERROR_INVALID_PARAMETER → no such pid → dead; other errors (e.g.
     // ACCESS_DENIED) → conservatively not-dead.
-    return GetLastError() == ERROR_INVALID_PARAMETER.convert()
+    return GetLastError() == ERROR_INVALID_PARAMETER.toUInt()
   }
   val signaled = WaitForSingleObject(handle, 0u) == WAIT_OBJECT_0
   CloseHandle(handle)

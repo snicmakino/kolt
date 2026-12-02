@@ -68,6 +68,7 @@ Wire format spec (sufficient to write a client without reading `FrameCodec.kt`):
 Socket path lifecycle:
 
 - The native client picks the socket path and passes it to the daemon via `--socket <path>`.
+- Windows uses Winsock AF_UNIX with the same protocol for both compiler daemons. Each client socket owns a matching Winsock startup and cleanup.
 - The daemon creates missing parent directories (`Files.createDirectories`), removes any stale socket, and deletes the socket on clean exit.
 - If the parent cannot be created, `DaemonServer.serve()` returns `Err(DaemonError.BindFailed)` before bind; no partial state is left.
 
