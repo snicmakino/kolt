@@ -111,7 +111,7 @@ stats() {
   local mid=$((count / 2))
   local median=${sorted[$mid]}
   if (( count % 2 == 0 )); then
-    median=$(awk -v a="${sorted[mid - 1]}" -v b="${sorted[mid]}" 'BEGIN { print (a + b) / 2 }')
+    median=$(awk -v a="${sorted[mid - 1]}" -v b="${sorted[mid]}" 'BEGIN { printf "%.1f", (a + b) / 2 }')
   fi
   echo "$median ${sorted[0]} ${sorted[$((count - 1))]}"
 }
