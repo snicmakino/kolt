@@ -1,7 +1,7 @@
 # Native IC spike — 2026-12-03
 
-kolt: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/bin/kolt.kexe` (2026-12-03 20:18:16, kolt 0.28.0, commit 136abb2)
-kolt flags: `build `, native daemon jar: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/jars/native/kolt-native-compiler-daemon.jar`
+kolt: `<outside repo>/kolt.kexe` (2026-12-03 20:18:16, kolt 0.28.0, commit 136abb2)
+kolt flags: `build `, native daemon jar: `<outside repo>/kolt-native-compiler-daemon.jar`
 kotlin: `2.5.0`
 host: `Linux 6.6.87.2-microsoft-standard-WSL2 x86_64`
 load before series: ` 22:04:08 up 17 days, 23:33,  2 users,  load average: 0.66, 1.66, 2.06`
@@ -28,3 +28,5 @@ runs per cell: 5
 
 
 Notes: builds take the native daemon path (warm across cells of a size; `cold` removes build/ only, so after the first run it is a warm-daemon full rebuild). The 2026-04-19 results predate the native daemon's use in this harness and are not comparable. `abi-neutral` now bumps mtime after the comment append; before the fix it timed kolt's up-to-date path (13 ms).
+
+- The 2.3.20 and 2.5.0 series ran back to back, not interleaved, so a difference between them cannot be told apart from drift on the host. These results support "no evidence of a speedup on 2.5.0", not "2.5.0 is slower".

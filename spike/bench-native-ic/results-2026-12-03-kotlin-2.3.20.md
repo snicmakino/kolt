@@ -1,7 +1,7 @@
 # Native IC spike — 2026-12-03
 
-kolt: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/bin/kolt.kexe` (2026-12-03 20:18:16, kolt 0.28.0, commit 136abb2)
-kolt flags: `build `, native daemon jar: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/jars/native/kolt-native-compiler-daemon.jar`
+kolt: `<outside repo>/kolt.kexe` (2026-12-03 20:18:16, kolt 0.28.0, commit 136abb2)
+kolt flags: `build `, native daemon jar: `<outside repo>/kolt-native-compiler-daemon.jar`
 kotlin: `2.3.20`
 host: `Linux 6.6.87.2-microsoft-standard-WSL2 x86_64`
 load before series: ` 21:59:50 up 17 days, 23:29,  2 users,  load average: 0.48, 1.84, 2.18`

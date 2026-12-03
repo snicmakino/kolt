@@ -3,11 +3,11 @@
 - Date: 2026-12-03T21:38:04+09:00
 - Host: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64
 - JDK: openjdk version "25.0.3" 2026-04-21 LTS
-- kolt binary: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/bin/kolt.kexe`
+- kolt binary: `<outside repo>/kolt.kexe`
 - kolt binary mtime: 2026-12-03T20:18:16+09:00
 - kolt binary version: kolt 0.28.0
 - kolt commit: 136abb2
-- JVM daemon jar: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/jars/per-request/kolt-jvm-compiler-daemon.jar`
+- JVM daemon jar: `<outside repo>/kolt-jvm-compiler-daemon.jar`
 - Kotlin (fixtures): 2.5.0
 - Load before series:  21:38:04 up 17 days, 23:09,  2 users,  load average: 0.57, 2.07, 2.36
 - N per cell: 10 (warm modes discard first 5)
@@ -39,6 +39,6 @@
 
 - Host activity log saw another checkout's `kolt fmt --check` (a few seconds) at 21:49:52, during the jvm-25 cells. No other foreign build or test ran.
 - `gradle` mode not run: the repo no longer ships a Gradle wrapper.
-- Series order was 2.3.20 then 2.5.0, back to back (not interleaved per cell).
+- The 2.3.20 and 2.5.0 series ran back to back, not interleaved, so a difference between them cannot be told apart from drift on the host. These results support "no evidence of a speedup on 2.5.0", not "2.5.0 is slower".
 - daemon-cold > nodaemon is not cache invalidation: for jvm-10, the build/ file sets of both paths match (only the `.kotlin_module` name differs, `kolt-<projectId>` on the daemon path by design). The cold daemon pays JVM start, a from-scratch classpath snapshot (`ic.classpath_snapshot_ms` 972, because the mode wipes `~/.kolt/daemon/ic`) and a first BTA compile in a cold JVM (`ic.wall_ms` 6630), against 7.9 s for the whole `--no-daemon` build.
 - daemon-warm-touch is almost entirely outside the compiler: a warm touch build of jvm-10 took 1826 ms with `ic.wall_ms` 64 (BTA sees no content change); the `jar` subprocess starts at ~1700 ms.

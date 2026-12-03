@@ -1,8 +1,8 @@
 # Native IC candidate measurement — 2026-12-03
 
-konanc: `/home/makino/.kolt/toolchains/konanc/2.5.0/bin/konanc`
+konanc: `~/.kolt/toolchains/konanc/2.5.0/bin/konanc`
 kotlin: `2.5.0`
-konan data dir: `/home/makino/.kolt/toolchains/konanc/2.5.0/data`
+konan data dir: `~/.kolt/toolchains/konanc/2.5.0/data`
 host: `Linux 6.6.87.2-microsoft-standard-WSL2 x86_64`
 load before series: ` 23:28:36 up 18 days, 51 min,  2 users,  load average: 0.49, 1.30, 1.60`
 runs per cell: 5
@@ -73,4 +73,5 @@ Cache sizes (native-50): ic-cache=3.5M, lib-cache=4.0K
 
 - Another checkout's `kolt build` ran at 23:45:30–23:46:15, overlapping the native-10 `lib-cache` cells (by cumulative run time, the abi-neutral cell). Those three cells were re-run alone: see `results-ic-2026-12-03-kotlin-2.5.0-rerun-native10-lib-cache.md` and use those values.
 - Brief `kolt fmt --check` runs by other checkouts (a few seconds each) were logged at 22:37:41, 22:53:57 and 23:11:10, during the 2.3.20 series.
+- The 2.3.20 and 2.5.0 series ran back to back, not interleaved, so a difference between them cannot be told apart from drift on the host. These results support "no evidence of a speedup on 2.5.0", not "2.5.0 is slower".
 - `-Xkonan-data-dir` and `-Xpartial-linkage-loglevel=WARNING` are now passed, matching kolt; konanc runs on the JDK found by run_konan (`$JAVA_HOME` or PATH), not kolt's managed JDK.

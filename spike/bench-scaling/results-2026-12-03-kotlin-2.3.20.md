@@ -3,11 +3,11 @@
 - Date: 2026-12-03T21:16:43+09:00
 - Host: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64
 - JDK: openjdk version "25.0.3" 2026-04-21 LTS
-- kolt binary: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/bin/kolt.kexe`
+- kolt binary: `<outside repo>/kolt.kexe`
 - kolt binary mtime: 2026-12-03T20:18:16+09:00
 - kolt binary version: kolt 0.28.0
 - kolt commit: 136abb2
-- JVM daemon jar: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/jars/per-request/kolt-jvm-compiler-daemon.jar`
+- JVM daemon jar: `<outside repo>/kolt-jvm-compiler-daemon.jar`
 - Kotlin (fixtures): 2.3.20
 - Load before series:  21:16:43 up 17 days, 22:50,  2 users,  load average: 0.65, 1.63, 2.09
 - N per cell: 10 (warm modes discard first 5)

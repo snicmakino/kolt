@@ -1,8 +1,8 @@
 # Native IC candidate measurement — 2026-12-03
 
-konanc: `/home/makino/.kolt/toolchains/konanc/2.3.20/bin/konanc`
+konanc: `~/.kolt/toolchains/konanc/2.3.20/bin/konanc`
 kotlin: `2.3.20`
-konan data dir: `/home/makino/.kolt/toolchains/konanc/2.3.20/data`
+konan data dir: `~/.kolt/toolchains/konanc/2.3.20/data`
 host: `Linux 6.6.87.2-microsoft-standard-WSL2 x86_64`
 load before series: ` 22:34:24 up 18 days, 0 min,  2 users,  load average: 0.53, 1.43, 1.64`
 runs per cell: 5

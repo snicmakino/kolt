@@ -3,7 +3,7 @@
 - Date: 2026-12-03T22:08:38+09:00
 - Host: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, 16 CPUs, 29 GiB
 - JDK (daemon): openjdk version "25.0.3" 2026-04-21 LTS
-- kolt: `/tmp/claude-1000/-home-makino--local-state-bosun-worktrees-snicmakino--kolt-job-55/87f148fe-278f-4f99-b7b1-8f92f81acc5f/scratchpad/bin/kolt.kexe` (kolt 0.28.0, commit 136abb2)
+- kolt: `<outside repo>/kolt.kexe` (kolt 0.28.0, commit 136abb2)
 - Kotlin (fixture, BTA impl): 2.5.0
 - Fixture: `spike/bench-scaling/fixtures/2.5.0/jvm-50`, edit file `src/File25.kt`
 - Per series: 1 daemon start + 5 warm-up + 10 recorded builds; 3 rounds, variant order alternating
@@ -35,6 +35,6 @@
 
 ## Notes
 
-- JAR_PER_REQUEST is kolt-jvm-compiler-daemon built at 136abb2; JAR_HELD is the same tree with `held-session.patch` applied. The two jars differ only in `BtaIncrementalCompiler` (verified by class listing).
+- JAR_PER_REQUEST is kolt-jvm-compiler-daemon built at 136abb2; JAR_HELD is the same tree with `held-session.patch` applied. The patch is the experiment input only; it is not applied to the tree. The two jars differ only in `BtaIncrementalCompiler` (verified by class listing).
 - Another checkout's `kolt fmt --check` / pre-commit hook ran at 22:10:02 and 22:12:40–22:13:05 (about 30 s), during the `full` rounds. Rounds alternate variant order, so it cannot favour one variant systematically, but a few `full` samples may be inflated.
 - Mann–Whitney (pooled, normal approximation): full p≈0.30 (held +3.6 % median), edit p≈0.02 (held −6.8 %, −17 ms). The per-round medians of the two variants interleave in both scenarios (edit: per-request 255 / 239 / 258.5, held 223 / 262.5 / 234).
