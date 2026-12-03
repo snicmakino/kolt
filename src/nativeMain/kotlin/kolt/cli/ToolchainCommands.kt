@@ -49,6 +49,12 @@ private fun doToolchainInstall(): Result<Unit, Int> {
       eprintError("$it")
       return Err(EXIT_CONFIG_ERROR)
     }
+  if (config.build.target in NATIVE_TARGETS) {
+    checkKonancHost().getOrElse {
+      eprintError(it.message)
+      return Err(EXIT_BUILD_ERROR)
+    }
+  }
   installKotlincToolchain(config.kotlin.effectiveCompiler, paths).getOrElse {
     eprintError("${it.message}")
     return Err(EXIT_BUILD_ERROR)
@@ -60,10 +66,6 @@ private fun doToolchainInstall(): Result<Unit, Int> {
     }
   }
   if (config.build.target in NATIVE_TARGETS) {
-    checkKonancHost().getOrElse {
-      eprintError(it.message)
-      return Err(EXIT_BUILD_ERROR)
-    }
     installKonancToolchain(config.kotlin.effectiveCompiler, paths).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_BUILD_ERROR)
