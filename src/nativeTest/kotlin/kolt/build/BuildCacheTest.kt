@@ -1,5 +1,6 @@
 package kolt.build
 
+import kolt.testConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -506,5 +507,18 @@ class BuildCacheTest {
         defNewestMtime = 2700L,
       )
     assertTrue(isBuildUpToDate(current = state, cached = state))
+  }
+
+  // `kolt check` stops before the link, so its state names the klib. Sharing
+  // the build's state file would let one command's record stand in for the
+  // other's artifact.
+  @Test
+  fun nativeCheckStateFileIsSeparateFromBuildStateFile() {
+    val config = testConfig(target = "linuxX64")
+
+    val checkState = nativeCheckStateFile(config, Profile.Debug)
+
+    assertTrue(checkState != buildStateFile(config, Profile.Debug))
+    assertTrue(checkState.startsWith(nativeTargetDir(config, Profile.Debug) + "/"))
   }
 }

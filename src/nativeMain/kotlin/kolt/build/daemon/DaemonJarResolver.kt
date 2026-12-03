@@ -102,8 +102,9 @@ private fun launchArgsFromThinJar(
   val manifestPath = "$stem-runtime.classpath"
   val deps = readManifest(manifestPath) ?: return null
   val classpath =
-    (listOf(jarPath) + deps.mapNotNull { it.trim().takeIf(String::isNotEmpty) })
-      .joinToString(if (isWindowsHost) ";" else ":")
+    (listOf(jarPath) + deps.mapNotNull { it.trim().takeIf(String::isNotEmpty) }).joinToString(
+      if (isWindowsHost) ";" else ":"
+    )
   return listOf("-cp", classpath, DAEMON_MAIN_CLASS)
 }
 
@@ -125,7 +126,8 @@ internal fun readManifestLines(path: String): List<String>? =
 internal fun parentDir(path: String): String? {
   if (path.isEmpty()) return null
   if (path == "/") return null
-  val lastSlash = if (isWindowsHost) path.lastIndexOfAny(charArrayOf('/', '\\')) else path.lastIndexOf('/')
+  val lastSlash =
+    if (isWindowsHost) path.lastIndexOfAny(charArrayOf('/', '\\')) else path.lastIndexOf('/')
   if (lastSlash < 0) return null
   if (lastSlash == 0) return "/"
   return path.substring(0, lastSlash)

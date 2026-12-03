@@ -48,6 +48,19 @@ class NativeStagePlanTest {
     assertEquals("executable", plan.artifactKind)
     assertEquals(outputKexePath(config), plan.artifactPath)
   }
+
+  // `kolt check` stops an app at stage 1: no link, and the klib (not the
+  // executable) is what the up-to-date check and the produced-artifact
+  // check look at.
+  @Test
+  fun checkOnlyPlanForApplicationSkipsLinkAndTargetsKlib() {
+    val config = testConfig(name = "myapp", target = "linuxX64").copy(kind = "app")
+
+    val plan = assertNotNull(nativeStagePlan(config, checkOnly = true).get())
+
+    assertNull(plan.linkMain, "check must not link")
+    assertEquals(outputNativeKlibPath(config), plan.artifactPath)
+  }
 }
 
 /**

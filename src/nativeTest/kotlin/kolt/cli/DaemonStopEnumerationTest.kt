@@ -39,8 +39,7 @@ class DaemonStopEnumerationTest {
         subdirs = mapOf(projectDir to listOf("2.3.20")),
         files =
           mapOf(
-            "$projectDir/2.3.20" to
-              listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName)
+            "$projectDir/2.3.20" to listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName)
           ),
       )
     val jvmSockets = mutableListOf<String>()
@@ -230,8 +229,7 @@ class DaemonStopEnumerationTest {
         subdirs = mapOf(projectDir to listOf("2.3.20", "2.4.0")),
         files =
           mapOf(
-            "$projectDir/2.3.20" to
-              listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName),
+            "$projectDir/2.3.20" to listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName),
             "$projectDir/2.4.0" to listOf("${jvmDaemonSocketStem}-noplugins.sock"),
           ),
       )
@@ -258,8 +256,7 @@ class DaemonStopEnumerationTest {
         subdirs = mapOf(projectDir to listOf("2.3.20")),
         files =
           mapOf(
-            "$projectDir/2.3.20" to
-              listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName)
+            "$projectDir/2.3.20" to listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName)
           ),
       )
 
@@ -285,8 +282,7 @@ class DaemonStopEnumerationTest {
         subdirs = mapOf(projectDir to listOf("2.3.20")),
         files =
           mapOf(
-            "$projectDir/2.3.20" to
-              listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName)
+            "$projectDir/2.3.20" to listOf("${jvmDaemonSocketStem}.sock", nativeDaemonSocketName)
           ),
       )
     val jvmSockets = mutableListOf<String>()

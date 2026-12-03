@@ -53,7 +53,7 @@ kolt build                  Compile the project (debug profile by default)
 kolt build --release        Compile under the release profile
 kolt run                    Build and run (kolt run -- args for app arguments)
 kolt test                   Build and run tests (kolt test -- args for JUnit Platform)
-kolt check                  Type-check without producing artifacts
+kolt check                  Type-check only: no jar on JVM, no link on native targets (link-time errors need `kolt build`)
 kolt add <dep>              Add a dependency to kolt.toml
 kolt add --test <dep>       Add a test dependency
 kolt remove <ga>            Remove a dependency (auto-searches both sections)

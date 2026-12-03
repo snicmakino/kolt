@@ -16,6 +16,11 @@ internal fun buildStateFile(config: KoltConfig, profile: Profile = Profile.Debug
     "${nativeTargetDir(config, profile)}/.kolt-state.json"
   }
 
+// Separate from `buildStateFile`: check records the klib, build records the
+// linked artifact, and neither may vouch for the other's output.
+internal fun nativeCheckStateFile(config: KoltConfig, profile: Profile = Profile.Debug): String =
+  "${nativeTargetDir(config, profile)}/.kolt-check-state.json"
+
 @Serializable
 data class BuildState(
   @SerialName("config_mtime") val configMtime: Long,
