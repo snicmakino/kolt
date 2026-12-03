@@ -754,11 +754,31 @@ jobs:
           name: mingw64-client
           path: build/windows-client
 
+      - name: Check the step deadline watchdog
+        shell: pwsh
+        run: ./test/windows_deadline_test.ps1
+
       - name: Self-host and test with a fresh Windows toolchain cache
         shell: pwsh
         run: |
           & ./scripts/check-windows-self-host.ps1 -ClientDirectory build/windows-client `
             -RuntimeDllDirectory build/mingw64/bin -WorkDirectory (Join-Path $env:RUNNER_TEMP 'w')
+
+      # upload-artifact skips the hidden ~/.kolt, and globbing into it with
+      # include-hidden-files fails on the daemon's Unix socket (EACCES), so
+      # copy the daemon logs out first.
+      - name: Collect kolt daemon logs
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'w/k/.kolt/daemon'
+          if (-not (Test-Path -LiteralPath $root)) { exit 0 }
+          $root = (Resolve-Path -LiteralPath $root).Path
+          foreach ($log in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.log') {
+            $target = Join-Path (Join-Path $env:RUNNER_TEMP 'w/daemon-logs') $log.FullName.Substring($root.Length)
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $log.FullName -Destination $target
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -766,4 +786,5 @@ jobs:
           name: windows-self-host-logs
           path: |
             ${{ runner.temp }}/w/*.log
-            ${{ runner.temp }}/w/k/.kolt/daemon/*/*/*.log
+            ${{ runner.temp }}/w/daemon-logs/
+            ${{ runner.temp }}/w/diagnostics/
