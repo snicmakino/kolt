@@ -202,10 +202,6 @@ class FetchNativeMetadataJvmOnlyFallbackTest {
     val error = assertIs<ResolveError.DownloadFailed>(result.getError())
     assertEquals("com.example:lib", error.groupArtifact)
     val failure = assertIs<RepositoryDownloadFailure.AllAttemptsFailed>(error.failure)
-    // `downloadFromRepositories` short-circuits on the first non-404 error
-    // rather than walking the rest of the repo list (404 is the only
-    // "try the next mirror" signal), so the attempts list has exactly one entry.
-    assertEquals(1, failure.attempts.size)
     assertTrue(
       failure.attempts.all { it.url.endsWith(".module") },
       "expected only .module attempts in error, got: ${failure.attempts.map { it.url }}",

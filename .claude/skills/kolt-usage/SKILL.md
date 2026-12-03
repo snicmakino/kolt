@@ -236,7 +236,7 @@ package = "libcurl"
 | `[build] test_resources` | Test resource directories added to test classpath | `[]` |
 | `[fmt] style` | ktfmt style: `"google"`, `"kotlinlang"`, `"meta"` | `"google"` |
 | `[[cinterop]]` | C interop bindings for native targets (array of `.def` entries) | `[]` |
-| `[repositories.<name>]` | Maven repository sub-table with `url` field; declarations tried in order | Maven Central only |
+| `[repositories.<name>]` | Maven repository sub-table with `url` field; declarations tried in order, moving on after 404 / 429 / 502 / 503 / 504 / unreachable (not 401/403). List a mirror such as `https://maven-central.storage-download.googleapis.com/maven2` after Central to survive rate limits | Maven Central only |
 | `[classpaths.<name>]` | Named jar bundle resolved independently of `[dependencies]`. Same TOML shape (`"group:artifact" = "version"`). Referenced from `[test\|run.sys_props]` via `{ classpath = "<name>" }`. JVM target only. | `{}` |
 | `[test.sys_props]` | Map of `-D<key>=<value>` for the test JVM. Each value is `{ literal = "..." }` / `{ classpath = "<bundle>" }` / `{ project_dir = "<rel>" }`. JVM target only. | `{}` |
 | `[run.sys_props]` | Same shape as `[test.sys_props]` for `kolt run`. JVM target + `kind = "app"` only. | `{}` |

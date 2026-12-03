@@ -55,7 +55,7 @@ private const val STALE_TEMP_AGE_SECONDS: Long = 86_400L
 // what a CDN returns while an origin is briefly unavailable. Everything else
 // fails on the first attempt: 404 drives repository fallthrough, 401/403
 // will not improve, and a connection failure usually means offline.
-private val TRANSIENT_HTTP_STATUSES = setOf(429, 502, 503, 504)
+internal val TRANSIENT_HTTP_STATUSES = setOf(429, 502, 503, 504)
 
 private val DOWNLOAD_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L)
 

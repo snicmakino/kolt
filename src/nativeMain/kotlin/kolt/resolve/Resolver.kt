@@ -167,7 +167,7 @@ private fun repositoryDownloadFailureContext(failure: RepositoryDownloadFailure)
         "no repositories configured (add a `[repositories.<name>] url = \"...\"` entry to kolt.toml)"
       )
     is RepositoryDownloadFailure.AllAttemptsFailed ->
-      failure.attempts.map { "${it.url} -> ${formatAttemptStatus(it.error)}" }
+      failure.attempts.map { "${it.repositoryName}: ${it.url} -> ${formatAttemptStatus(it.error)}" }
     // Defensive double-redaction: `failure.url` is already redacted at
     // construction (TransitiveResolver passes it through redactUrlUserinfo),
     // but we re-apply here so any future caller path cannot leak userinfo
