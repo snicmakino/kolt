@@ -6,6 +6,9 @@ param(
     [string]$KonanHome,
 
     [Parameter(Mandatory)]
+    [string]$KotlinVersion,
+
+    [Parameter(Mandatory)]
     [string]$RuntimeDllDirectory
 )
 
@@ -15,7 +18,7 @@ $kolt = Join-Path $client 'kolt.exe'
 $env:Path = "$(Resolve-Path -LiteralPath $RuntimeDllDirectory);$env:Path"
 $env:HOME = Join-Path $env:RUNNER_TEMP 'k'
 $toolchains = Join-Path $env:HOME '.kolt/toolchains'
-$version = (Split-Path -Leaf $KonanHome) -replace '^kotlin-native-prebuilt-windows-x86_64-', ''
+$version = $KotlinVersion
 New-Item -ItemType Directory -Force -Path "$toolchains/jdk", "$toolchains/konanc" | Out-Null
 New-Item -ItemType Junction -Path "$toolchains/jdk/25" -Target $env:JAVA_HOME | Out-Null
 New-Item -ItemType Junction -Path "$toolchains/konanc/$version" -Target $KonanHome | Out-Null

@@ -506,9 +506,10 @@ jobs:
         env:
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
+          & ./scripts/test-setup-windows-konanc.ps1
           $konan = ./scripts/setup-windows-konanc.ps1 -InstallDirectory $env:RUNNER_TEMP
           $mingw = Join-Path $env:MSYS2_LOCATION 'mingw64'
-          & ./scripts/check-mingw-cinterop.ps1 -KonanHome $konan -MingwPrefix $mingw
+          & ./scripts/check-mingw-cinterop.ps1 -KonanHome $konan.Home -MingwPrefix $mingw
 
       - uses: actions/upload-artifact@v4
         with:
@@ -606,15 +607,17 @@ jobs:
         shell: pwsh
         run: |
           $konan = ./scripts/setup-windows-konanc.ps1 -InstallDirectory $env:RUNNER_TEMP
-          "home=$konan" >> $env:GITHUB_OUTPUT
+          "home=$($konan.Home)" >> $env:GITHUB_OUTPUT
+          "version=$($konan.Version)" >> $env:GITHUB_OUTPUT
 
       - name: Build, test, reap, and fall back on Windows
         shell: pwsh
         env:
           KONAN_HOME: ${{ steps.konan.outputs.home }}
+          KOTLIN_VERSION: ${{ steps.konan.outputs.version }}
         run: |
           & ./scripts/check-windows-daemon.ps1 -ClientDirectory build/windows-client `
-            -KonanHome $env:KONAN_HOME -RuntimeDllDirectory build/mingw64/bin
+            -KonanHome $env:KONAN_HOME -KotlinVersion $env:KOTLIN_VERSION -RuntimeDllDirectory build/mingw64/bin
 
   mingwX64-self-host:
     name: Windows self-host and JVM tests
