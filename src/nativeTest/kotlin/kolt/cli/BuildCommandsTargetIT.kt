@@ -94,6 +94,7 @@ class BuildCommandsTargetIT {
         cinteropEntry,
         target = effective.config.build.target,
         cinteropPath = "/dev/null/cinterop",
+        konanDataDir = "/managed/konan data",
       )
     val targetFlagIndex = cmd.args.indexOf("-target")
     assertTrue(targetFlagIndex >= 0, "expected -target flag in cinterop argv: ${cmd.args}")

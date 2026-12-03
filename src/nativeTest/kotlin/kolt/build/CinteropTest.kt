@@ -12,11 +12,13 @@ class CinteropTest {
   fun cinteropCommandMinimalProducesDefAndOutput() {
     val entry = CinteropConfig(name = "libcurl", def = "src/nativeInterop/cinterop/libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64")
+    val cmd = cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data")
 
     assertEquals(
       listOf(
         "cinterop",
+        "-Xkonan-data-dir",
+        "/managed/konan data",
         "-target",
         "linux_x64",
         "-def",
@@ -32,7 +34,7 @@ class CinteropTest {
   fun cinteropCommandOutputPathIsInBuildDir() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64")
+    val cmd = cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data")
 
     assertEquals("build/linuxX64/libcurl", cmd.outputPath)
   }
@@ -41,10 +43,13 @@ class CinteropTest {
   fun cinteropCommandOutputPathPartitionsByTarget() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    assertEquals("build/linuxX64/libcurl", cinteropCommand(entry, target = "linuxX64").outputPath)
+    assertEquals(
+      "build/linuxX64/libcurl",
+      cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data").outputPath,
+    )
     assertEquals(
       "build/linuxArm64/libcurl",
-      cinteropCommand(entry, target = "linuxArm64").outputPath,
+      cinteropCommand(entry, target = "linuxArm64", konanDataDir = "/managed/konan data").outputPath,
     )
   }
 
@@ -52,7 +57,7 @@ class CinteropTest {
   fun cinteropCommandWithPackageNameEmitsPkgFlag() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def", packageName = "libcurl")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64")
+    val cmd = cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data")
 
     assertTrue(cmd.args.contains("-pkg"), "Expected -pkg flag in: ${cmd.args}")
     val pkgIndex = cmd.args.indexOf("-pkg")
@@ -63,7 +68,7 @@ class CinteropTest {
   fun cinteropCommandWithoutPackageNameOmitsPkgFlag() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def", packageName = null)
 
-    val cmd = cinteropCommand(entry, target = "linuxX64")
+    val cmd = cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data")
 
     assertFalse(cmd.args.contains("-pkg"), "Unexpected -pkg flag in: ${cmd.args}")
   }
@@ -77,11 +82,13 @@ class CinteropTest {
         packageName = "libcurl",
       )
 
-    val cmd = cinteropCommand(entry, target = "linuxX64")
+    val cmd = cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data")
 
     assertEquals(
       listOf(
         "cinterop",
+        "-Xkonan-data-dir",
+        "/managed/konan data",
         "-target",
         "linux_x64",
         "-def",
@@ -100,7 +107,13 @@ class CinteropTest {
     val managedPath = "/home/user/.kolt/toolchains/konanc/2.1.0/bin/cinterop"
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64", cinteropPath = managedPath)
+    val cmd =
+      cinteropCommand(
+        entry,
+        target = "linuxX64",
+        cinteropPath = managedPath,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(managedPath, cmd.args.first())
   }
@@ -109,7 +122,13 @@ class CinteropTest {
   fun cinteropCommandWithNullCinteropPathDefaultsToSystemCinterop() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64", cinteropPath = null)
+    val cmd =
+      cinteropCommand(
+        entry,
+        target = "linuxX64",
+        cinteropPath = null,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals("cinterop", cmd.args.first())
   }
@@ -118,7 +137,13 @@ class CinteropTest {
   fun cinteropCommandWithCustomOutputDir() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64", outputDir = "custom/build")
+    val cmd =
+      cinteropCommand(
+        entry,
+        target = "linuxX64",
+        outputDir = "custom/build",
+        konanDataDir = "/managed/konan data",
+      )
 
     val outputIndex = cmd.args.indexOf("-o")
     assertEquals("custom/build/linuxX64/libcurl", cmd.args[outputIndex + 1])
@@ -129,7 +154,7 @@ class CinteropTest {
   fun cinteropCommandOutputPathDoesNotIncludeKlibExtension() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64")
+    val cmd = cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data")
 
     assertFalse(
       cmd.outputPath.endsWith(".klib.klib"),
@@ -145,7 +170,13 @@ class CinteropTest {
   fun cinteropCommandOmitsJvmFlagsOnPreJdk23() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64", jdkMajorVersion = 22)
+    val cmd =
+      cinteropCommand(
+        entry,
+        target = "linuxX64",
+        jdkMajorVersion = 22,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertFalse(
       cmd.args.any { it.startsWith("-J--") },
@@ -157,13 +188,21 @@ class CinteropTest {
   fun cinteropCommandAddsJvmFlagsAfterBinaryOnJdk23() {
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64", jdkMajorVersion = 23)
+    val cmd =
+      cinteropCommand(
+        entry,
+        target = "linuxX64",
+        jdkMajorVersion = 23,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(
       listOf(
         "cinterop",
         "-J--sun-misc-unsafe-memory-access=allow",
         "-J--enable-native-access=ALL-UNNAMED",
+        "-Xkonan-data-dir",
+        "/managed/konan data",
         "-target",
         "linux_x64",
         "-def",

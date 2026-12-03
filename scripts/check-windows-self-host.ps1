@@ -14,7 +14,6 @@ $client = (Resolve-Path -LiteralPath $ClientDirectory).Path
 $work = (New-Item -ItemType Directory -Path $WorkDirectory).FullName
 $env:HOME = Join-Path $work 'k'
 $env:JAVA_TOOL_OPTIONS = '"-Duser.home=' + $env:HOME + '"'
-$env:KONAN_DATA_DIR = Join-Path $work 'konan'
 $env:Path = "$(Resolve-Path -LiteralPath $RuntimeDllDirectory);$env:Path"
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 
@@ -44,6 +43,9 @@ try {
     $tests = Invoke-Kolt $kolt @('test') 'self-test.log'
     if ($tests -notmatch '\[ +PASSED +\] [1-9][0-9]+ tests\.' -or $tests -match 'falling back to subprocess') {
         throw 'Native self-tests did not complete through the compiler daemon'
+    }
+    if (Test-Path -LiteralPath (Join-Path $env:HOME '.konan')) {
+        throw 'Native self-build or self-tests created ~/.konan'
     }
 } finally {
     Pop-Location

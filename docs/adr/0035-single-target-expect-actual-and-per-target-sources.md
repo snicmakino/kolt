@@ -61,7 +61,7 @@ This replaces ADR 0023 §3 in three ways: the scalar and the tables now coexist 
 
 `effectiveSourceDirs(config) = [build].sources + [build.targets.<active>].sources`. A single pure function (`kolt.build.SourceSets`) is the only supplier of this list. The konanc free-source args, the JVM `CompileRequest.sources`, and the `newestMtime(...)` cache inputs all route through it.
 
-Because `newestMtime` only walks the dirs it is given, an excluded leaf's changes never enter the cache key (no spurious rebuild), and common / active-leaf changes always do. No `BuildState` field is added. The native daemon socket fingerprint is unchanged: it covers plugins and Kotlin version only, and sources reach konanc as per-invocation args the daemon passes through.
+Because `newestMtime` only walks the dirs it is given, an excluded leaf's changes never enter the cache key (no spurious rebuild), and common / active-leaf changes always do. No `BuildState` field is added. The native daemon has no reuse fingerprint: its socket is scoped by HOME, project hash, and effective compiler version, and sources and plugins reach konanc as per-invocation args the daemon passes through.
 
 ### §4 `-Xmulti-platform` is gated on the split, attached to the klib stage
 
@@ -107,5 +107,5 @@ The per-target table vocabulary is `sources` and `test_sources`. Per-target `dep
 - #460 — second consumer: `flock` is bridged via expect/actual (it binds under `platform.linux` on Linux but `platform.posix` on macOS), and a global `un` cinterop over `sys/un.h` supplies `sockaddr_un` because Konan ships no usable macOS binding for it. `un` is a single global cinterop, so §5's per-target-cinterop exclusion is unaffected.
 - ADR 0023 — §3 `[build.targets.X]` reservation; §3 is superseded here (noted in 0023's Related).
 - ADR 0007 — mtime build cache (inputs routed through `effectiveSourceDirs`).
-- ADR 0024 — native compiler daemon (fingerprint unchanged).
+- ADR 0024 — native compiler daemon (socket scope unchanged; arguments forwarded per invocation).
 - `.kiro/steering/kolt-target-model.md` — records the partial retraction.

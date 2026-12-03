@@ -8,6 +8,16 @@ class KoltPathsTest {
   private val executableSuffix = if (isWindowsHost) ".exe" else ""
 
   @Test
+  fun konanDataDirBelongsToTheSelectedToolchain() {
+    for ((home, version) in listOf("/home/alice" to "2.5.0", "/home/bob smith" to "2.3.20")) {
+      assertEquals(
+        "$home/.kolt/toolchains/konanc/$version/data",
+        KoltPaths(home).konanDataDir(version),
+      )
+    }
+  }
+
+  @Test
   fun cacheBaseConstructedFromHome() {
     val paths = KoltPaths("/home/user")
     assertEquals("/home/user/.kolt/cache", paths.cacheBase)

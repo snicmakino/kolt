@@ -47,6 +47,9 @@ The daemon loads `kotlin-native-compiler-embeddable.jar` via `URLClassLoader`, i
 
 `-Dkonan.home` is set at daemon JVM startup. `kotlin-native-compiler-embeddable.jar` is passed on the CLI (`--konanc-jar <path>`) and loaded via `URLClassLoader`; it is not linked into the daemon's own classpath.
 
+Every konanc request and cinterop invocation passes `-Xkonan-data-dir` pointing to `KoltPaths.konanDataDir(effectiveCompiler)`, or `~/.kolt/toolchains/konanc/<version>/data`; removing that toolchain also removes its data.
+The data directory is per-invocation state, and both it and the native daemon socket derive from the same HOME and effective compiler version, so no additional reuse fingerprint or launch-time data directory is needed (#563).
+
 Gradle KGP uses `MainKt.daemonMain()` instead of `K2Native.exec()`. The spike tested `exec()` directly across 100 invocations and confirmed stability. `daemonMain` is a thin wrapper; switching is a single-method change if needed.
 
 ### §3 Socket path and lifecycle

@@ -91,7 +91,6 @@ jobs:
           $workspace = (Get-Location).Path
           $archive = (Get-ChildItem -LiteralPath dist -File -Filter 'kolt-*-windows-x64.tar.gz').FullName
           $env:HOME = (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'k')).FullName
-          $env:KONAN_DATA_DIR = Join-Path $env:HOME 'konan'
           $env:JAVA_TOOL_OPTIONS = '"-Duser.home=' + $env:HOME + '"'
           ./install.ps1 -Archive $archive -NoPath
           $kolt = Join-Path $env:HOME '.local/bin/kolt.cmd'
@@ -109,6 +108,13 @@ jobs:
                 $output | Out-Host
                 if ($code -ne 0 -or ($output -join "`n") -match 'falling back to subprocess') {
                   throw "Packaged kolt $command failed for $fixture"
+                }
+                if ($fixture -eq 'windows-daemon' -and $command -eq 'build' -and
+                    ($output -join "`n") -notmatch 'starting native compiler daemon') {
+                  throw 'Packaged native build did not use the compiler daemon'
+                }
+                if (Test-Path -LiteralPath (Join-Path $env:HOME '.konan')) {
+                  throw "Packaged kolt $command created ~/.konan for $fixture"
                 }
               }
             } finally {

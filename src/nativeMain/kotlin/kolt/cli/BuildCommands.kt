@@ -860,6 +860,7 @@ private fun doNativeBuildInner(
       konancPath = managedKonancBin,
       klibs = klibs,
       profile = profile,
+      konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
     )
   ensureDirectoryRecursive(libraryCmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
     eprintError("could not create directory ${error.path}")
@@ -891,6 +892,7 @@ private fun doNativeBuildInner(
         konancPath = managedKonancBin,
         klibs = klibs,
         profile = profile,
+        konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
       )
     println("linking ${config.name} (native)...")
     runNativeLinkWithIcFallback(backend, linkCmd.args.drop(1)) {
@@ -1003,6 +1005,7 @@ private fun runCinterop(
         target = target,
         cinteropPath = managedCinteropBin,
         jdkMajorVersion = if (isWindowsHost) null else jdkMajorVersion,
+        konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
       )
     ensureDirectoryRecursive(cmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
       eprintError("could not create directory ${error.path}")
@@ -1536,6 +1539,7 @@ private fun doNativeTest(
       konancPath = managedKonancBin,
       klibs = klibs,
       profile = profile,
+      konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
     )
   ensureDirectoryRecursive(libraryCmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
     eprintError("could not create directory ${error.path}")
@@ -1555,6 +1559,7 @@ private fun doNativeTest(
       konancPath = managedKonancBin,
       klibs = klibs,
       profile = profile,
+      konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
     )
   println("linking tests (native)...")
   backend.compile(linkCmd.args.drop(1)).getOrElse { error ->

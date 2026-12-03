@@ -108,7 +108,7 @@ class TestLibraryNonRegressionTest {
     val base = testConfig(name = "mylib", target = "linuxX64")
     val libConfig = base.copy(kind = "lib", build = base.build.copy(main = null))
 
-    val cmd = nativeTestLibraryCommand(libConfig)
+    val cmd = nativeTestLibraryCommand(libConfig, konanDataDir = "/managed/konan data")
 
     assertFalse(
       cmd.args.contains("-e"),
@@ -135,7 +135,7 @@ class TestLibraryNonRegressionTest {
     val base = testConfig(name = "mylib", target = "linuxX64")
     val libConfig = base.copy(kind = "lib", build = base.build.copy(main = null))
 
-    val cmd = nativeTestLinkCommand(libConfig)
+    val cmd = nativeTestLinkCommand(libConfig, konanDataDir = "/managed/konan data")
 
     assertFalse(
       cmd.args.contains("-e"),
@@ -205,8 +205,8 @@ class TestLibraryNonRegressionTest {
     val base = testConfig(name = "myapp", target = "linuxX64")
     val appConfig = base.copy(kind = "app", build = base.build.copy(main = poisonFqn))
 
-    val library = nativeTestLibraryCommand(appConfig)
-    val link = nativeTestLinkCommand(appConfig)
+    val library = nativeTestLibraryCommand(appConfig, konanDataDir = "/managed/konan data")
+    val link = nativeTestLinkCommand(appConfig, konanDataDir = "/managed/konan data")
     val run = nativeTestRunCommand(appConfig)
 
     for ((label, args) in
