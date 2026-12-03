@@ -1,0 +1,25 @@
+diff --git a/kolt-jvm-compiler-daemon/ic/src/main/kotlin/kolt/daemon/ic/BtaIncrementalCompiler.kt b/kolt-jvm-compiler-daemon/ic/src/main/kotlin/kolt/daemon/ic/BtaIncrementalCompiler.kt
+index e349199..c882d8f 100644
+--- a/kolt-jvm-compiler-daemon/ic/src/main/kotlin/kolt/daemon/ic/BtaIncrementalCompiler.kt
++++ b/kolt-jvm-compiler-daemon/ic/src/main/kotlin/kolt/daemon/ic/BtaIncrementalCompiler.kt
+@@ -98,6 +98,9 @@ private constructor(
+ 
+   private val heldLocks: MutableMap<Path, HeldLock> = ConcurrentHashMap()
+ 
++  // EXPERIMENT (#561): one BuildSession for the daemon lifetime, never closed.
++  private val heldSession by lazy { toolchain.createBuildSession() }
++
+   override fun compile(request: IcRequest): Result<IcResponse, IcError> =
+     try {
+       executeCompile(request)
+@@ -285,9 +288,7 @@ private constructor(
+     val start = TimeSource.Monotonic.markNow()
+     val op = builder.build()
+     val compilationResult =
+-      toolchain.createBuildSession().use { session ->
+-        session.executeOperation(op, policy, diagnostics)
+-      }
++      heldSession.executeOperation(op, policy, diagnostics)
+     val wall = start.elapsedNow().toLong(DurationUnit.MILLISECONDS)
+ 
+     return when (compilationResult) {
