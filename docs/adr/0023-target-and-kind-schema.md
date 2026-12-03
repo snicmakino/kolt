@@ -8,7 +8,7 @@ date: 2026-04-19
 ## Summary
 
 - `kind` is introduced as a top-level `kolt.toml` field with values `"app"` (default) and `"lib"`. Default `"app"` keeps every existing config parse-compatible. `kind = "lib"` is reserved at schema level but rejected at build time until implemented (§1).
-- `target` inside `[build]` switches from the ambiguous `"native"` sentinel to explicit `KonanTarget` identifiers (`"jvm"`, `"linuxX64"`, `"linuxArm64"`, `"macosX64"`, `"macosArm64"`, `"mingwX64"`). `target = "native"` is a hard parse error with a migration hint (§2).
+- `target` inside `[build]` switches from the ambiguous `"native"` sentinel to explicit `KonanTarget` identifiers (`"jvm"`, `"linuxX64"`, `"linuxArm64"`, `"macosArm64"`, `"mingwX64"`). `target = "native"` is a hard parse error with a migration hint (§2).
 - `[build] target = "X"` (scalar) and `[build.targets.X]` tables are mutually exclusive. The multi-target form is reserved: exactly one `[build.targets.X]` table is accepted (de-sugared to the scalar form internally); two or more produce a "not yet implemented" error (§3).
 - Schema placement follows the axis hierarchy: `kind` is project identity (top-level), `target` is a build-axis knob (`[build]`), and per-target overrides live under `[build.targets.X]` (§4).
 - The `KonanTarget` vocabulary in `target` matches Gradle Module Metadata naming modulo the known `linuxX64` ↔ `linux_x64` casing difference, handled by a single mapping table in `NativeResolver` (§2).
@@ -49,8 +49,10 @@ When `kind = "lib"` is eventually implemented, `[build] main` will be rejected f
 ```toml
 [build]
 target = "jvm" | "linuxX64" | "linuxArm64"
-       | "macosX64" | "macosArm64" | "mingwX64"
+       | "macosArm64" | "mingwX64"
 ```
+
+`"macosX64"` was dropped once the bundled Kotlin reached 2.5.0, which removed the target. `[build] target`, `[build.targets.macosX64]`, and `--target macosX64` reject it with that reason rather than the generic invalid-target list (#559).
 
 The native vocabulary matches `KonanTarget.<n>.name`, which is also what Gradle Module Metadata uses (modulo the well-known `linuxX64` ↔ `linux_x64` casing — one mapping table inside `NativeResolver`).
 

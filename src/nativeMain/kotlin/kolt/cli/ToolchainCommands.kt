@@ -7,6 +7,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.config.*
 import kolt.infra.*
 import kolt.infra.output.eprintError
+import kolt.tool.checkKonancHost
 import kolt.tool.installJdkToolchain
 import kolt.tool.installKonancToolchain
 import kolt.tool.installKotlincToolchain
@@ -48,6 +49,12 @@ private fun doToolchainInstall(): Result<Unit, Int> {
       eprintError("$it")
       return Err(EXIT_CONFIG_ERROR)
     }
+  if (config.build.target in NATIVE_TARGETS) {
+    checkKonancHost().getOrElse {
+      eprintError(it.message)
+      return Err(EXIT_BUILD_ERROR)
+    }
+  }
   installKotlincToolchain(config.kotlin.effectiveCompiler, paths).getOrElse {
     eprintError("${it.message}")
     return Err(EXIT_BUILD_ERROR)

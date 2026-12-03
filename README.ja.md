@@ -44,7 +44,7 @@ installer は **linux-x64**・**linux-arm64**・**macos-arm64** に対応し、�
 - **macos-arm64** (Apple Silicon) — フル対応。
 - **linux-arm64** — JVM のみ。JetBrains が linux-aarch64 向けの Kotlin/Native コンパイラ (`konanc`) を配布していないため、linux-arm64 ホスト上では native target (`linuxArm64` 等) をコンパイルできません。`[build] target = "jvm"` のプロジェクトは build / test / run とも通常どおり動作します。配布される arm64 バイナリ自体は x64 上でクロスコンパイルしています。
 
-macOS x64 (Intel) は [#82](https://github.com/snicmakino/kolt/issues/82) で track 中。それ以外の platform は [ソースからビルド](#ソースからビルド) を参照。
+macOS x64 (Intel) には対応しません。Kotlin 2.5.0 で `macosX64` target が削除され、Intel Mac 向けの Kotlin/Native コンパイラも配布されていません。それ以外の platform は [ソースからビルド](#ソースからビルド) を参照。
 
 ## クイックスタート
 
@@ -153,7 +153,7 @@ url = "https://jitpack.io"
 | `[kotlin] version` | Kotlin 言語／API バージョン（`compiler` 未指定時はコンパイラバージョンも兼ねる） | （必須） |
 | `[kotlin] compiler` | `version` と独立して kotlinc / daemon のバージョンを固定（`>= version` 必須） | `version` |
 | `[kotlin.plugins]` | コンパイラプラグイン（`serialization`、`allopen`、`noarg`） | `{}` |
-| `[build] target` | `"jvm"` または KonanTarget（`"linuxX64"`, `"linuxArm64"`, `"macosX64"`, `"macosArm64"`, `"mingwX64"`） | （必須） |
+| `[build] target` | `"jvm"` または KonanTarget（`"linuxX64"`, `"linuxArm64"`, `"macosArm64"`, `"mingwX64"`） | （必須） |
 | `[build] jvm_target` | JVM バイトコードターゲット | `"25"` |
 | `[build] jdk` | daemon/runtime 用の JDK バージョン | （ホスト JDK） |
 | `[build] main` | エントリポイント関数の FQN（例：`"main"` または `"com.example.main"`） | （必須） |
@@ -355,10 +355,6 @@ kolt toolchain install   # kolt.toml で指定された kotlinc バージョン�
 ツールチェインは `~/.kolt/toolchains/kotlinc/{version}/` に保存されます。管理対象のツールチェインが利用可能な場合は自動的に使用され、なければ PATH 上のシステム `kotlinc` にフォールバックします。
 
 ### 未対応の機能
-
-v1.0 で対応予定：
-
-- macOS x64 (Intel) ターゲット
 
 v1.0 以降で対応予定：
 

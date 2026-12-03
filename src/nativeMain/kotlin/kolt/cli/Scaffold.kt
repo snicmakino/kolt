@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.DEFAULT_SCAFFOLD_TARGET
+import kolt.config.REMOVED_TARGETS
 import kolt.config.ScaffoldKind
 import kolt.config.VALID_TARGETS
 import kolt.config.generateGitignore
@@ -121,6 +122,9 @@ private fun readFlagValue(
 }
 
 private fun mergeTarget(current: String?, value: String): Result<String, String> {
+  REMOVED_TARGETS[value]?.let {
+    return Err("invalid target '$value': $it")
+  }
   if (value !in VALID_TARGETS) {
     return Err("invalid target '$value' (valid: ${VALID_TARGETS.joinToString(", ")})")
   }

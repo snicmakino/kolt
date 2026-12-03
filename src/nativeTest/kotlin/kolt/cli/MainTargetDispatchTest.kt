@@ -88,6 +88,17 @@ class MainTargetDispatchTest {
   }
 
   @Test
+  fun macosX64OverrideRendersKotlin250Removal() {
+    val err =
+      extractTargetFlagFromSubcommand(listOf("build", "--target", "macosX64")).getError()
+        ?: error("expected Err for --target macosX64")
+    val rendered = renderTargetFlagError(err)
+    val text = rendered.headline + " " + (rendered.hint ?: "")
+    assertTrue("macosX64" in text, "missing target in: $text")
+    assertTrue("Kotlin 2.5.0" in text, "missing removal reason in: $text")
+  }
+
+  @Test
   fun extractTargetReportsMissingValueError() {
     val err = extractTargetFlagFromSubcommand(listOf("build", "--target")).getError()
     assertTrue(err is TargetFlagError.MissingValue, "got $err")

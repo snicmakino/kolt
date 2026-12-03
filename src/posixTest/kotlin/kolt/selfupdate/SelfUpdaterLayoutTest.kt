@@ -315,8 +315,10 @@ class SelfUpdaterLayoutTest {
   }
 
   @Test
-  fun ensureSupportedPlatformReturnsMacosX64ForDarwinX86_64() {
-    val ok = updater(tempHome(), uname = { "Darwin" to "x86_64" }).ensureSupportedPlatform()
-    assertEquals("macos-x64", ok.get(), "Darwin/x86_64 must return macos-x64 platform")
+  fun ensureSupportedPlatformRejectsIntelMac() {
+    val err =
+      updater(tempHome(), uname = { "Darwin" to "x86_64" }).ensureSupportedPlatform().getError()
+        ?: fail("expected Platform error on Darwin/x86_64")
+    assertIs<SelfUpdateError.Platform>(err)
   }
 }

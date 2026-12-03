@@ -234,7 +234,7 @@ class ConfigTest {
 
   @Test
   fun parseConfigAcceptsAllKonanTargets() {
-    for (target in listOf("linuxX64", "linuxArm64", "macosX64", "macosArm64", "mingwX64")) {
+    for (target in listOf("linuxX64", "linuxArm64", "macosArm64", "mingwX64")) {
       val toml =
         """
                 name = "my-app"
@@ -462,6 +462,59 @@ class ConfigTest {
     assertNull(result.get())
     val error = assertIs<ConfigError.ParseFailed>(result.getError())
     assertTrue(error.message.contains("wasm"), "missing 'wasm' in: ${error.message}")
+  }
+
+  @Test
+  fun macosX64TargetIsRejectedNamingKotlin250Removal() {
+    val toml =
+      """
+            name = "my-app"
+            version = "0.1.0"
+
+            [kotlin]
+            version = "2.5.0"
+
+            [build]
+            target = "macosX64"
+            main = "com.example.main"
+            sources = ["src"]
+        """
+        .trimIndent()
+
+    val error = assertIs<ConfigError.ParseFailed>(parseConfig(toml).getError())
+    assertTrue(error.message.contains("macosX64"), "missing target in: ${error.message}")
+    assertTrue(
+      error.message.contains("Kotlin 2.5.0"),
+      "missing removal reason in: ${error.message}",
+    )
+  }
+
+  @Test
+  fun macosX64TargetTableKeyIsRejectedNamingKotlin250Removal() {
+    val toml =
+      """
+            name = "my-app"
+            version = "0.1.0"
+
+            [kotlin]
+            version = "2.5.0"
+
+            [build]
+            target = "linuxX64"
+            main = "com.example.main"
+            sources = ["src/commonMain/kotlin"]
+
+            [build.targets.macosX64]
+            sources = ["src/macosX64Main/kotlin"]
+        """
+        .trimIndent()
+
+    val error = assertIs<ConfigError.ParseFailed>(parseConfig(toml).getError())
+    assertTrue(error.message.contains("[build.targets]"), "missing key path in: ${error.message}")
+    assertTrue(
+      error.message.contains("Kotlin 2.5.0"),
+      "missing removal reason in: ${error.message}",
+    )
   }
 
   @Test
@@ -1309,7 +1362,6 @@ class ConfigTest {
   fun konanTargetGradleNameMapsAllKonanTargets() {
     assertEquals("linux_x64", konanTargetGradleName("linuxX64"))
     assertEquals("linux_arm64", konanTargetGradleName("linuxArm64"))
-    assertEquals("macos_x64", konanTargetGradleName("macosX64"))
     assertEquals("macos_arm64", konanTargetGradleName("macosArm64"))
     assertEquals("mingw_x64", konanTargetGradleName("mingwX64"))
   }

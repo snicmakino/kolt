@@ -404,6 +404,9 @@ internal fun resolveKonancPath(version: String, paths: KoltPaths): String? {
 }
 
 internal fun ensureKonancBin(version: String, paths: KoltPaths): Result<String, ToolchainError> {
+  checkKonancHost().getOrElse {
+    return Err(it)
+  }
   resolveKonancPath(version, paths)?.let {
     return Ok(it)
   }

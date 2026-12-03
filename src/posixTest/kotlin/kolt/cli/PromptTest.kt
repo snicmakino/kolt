@@ -134,21 +134,6 @@ class PromptTest {
   }
 
   @Test
-  fun ttyTargetPromptShowsDeprecatedSuffixOnMacosX64() {
-    val io = FakeScaffoldIO(tty = true, inputs = listOf("", ""))
-
-    doInit(listOf("myapp", "--lib"), io, ColorPolicy.Never).getOrElse {
-      error("doInit failed: exit=$it")
-    }
-
-    val joined = io.outputs.joinToString("\n")
-    assertTrue(
-      joined.contains("  6) macosX64 (deprecated)"),
-      "expected '6) macosX64 (deprecated)' line: $joined",
-    )
-  }
-
-  @Test
   fun ttyKindPromptAcceptsNumericInput() {
     val io = FakeScaffoldIO(tty = true, inputs = listOf("2", "", ""))
 
@@ -161,8 +146,8 @@ class PromptTest {
   @Test
   fun ttyTargetPromptAcceptsNumericInput() {
     // Targets ordering: 1) jvm, 2) linuxX64, 3) macosArm64, 4) mingwX64,
-    // 5) linuxArm64, 6) macosX64 (deprecated). --lib pins kind so only the
-    // target + group prompts fire here.
+    // 5) linuxArm64. --lib pins kind so only the target + group prompts fire
+    // here.
     val io = FakeScaffoldIO(tty = true, inputs = listOf("3", ""))
 
     doInit(listOf("myapp", "--lib"), io, ColorPolicy.Never).getOrElse {
@@ -409,7 +394,7 @@ class PromptTest {
   }
 
   @Test
-  fun ttyPresetThreeShowsNativeSubPromptWithFiveOptions() {
+  fun ttyPresetThreeShowsNativeSubPromptWithFourOptions() {
     // Preset 3 = native app. Inputs: preset=3, native target=blank, group=blank.
     val io = FakeScaffoldIO(tty = true, inputs = listOf("3", "", ""))
 
@@ -421,10 +406,8 @@ class PromptTest {
     assertTrue(joined.contains("  2) macosArm64"), "missing 2) macosArm64 line: $joined")
     assertTrue(joined.contains("  3) mingwX64"), "missing 3) mingwX64 line: $joined")
     assertTrue(joined.contains("  4) linuxArm64"), "missing 4) linuxArm64 line: $joined")
-    assertTrue(
-      joined.contains("  5) macosX64 (deprecated)"),
-      "missing 5) macosX64 (deprecated) line: $joined",
-    )
+    assertFalse(joined.contains("  5)"), "native sub-prompt must stop at 4 options: $joined")
+    assertFalse(joined.contains("macosX64"), "macosX64 must not be offered: $joined")
   }
 
   @Test
@@ -479,7 +462,7 @@ class PromptTest {
 
   @Test
   fun ttyNativeSubPromptNumericTwoSelectsMacosArm64() {
-    // Native target ordering: 1) linuxX64, 2) macosArm64, 3) mingwX64, 4) linuxArm64, 5) macosX64.
+    // Native target ordering: 1) linuxX64, 2) macosArm64, 3) mingwX64, 4) linuxArm64.
     val io = FakeScaffoldIO(tty = true, inputs = listOf("3", "2", ""))
 
     doInit(listOf("myapp"), io, ColorPolicy.Never).getOrElse { error("doInit failed: exit=$it") }
@@ -488,19 +471,6 @@ class PromptTest {
     assertTrue(
       toml.contains("target = \"macosArm64\""),
       "numeric '2' on native sub-prompt must select macosArm64: $toml",
-    )
-  }
-
-  @Test
-  fun ttyNativeSubPromptShowsDeprecatedSuffixOnMacosX64() {
-    val io = FakeScaffoldIO(tty = true, inputs = listOf("3", "", ""))
-
-    doInit(listOf("myapp"), io, ColorPolicy.Never).getOrElse { error("doInit failed: exit=$it") }
-
-    val joined = io.outputs.joinToString("\n")
-    assertTrue(
-      joined.contains("  5) macosX64 (deprecated)"),
-      "expected '5) macosX64 (deprecated)' in native sub-prompt: $joined",
     )
   }
 

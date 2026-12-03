@@ -30,11 +30,8 @@ class HostTargetTest {
   }
 
   @Test
-  fun mapsMacosX86_64ToMacosX64() {
-    val target = mapHostTargetPure("macos", "x86_64")
-
-    assertEquals("macosX64", target)
-    assertTrue(target in NATIVE_TARGETS)
+  fun intelMacHasNoHostTarget() {
+    assertNull(mapHostTargetPure("macos", "x86_64"))
   }
 
   @Test

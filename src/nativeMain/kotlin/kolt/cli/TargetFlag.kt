@@ -3,12 +3,16 @@ package kolt.cli
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getError
 import kolt.config.NATIVE_TARGETS
+import kolt.config.REMOVED_TARGETS
 
 internal data class TargetFlagResult(val targetOverride: String?, val remainingArgs: List<String>)
 
 internal sealed class TargetFlagError {
   data class UnknownTarget(val value: String, val accepted: List<String>) : TargetFlagError()
+
+  data class RemovedTarget(val value: String, val reason: String) : TargetFlagError()
 
   data object MissingValue : TargetFlagError()
 
@@ -33,8 +37,8 @@ internal fun parseTargetFlag(args: List<String>): Result<TargetFlagResult, Targe
           return Err(TargetFlagError.MissingValue)
         }
         val merged = mergeOverride(override, next) ?: return duplicate(override!!, next)
-        if (merged !in ACCEPTED_TARGETS) {
-          return Err(TargetFlagError.UnknownTarget(merged, ACCEPTED_TARGETS))
+        validateTargetValue(merged).getError()?.let {
+          return Err(it)
         }
         override = merged
         i += 2
@@ -44,8 +48,8 @@ internal fun parseTargetFlag(args: List<String>): Result<TargetFlagResult, Targe
         val value = arg.removePrefix("--target=")
         if (value.isEmpty()) return Err(TargetFlagError.MissingValue)
         val merged = mergeOverride(override, value) ?: return duplicate(override!!, value)
-        if (merged !in ACCEPTED_TARGETS) {
-          return Err(TargetFlagError.UnknownTarget(merged, ACCEPTED_TARGETS))
+        validateTargetValue(merged).getError()?.let {
+          return Err(it)
         }
         override = merged
         i += 1
@@ -56,6 +60,14 @@ internal fun parseTargetFlag(args: List<String>): Result<TargetFlagResult, Targe
     i += 1
   }
   return Ok(TargetFlagResult(targetOverride = override, remainingArgs = remaining))
+}
+
+private fun validateTargetValue(value: String): Result<Unit, TargetFlagError> {
+  REMOVED_TARGETS[value]?.let {
+    return Err(TargetFlagError.RemovedTarget(value, it))
+  }
+  if (value !in ACCEPTED_TARGETS) return Err(TargetFlagError.UnknownTarget(value, ACCEPTED_TARGETS))
+  return Ok(Unit)
 }
 
 // Returns the new value when no override is set yet, or null when a previous

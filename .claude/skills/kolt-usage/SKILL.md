@@ -30,7 +30,7 @@ kolt init                # scaffolds into the current directory
 | Flag | Meaning |
 |------|---------|
 | `--app` (default) / `--lib` | Project kind. App scaffolds `src/Main.kt` with `fun main()`; lib scaffolds `src/Lib.kt` with `fun greet()` and omits `[build] main`. |
-| `--target <jvm\|linuxX64\|linuxArm64\|macosX64\|macosArm64\|mingwX64>` | Build target (default `jvm`). Non-jvm targets omit `jvm_target`. |
+| `--target <jvm\|linuxX64\|linuxArm64\|macosArm64\|mingwX64>` | Build target (default `jvm`). Non-jvm targets omit `jvm_target`. |
 | `--group <com.example>` | Nest sources under `<group>/<name>/` and add matching `package` declarations. App's `main` becomes the FQN (`com.example.myapp.main`). |
 
 Both `--target VALUE` and `--target=VALUE` (and the same for `--group`) are accepted. Repeating a flag with the same value is fine; conflicting values error out.
@@ -86,7 +86,7 @@ kolt --version              Show version
 | `--watch` | Watch source files and re-run on change (build/test/run). Not supported for `check` — use an LSP for editor type-check feedback. |
 | `--no-daemon` | Skip the warm compiler daemon for this invocation. Always available, even on Kotlin versions outside the daemon's supported range (ADR 0022). |
 | `--release` | Build under the release profile. Native: enables `-opt`, omits `-g`, writes artifacts to `build/release/`. JVM: declared no-op; the artifact still moves to `build/release/<name>.jar`. Debug remains the default. |
-| `--target <name>` | Override the effective target for one invocation. Accepts `jvm`, `linuxX64`, `linuxArm64`, `macosX64`, `macosArm64`, `mingwX64`. Honored on `kolt build` and `kolt test`; silently ignored on `kolt run` / `check` / `publish` / `fmt`. See **Target Selection** below. |
+| `--target <name>` | Override the effective target for one invocation. Accepts `jvm`, `linuxX64`, `linuxArm64`, `macosArm64`, `mingwX64`. Honored on `kolt build` and `kolt test`; silently ignored on `kolt run` / `check` / `publish` / `fmt`. See **Target Selection** below. |
 | `-D<key>=<value>` | JVM system property for `kolt test` / `kolt run` (JVM target only). Overlays declared `[test.sys_props]` / `[run.sys_props]`; same-key collisions drop the toml entry. CLI values are literal-only. |
 
 ### Target Selection
@@ -226,7 +226,7 @@ package = "libcurl"
 | `[kotlin] version` | Kotlin language/API version (and the default compiler version) | (required) |
 | `[kotlin] compiler` | Override kotlinc/daemon version independently of `version`. Must be `>= version`. | `version` |
 | `[kotlin.plugins]` | Compiler plugins (`serialization`, `allopen`, `noarg`) | `{}` |
-| `[build] target` | `"jvm"` or a KonanTarget (`"linuxX64"`, `"linuxArm64"`, `"macosX64"`, `"macosArm64"`, `"mingwX64"`) | (required) |
+| `[build] target` | `"jvm"` or a KonanTarget (`"linuxX64"`, `"linuxArm64"`, `"macosArm64"`, `"mingwX64"`) | (required) |
 | `[build] jvm_target` | JVM bytecode target | `"25"` |
 | `[build] jdk` | JDK version pin for daemon/runtime | (host JDK) |
 | `[build] main` | Entry point function FQN (e.g. `"main"` or `"com.example.main"`) | (required) |

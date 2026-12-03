@@ -48,7 +48,7 @@ platform_detect() {
             echo "macos-arm64"
             ;;
         Darwin/x86_64|Darwin/amd64)
-            echo "macOS x64 (Intel) support is tracked in #82, not yet released" >&2
+            echo "macOS x64 (Intel) is not supported: Kotlin 2.5.0 ships no Kotlin/Native compiler for Intel Macs" >&2
             exit 1
             ;;
         *)

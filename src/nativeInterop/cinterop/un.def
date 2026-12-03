@@ -5,5 +5,4 @@ headers = un_compat.h
 compilerOpts.linux_x64 = -Isrc/nativeInterop/cinterop -I/usr/include -I/usr/include/x86_64-linux-gnu
 compilerOpts.linux_arm64 = -Isrc/nativeInterop/cinterop -I/usr/include -I/usr/include/aarch64-linux-gnu
 compilerOpts.macos_arm64 = -Isrc/nativeInterop/cinterop
-compilerOpts.macos_x64 = -Isrc/nativeInterop/cinterop
 compilerOpts.mingw_x64 = -Isrc/nativeInterop/cinterop
