@@ -217,7 +217,17 @@ url = "https://repo1.maven.org/maven2"
 url = "https://jitpack.io"
 ```
 
-Repositories are tried in declaration order. When omitted, Maven Central is used.
+Repositories are tried in declaration order. When omitted, Maven Central is used. kolt moves on to the next repository when one answers 404, still answers 429, 502, 503 or 504 after kolt's own retries, or cannot be reached. 401 and 403 stop the resolve instead, so a credential problem is never hidden behind another repository.
+
+Maven Central rate-limits per IP, which shared CI runners and corporate NAT can hit. To fall back to a Central mirror, list it after Central:
+
+```toml
+[repositories.central]
+url = "https://repo1.maven.org/maven2"
+
+[repositories.mirror]
+url = "https://maven-central.storage-download.googleapis.com/maven2"
+```
 
 ### Compiler Plugins
 

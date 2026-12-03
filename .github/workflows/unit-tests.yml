@@ -22,8 +22,12 @@ on:
     branches: [main]
   pull_request:
 
+# Cancel superseded runs on the same PR. Each push to main gets its own
+# group: a shared group would cancel (or, without cancel-in-progress,
+# replace while pending) an earlier merge's run, so that commit never gets
+# a result or saves its caches (#579).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -64,15 +68,27 @@ jobs:
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
-      # kolt downloads its own kotlinc / konanc / JDK into ~/.kolt on first
-      # run. Cache keyed on the Kotlin version from kolt.toml.
-      - name: Cache kolt toolchains
+      # Every job that resolves a different dependency set has its own key: an
+      # exact hit is never re-saved, so a shared key leaves whichever job did
+      # not save first downloading its difference on every run (#580). The
+      # key hashes every kolt.toml / kolt.lock, the sources that pin the
+      # bootstrap JDK, the JUnit / ktfmt tools and Dokka, and the bootstrap
+      # tag where one builds. ~/.kolt/daemon stays out: restoring daemon IC
+      # state without the matching build/ shipped an empty daemon jar in
+      # v0.22.0.
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-linuxX64-test-${{ env.KOLT_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-${{ runner.os }}-
+            kolt-linuxX64-test-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt.kexe
         env:
@@ -88,16 +104,13 @@ jobs:
             -C "$BOOTSTRAP_DIR" --strip-components=1
           "$BOOTSTRAP_KOLT" --version
 
-      # `--ktest_logger=SILENT` collapses the per-test GTEST output (~2k
-      # lines for the full suite) down to a summary; failure stack traces
-      # still surface on stderr. The `::group::` markers fold the step
-      # output in the GHA UI by default.
+      - name: Check ktest.sh
+        run: test/ktest_test.sh
+
+      # scripts/ktest.sh folds the GTest output, names failed and unfinished
+      # tests outside the fold, and kills a run that hangs (#578).
       - name: Run kolt test
-        run: |
-          set -euo pipefail
-          echo "::group::kolt test"
-          "$BOOTSTRAP_KOLT" test -- --ktest_logger=SILENT
-          echo "::endgroup::"
+        run: scripts/ktest.sh kolt-test 600 "$BOOTSTRAP_KOLT" test
 
       # The self-update suite is libcurl/loopback-free (#444); the one real
       # libcurl GET+decode check lives in GithubReleasesClientWireIT,
@@ -108,12 +121,9 @@ jobs:
       # `kolt test` short-circuits via the up-to-date cache and never runs it.
       - name: Run isolated self-update wire test
         run: |
-          set -euo pipefail
-          echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
-            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_SELFUPDATE_WIRE_IT=1 scripts/ktest.sh selfupdate-wire-it 300 \
+            build/debug/linuxX64/kolt-test.kexe \
+            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*'
 
       # The publish suite's real libcurl PUT checks (UploaderWireIT and the
       # end-to-end PublishWireIT, #21) are env-gated (KOLT_PUBLISH_WIRE_IT) so
@@ -123,12 +133,9 @@ jobs:
       # test. Neither selected class forks.
       - name: Run isolated publish wire tests
         run: |
-          set -euo pipefail
-          echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
-            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_PUBLISH_WIRE_IT=1 scripts/ktest.sh publish-wire-it 300 \
+            build/debug/linuxX64/kolt-test.kexe \
+            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*'
 
       # The Dokka javadoc wire test resolves the real Dokka toolchain from Maven
       # Central (libcurl download) AND forks a JVM to run Dokka, in one process.
@@ -137,12 +144,9 @@ jobs:
       # must run alone in its own process via --ktest_filter.
       - name: Run isolated Dokka javadoc wire test
         run: |
-          set -euo pipefail
-          echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
-            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_DOKKA_WIRE_IT=1 scripts/ktest.sh dokka-wire-it 300 \
+            build/debug/linuxX64/kolt-test.kexe \
+            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*'
 
       # Early-detection guard: build the JVM daemon project standalone with
       # the bootstrap kolt and assert the thin jar materializes. self-host-
@@ -209,6 +213,10 @@ jobs:
             echo "no daemon log files found under $dir"
           fi
 
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
   linuxArm64-test:
     name: linuxArm64Test
     # JVM-path smoke only. JetBrains ships no kotlin-native-prebuilt-linux-
@@ -244,13 +252,20 @@ jobs:
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
-      - name: Cache kolt toolchains
+      # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-arm64-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-linuxArm64-test-${{ vars.KOLT_ARM64_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-arm64-${{ runner.os }}-
+            kolt-linuxArm64-test-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt (arm64)
         env:
@@ -314,6 +329,10 @@ jobs:
             echo "no daemon log files found under $dir"
           fi
 
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
   macosArm64-test:
     name: macosArm64Test
     # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
@@ -357,13 +376,20 @@ jobs:
           test -f /opt/homebrew/opt/curl/include/curl/curl.h
           test -f /opt/homebrew/opt/libarchive/include/archive.h
 
-      - name: Cache kolt toolchains
+      # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-macosArm64-test-${{ vars.KOLT_MACOS_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-macos-${{ runner.os }}-
+            kolt-macosArm64-test-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt (macos)
         env:
@@ -389,42 +415,34 @@ jobs:
       # cinterop gate's signal — the gate fires regardless via `if: always()`.
       - name: Run kolt test
         continue-on-error: true
-        run: |
-          set -euo pipefail
-          echo "::group::kolt test"
-          "$MACOS_BOOTSTRAP_KOLT" test \
-            > >(tee kolt-test.stdout) \
-            2> >(tee kolt-test.stderr >&2) \
-            -- --ktest_logger=SILENT
-          echo "::endgroup::"
+        run: scripts/ktest.sh kolt-test 600 "$MACOS_BOOTSTRAP_KOLT" test
 
       # Phase 2 observability gate (#494 / Req 8.1, 8.2, 8.3). Asserts that
-      # cinterop ran for all three klibs (libcurl / libarchive / un — the
-      # "generating cinterop klib for X" message is on stdout), no
-      # curl/curl.h or archive.h not-found regression returned (stderr),
-      # and the kolt-test host-default switch notice was emitted (stderr).
+      # cinterop ran for all three klibs (libcurl / libarchive / un), no
+      # curl/curl.h or archive.h not-found regression returned, and the
+      # kolt-test host-default switch notice was emitted. ktest.sh writes
+      # stdout and stderr to one log.
       # `if: always()` so the gate fires even when an earlier step failed.
       - name: Assert macos cinterop gate (#494 Req 8)
         if: always()
         run: |
           set -euo pipefail
-          for f in kolt-test.stdout kolt-test.stderr; do
-            test -f "$f" || {
-              echo "::error::$f not captured — earlier step skipped" >&2
-              exit 1
-            }
-          done
-          if grep -E '(curl/curl\.h|archive\.h).*file not found' kolt-test.stderr; then
+          log=ktest-logs/kolt-test.log
+          test -f "$log" || {
+            echo "::error::$log not captured — earlier step skipped" >&2
+            exit 1
+          }
+          if grep -E '(curl/curl\.h|archive\.h).*file not found' "$log"; then
             echo "::error::#494 regression: cinterop header not found on macos" >&2
             exit 1
           fi
           for klib in libcurl libarchive un; do
-            grep -q "generating cinterop klib for $klib" kolt-test.stdout || {
+            grep -q "generating cinterop klib for $klib" "$log" || {
               echo "::error::cinterop did not generate $klib klib — Phase 2 effective target may have regressed" >&2
               exit 1
             }
           done
-          grep -q 'using host target' kolt-test.stderr || {
+          grep -q 'using host target' "$log" || {
             echo "::error::host-default switch notice missing — kolt test default may have regressed (Req 5.1)" >&2
             exit 1
           }
@@ -432,30 +450,21 @@ jobs:
 
       - name: Run isolated self-update wire test
         run: |
-          set -euo pipefail
-          echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_SELFUPDATE_WIRE_IT=1 scripts/ktest.sh selfupdate-wire-it 300 \
+            build/debug/macosArm64/kolt-test.kexe \
+            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*'
 
       - name: Run isolated publish wire tests
         run: |
-          set -euo pipefail
-          echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_PUBLISH_WIRE_IT=1 scripts/ktest.sh publish-wire-it 300 \
+            build/debug/macosArm64/kolt-test.kexe \
+            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*'
 
       - name: Run isolated Dokka javadoc wire test
         run: |
-          set -euo pipefail
-          echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_DOKKA_WIRE_IT=1 scripts/ktest.sh dokka-wire-it 300 \
+            build/debug/macosArm64/kolt-test.kexe \
+            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*'
 
       # Daemon-path canary, mirroring the arm64 job. The JVM daemon itself is
       # arch-independent, but spawnDetached's fork/exec + fd-redirect path is
@@ -481,6 +490,46 @@ jobs:
             exit 1
           fi
           echo "Canary OK: daemon engaged"
+
+      # The macOS self-host build runs in this job rather than its own so a PR
+      # asks for one macOS runner, not two; unacquired macOS runners failed
+      # whole runs (#577). `kolt build` does NOT apply the kolt-test
+      # host-default (Req 3.4 / 6.2 — [build] target is the release-artifact
+      # contract), so --target macosArm64 is explicit. The cinterop klibs
+      # already exist from `kolt test` above, which is where the
+      # klib-generation gate runs; here only the header not-found regression
+      # is checked.
+      #
+      # On macos the native daemon currently always falls back to
+      # subprocess: readSelfExe is Linux-only (`/proc/self/exe`), so the
+      # daemon-jar resolver gets selfExe = null and returns NotFound. The
+      # daemon engagement checks are warning-only until a darwin actual lands.
+      - name: Self-host build (kolt builds itself from kolt.toml)
+        run: |
+          set -euo pipefail
+          "$MACOS_BOOTSTRAP_KOLT" build --target macosArm64 \
+            2> >(tee kolt-self-host-build.stderr >&2)
+          if grep -E '(curl/curl\.h|archive\.h).*file not found' kolt-self-host-build.stderr; then
+            echo "::error::#494 regression: cinterop header not found on macos" >&2
+            exit 1
+          fi
+          if ! grep -q 'starting native compiler daemon' kolt-self-host-build.stderr; then
+            echo "::warning::bootstrap kolt did not reach the native daemon spawn path on macos"
+          fi
+          if grep -q 'falling back to subprocess' kolt-self-host-build.stderr; then
+            echo "::warning::native daemon fell back to subprocess on macos — readSelfExe is Linux-only, tracked separately"
+          fi
+
+      - name: Verify self-hosted binary
+        run: |
+          set -euo pipefail
+          version=$(./build/debug/macosArm64/kolt.kexe --version)
+          echo "$version"
+          echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'
+
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
 
   mingwX64-cinterop:
     name: mingwX64 cinterop
@@ -540,13 +589,28 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
+      # Own key and cache scope: see the note on the linuxX64-test job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-mingwX64-cross-build-${{ env.KOLT_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
+          restore-keys: |
+            kolt-mingwX64-cross-build-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
+
       - name: Build the Windows CLI and compiler daemons
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p "$BOOTSTRAP_DIR"
-          gh release download v0.27.0 --repo snicmakino/kolt \
+          gh release download "$KOLT_BOOTSTRAP_TAG" --repo snicmakino/kolt \
             --pattern 'kolt-*-linux-x64.tar.gz*' --dir "$BOOTSTRAP_DIR"
           (cd "$BOOTSTRAP_DIR" && sha256sum -c kolt-*-linux-x64.tar.gz.sha256)
           tar -xzf "$BOOTSTRAP_DIR"/kolt-*-linux-x64.tar.gz -C "$BOOTSTRAP_DIR" --strip-components=1
@@ -571,6 +635,10 @@ jobs:
           name: mingw64-client
           path: build/windows-client
           if-no-files-found: error
+
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
 
   mingwX64-daemon-smoke:
     name: mingwX64 daemon smoke

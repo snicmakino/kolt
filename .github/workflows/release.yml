@@ -342,6 +342,21 @@ jobs:
       - name: Install cinterop libraries
         run: brew install curl libarchive
 
+      # A cold resolve from Maven Central on every release invites timeouts
+      # and 429s. A tag run can only restore caches saved on main, so the
+      # pre-release dry run (`--ref main`) is what seeds this. `~/.kolt/daemon`
+      # is left out on purpose: restoring daemon IC state without the matching
+      # `build/` shipped an empty daemon jar in v0.22.0.
+      - name: Cache Maven artifacts and toolchains
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+          key: kolt-release-macos-${{ hashFiles('kolt.toml', 'kolt-*-compiler-daemon/kolt.toml', 'kolt-*-compiler-daemon/kolt.lock') }}
+          restore-keys: |
+            kolt-release-macos-
+
       - name: Download linux-x64 dist
         uses: actions/download-artifact@v4
         with:

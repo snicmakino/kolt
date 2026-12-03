@@ -10,6 +10,7 @@ import kolt.config.Repository
 import kolt.config.toHeaders
 import kolt.config.toStateProjection
 import kolt.infra.DownloadError
+import kolt.infra.TRANSIENT_HTTP_STATUSES
 import kolt.infra.redactUrlUserinfo
 
 fun resolveTransitive(
@@ -80,13 +81,15 @@ internal fun resolveSourcesPath(
   return if (error == null) sourcesCachePath else null
 }
 
-// Falls back to next repo only on 404; 401/403 short-circuits to AuthFailed
-// so a misconfigured private repo never falls through to a public mirror
-// (Req 6.1, 6.2, 6.4). Any other non-2xx stops the loop and surfaces with
-// the attempts list. Each attempt records the repository name + URL we
-// tried so the resolver can dump per-repo status (#355). Empty repos
-// surfaces as `NoRepositoriesConfigured` so the user gets a config-fix
-// hint instead of a "tried nothing" misread.
+// Falls through to the next repo on 404, on a status the downloader already
+// retried (429 / 502 / 503 / 504) and on a connection failure: another host
+// can serve the file, and each repository only ever receives its own
+// credentials. 401/403 short-circuits to AuthFailed so a misconfigured
+// private repo never falls through to a public mirror (Req 6.1, 6.2, 6.4).
+// Any other status and a local write failure stop the loop. Each attempt
+// records the repository name + URL so the resolver can dump per-repo
+// status (#355). Empty repos surfaces as `NoRepositoriesConfigured` so the
+// user gets a config-fix hint instead of a "tried nothing" misread.
 internal fun downloadFromRepositories(
   repos: List<Repository>,
   destPath: String,
@@ -100,32 +103,35 @@ internal fun downloadFromRepositories(
     val repo = repos[i]
     val url = urlBuilder(repo)
     val headers = repo.auth?.toHeaders()
-    val error = download(url, destPath, headers).getError()
-    if (error == null) return Ok(Unit)
-    if (error is DownloadError.HttpFailed) {
-      if (error.statusCode == 401 || error.statusCode == 403) {
-        return Err(
-          RepositoryDownloadFailure.AuthFailed(
-            repositoryName = repo.name,
-            url = redactUrlUserinfo(error.url),
-            statusCode = error.statusCode,
-            authState = repo.auth.toStateProjection(),
-          )
+    val error = download(url, destPath, headers).getError() ?: return Ok(Unit)
+    if (error is DownloadError.HttpFailed && (error.statusCode == 401 || error.statusCode == 403)) {
+      return Err(
+        RepositoryDownloadFailure.AuthFailed(
+          repositoryName = repo.name,
+          url = redactUrlUserinfo(error.url),
+          statusCode = error.statusCode,
+          authState = repo.auth.toStateProjection(),
         )
-      }
-      if (error.statusCode == 404) {
-        attempts.add(RepositoryAttempt(repo.name, url, error))
-        if (i + 1 < repos.size) {
-          onRetry(repos[i + 1])
-        }
-        continue
-      }
+      )
     }
     attempts.add(RepositoryAttempt(repo.name, url, error))
-    return Err(RepositoryDownloadFailure.AllAttemptsFailed(attempts))
+    if (!fallsThroughToNextRepository(error)) {
+      return Err(RepositoryDownloadFailure.AllAttemptsFailed(attempts))
+    }
+    if (i + 1 < repos.size) {
+      onRetry(repos[i + 1])
+    }
   }
   return Err(RepositoryDownloadFailure.AllAttemptsFailed(attempts))
 }
+
+private fun fallsThroughToNextRepository(error: DownloadError): Boolean =
+  when (error) {
+    is DownloadError.HttpFailed ->
+      error.statusCode == 404 || error.statusCode in TRANSIENT_HTTP_STATUSES
+    is DownloadError.NetworkError -> true
+    is DownloadError.WriteFailed -> false
+  }
 
 internal fun createPomLookup(
   repos: List<Repository>,

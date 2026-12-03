@@ -55,7 +55,7 @@ class ResolveErrorFormatTest {
     val diag = formatResolveError(error)
     assertEquals("failed to download com.example:lib", diag.headline)
     assertEquals(
-      listOf("https://repo1.maven.org/maven2/com/example/lib/1.0.0/lib-1.0.0.jar -> 404"),
+      listOf("central: https://repo1.maven.org/maven2/com/example/lib/1.0.0/lib-1.0.0.jar -> 404"),
       diag.context,
     )
   }
@@ -85,12 +85,12 @@ class ResolveErrorFormatTest {
     assertEquals(2, diag.context.size)
     assertTrue(
       diag.context.any {
-        it.contains("https://repo1.maven.org/maven2/com/example/lib/1.0.0/lib-1.0.0.jar -> 404")
+        it == "central: https://repo1.maven.org/maven2/com/example/lib/1.0.0/lib-1.0.0.jar -> 404"
       }
     )
     assertTrue(
       diag.context.any {
-        it.contains("https://jitpack.io/com/example/lib/1.0.0/lib-1.0.0.jar -> 404")
+        it == "jitpack: https://jitpack.io/com/example/lib/1.0.0/lib-1.0.0.jar -> 404"
       }
     )
   }
@@ -117,7 +117,7 @@ class ResolveErrorFormatTest {
     val diag = formatResolveError(error)
     assertEquals("failed to download com.example:lib", diag.headline)
     assertEquals(
-      listOf("https://example.com/lib-1.0.0.jar -> Could not resolve host"),
+      listOf("central: https://example.com/lib-1.0.0.jar -> Could not resolve host"),
       diag.context,
     )
   }
@@ -180,7 +180,7 @@ class ResolveErrorFormatTest {
     val diag = formatResolveError(error)
     assertEquals("could not fetch metadata for com.example:lib", diag.headline)
     assertEquals(
-      listOf("https://repo1.maven.org/maven2/com/example/lib/maven-metadata.xml -> 404"),
+      listOf("central: https://repo1.maven.org/maven2/com/example/lib/maven-metadata.xml -> 404"),
       diag.context,
     )
   }
