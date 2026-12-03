@@ -293,7 +293,7 @@ internal fun usageLines(): List<String> =
     "  --no-daemon     Skip the warm compiler daemon for this invocation",
     "  --release       Build under the release profile (Native: -opt; JVM: no-op)",
     "  --target <name> Override the effective target for `kolt build` / `kolt test`. " +
-      "Accepted: jvm, linuxArm64, linuxX64, macosArm64, macosX64, mingwX64. " +
+      "Accepted: jvm, linuxArm64, linuxX64, macosArm64, mingwX64. " +
       "`kolt test` defaults to the host target when [build] target is not host-executable.",
     "  -D<key>=<value> JVM system property for kolt test/run; third overlay layer (kolt.toml <- kolt.local.toml <- -D) over [test|run.sys_props]",
     "  kolt.local.toml Optional per-project overlay file; allowed sections: [test.sys_props], [run.sys_props], [repositories.<name>]",
@@ -342,6 +342,8 @@ internal fun renderTargetFlagError(error: TargetFlagError): RenderedTargetFlagEr
         headline = "unknown target '${error.value}'",
         hint = "accepted: ${error.accepted.joinToString(", ")}",
       )
+    is TargetFlagError.RemovedTarget ->
+      RenderedTargetFlagError(headline = "invalid target '${error.value}'", hint = error.reason)
     TargetFlagError.MissingValue ->
       RenderedTargetFlagError(headline = "--target requires a value", hint = null)
     is TargetFlagError.Duplicate ->

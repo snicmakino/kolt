@@ -45,14 +45,7 @@ internal fun koltReleasePlatform(sysname: String, machine: String): String? =
         "aarch64" -> "linux-arm64"
         else -> null
       }
-    "Darwin" ->
-      when (machine) {
-        "x86_64",
-        "amd64" -> "macos-x64"
-        "arm64",
-        "aarch64" -> "macos-arm64"
-        else -> null
-      }
+    "Darwin" -> if (machine == "arm64" || machine == "aarch64") "macos-arm64" else null
     "Windows" -> if (machine == "x86_64" || machine == "amd64") "windows-x64" else null
     else -> null
   }

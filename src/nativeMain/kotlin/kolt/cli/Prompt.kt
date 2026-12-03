@@ -68,13 +68,12 @@ internal fun resolveInteractive(
   return Ok(ResolvedScaffoldOptions(kind, target, group))
 }
 
-private data class TargetOption(val name: String, val deprecated: Boolean = false)
+private data class TargetOption(val name: String)
 
 // Native targets in hand-curated share order (linuxX64 dominates server / WSL,
 // macosArm64 dominates Apple Silicon dev, mingwX64 covers Windows native,
-// linuxArm64 covers ARM server / Pi, macosX64 last because Intel Mac is
-// deprecated upstream). Reused by promptTarget (jvm + 5 native, --lib-only
-// fallback path) and promptNativeTarget (5 native, no-flag native-preset
+// linuxArm64 covers ARM server / Pi). Reused by promptTarget (jvm + 4 native,
+// --lib-only fallback path) and promptNativeTarget (4 native, no-flag native-preset
 // branch). Caller iterates indices for prompt numbering AND input parsing —
 // same list, single source of truth.
 private val NATIVE_TARGETS_BY_SHARE =
@@ -83,7 +82,6 @@ private val NATIVE_TARGETS_BY_SHARE =
     TargetOption("macosArm64"),
     TargetOption("mingwX64"),
     TargetOption("linuxArm64"),
-    TargetOption("macosX64", deprecated = true),
   )
 
 private val PROMPT_TARGETS = listOf(TargetOption(DEFAULT_SCAFFOLD_TARGET)) + NATIVE_TARGETS_BY_SHARE
@@ -139,10 +137,7 @@ private fun promptTarget(io: ScaffoldIO, policy: ColorPolicy): Result<String, St
     }
     val color = if (isJvm) AnsiCodes.CYAN else AnsiCodes.YELLOW
     val coloredName = colored(opt.name, color, policy)
-    val suffix = buildString {
-      if (isJvm) append(" (default)")
-      if (opt.deprecated) append(" (deprecated)")
-    }
+    val suffix = if (isJvm) " (default)" else ""
     io.println("  ${idx + 1}) $coloredName$suffix")
   }
   io.println(">")
@@ -176,10 +171,7 @@ private fun promptNativeTarget(io: ScaffoldIO, policy: ColorPolicy): Result<Stri
     val isDefault = idx == 0
     val color = if (isDefault) AnsiCodes.CYAN else AnsiCodes.YELLOW
     val coloredName = colored(opt.name, color, policy)
-    val suffix = buildString {
-      if (isDefault) append(" (default)")
-      if (opt.deprecated) append(" (deprecated)")
-    }
+    val suffix = if (isDefault) " (default)" else ""
     io.println("  ${idx + 1}) $coloredName$suffix")
   }
   io.println(">")

@@ -31,9 +31,18 @@ const val CENTRAL_PORTAL_BASE = "https://central.sonatype.com"
 // Kotlin/Native target identifiers, matching `KonanTarget.<n>.name`. Gradle
 // Module Metadata uses snake_case variants of these (`linux_x64` etc.); the
 // schema-to-metadata mapping lives inside NativeResolver.
-val NATIVE_TARGETS = setOf("linuxX64", "linuxArm64", "macosX64", "macosArm64", "mingwX64")
+val NATIVE_TARGETS = setOf("linuxX64", "linuxArm64", "macosArm64", "mingwX64")
 
 val VALID_TARGETS = setOf("jvm") + NATIVE_TARGETS
+
+// Targets kolt used to accept, mapped to the reason every rejection path
+// (`[build] target`, `[build.targets.<name>]`, `--target`, `kolt new --target`)
+// prints instead of the generic valid-targets list.
+val REMOVED_TARGETS =
+  mapOf(
+    "macosX64" to
+      "Kotlin 2.5.0 removed the macosX64 target and ships no Intel macOS toolchain; use macosArm64"
+  )
 
 val VALID_KINDS = setOf("app", "lib")
 
@@ -325,6 +334,9 @@ private fun validateKind(kind: String): Result<Unit, ConfigError> {
 }
 
 private fun validateTarget(target: String): Result<Unit, ConfigError> {
+  REMOVED_TARGETS[target]?.let { reason ->
+    return Err(ConfigError.ParseFailed("invalid target '$target': $reason"))
+  }
   if (target !in VALID_TARGETS) {
     return Err(
       ConfigError.ParseFailed(
@@ -1018,6 +1030,9 @@ private fun liftBuildTargets(
   val out = LinkedHashMap<String, BuildTargetConfig>(raw.size)
   for ((rawKey, entry) in raw) {
     val key = rawKey.removeSurrounding("\"")
+    REMOVED_TARGETS[key]?.let { reason ->
+      return Err(ConfigError.ParseFailed("invalid [build.targets] key '$key': $reason"))
+    }
     if (key !in VALID_TARGETS) {
       return Err(
         ConfigError.ParseFailed(

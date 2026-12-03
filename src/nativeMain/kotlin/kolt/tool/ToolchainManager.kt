@@ -407,6 +407,9 @@ internal fun ensureKonancBin(version: String, paths: KoltPaths): Result<String, 
   resolveKonancPath(version, paths)?.let {
     return Ok(it)
   }
+  checkKonancHost().getOrElse {
+    return Err(it)
+  }
   installKonancToolchain(version, paths).getOrElse {
     return Err(it)
   }

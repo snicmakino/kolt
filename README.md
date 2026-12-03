@@ -56,7 +56,7 @@ The shell installer selects **linux-x64**, **linux-arm64**, or **macos-arm64**. 
 - **windows-x64** — JVM and `mingwX64` build and test, with both compiler daemons and subprocess fallback. Native projects using third-party C libraries need those libraries' development headers and import libraries.
 - **linux-arm64** — JVM-only. JetBrains ships no Kotlin/Native compiler (`konanc`) for linux-aarch64, so native targets (`linuxArm64`, etc.) cannot be compiled on a linux-arm64 host; `[build] target = "jvm"` projects build, test, and run normally. The released arm64 binary is itself cross-compiled on x64.
 
-macOS x64 (Intel) is tracked in [#82](https://github.com/snicmakino/kolt/issues/82). For other platforms see [Building from source](#building-from-source).
+macOS x64 (Intel) is not supported: Kotlin 2.5.0 removed the `macosX64` target and ships no Kotlin/Native compiler for Intel Macs. For other platforms see [Building from source](#building-from-source).
 
 ## Quick Start
 
@@ -166,7 +166,7 @@ url = "https://jitpack.io"
 | `[kotlin] version` | Kotlin language/API version (also the default compiler version) | (required) |
 | `[kotlin] compiler` | Override kotlinc/daemon version independently of `version`. Must be `>= version`. | `version` |
 | `[kotlin.plugins]` | Compiler plugins (`serialization`, `allopen`, `noarg`) | `{}` |
-| `[build] target` | `"jvm"` or a KonanTarget (`"linuxX64"`, `"linuxArm64"`, `"macosX64"`, `"macosArm64"`, `"mingwX64"`) | (required) |
+| `[build] target` | `"jvm"` or a KonanTarget (`"linuxX64"`, `"linuxArm64"`, `"macosArm64"`, `"mingwX64"`) | (required) |
 | `[build] jvm_target` | JVM bytecode target | `"25"` |
 | `[build] jdk` | JDK version pin for daemon/runtime | (host JDK) |
 | `[build] main` | Entry point function FQN (e.g. `"main"` or `"com.example.main"`) | (required) |

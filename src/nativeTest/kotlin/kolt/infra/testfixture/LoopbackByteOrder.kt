@@ -3,7 +3,7 @@ package kolt.infra.testfixture
 // htonl/htons are absent from the macOS posix klib (it exposes only
 // posix_htons, no htonl), so the loopback fixtures cannot import them and
 // stay cross-target. Every native target kolt builds (linuxX64/Arm64,
-// macosX64/Arm64) is little-endian, so converting between host and network
+// macosArm64) is little-endian, so converting between host and network
 // byte order is an unconditional 16/32-bit byte swap — and the swap is its
 // own inverse, so these serve as both hton* and ntoh*. Named for the
 // operation rather than a direction to make the ntoh* call sites read

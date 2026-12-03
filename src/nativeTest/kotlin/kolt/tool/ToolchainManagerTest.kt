@@ -471,16 +471,6 @@ class ToolchainManagerTest {
   }
 
   @Test
-  fun konancDownloadUrlMacosX64() {
-    val url = konancDownloadUrl("2.3.20", "x86_64", "macos")
-
-    assertEquals(
-      "https://github.com/JetBrains/kotlin/releases/download/v2.3.20/kotlin-native-prebuilt-macos-x86_64-2.3.20.tar.gz",
-      url,
-    )
-  }
-
-  @Test
   fun konancSha256UrlIsTarGzUrlWithSha256Suffix() {
     val url = konancSha256Url("2.1.0", "x86_64", "linux")
 
