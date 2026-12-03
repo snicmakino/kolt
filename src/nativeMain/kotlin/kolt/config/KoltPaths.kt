@@ -49,6 +49,8 @@ internal data class KoltPaths(val home: String) {
 
   fun konancPath(version: String): String = "$toolchainsDir/konanc/$version"
 
+  fun konanDataDir(version: String): String = "${konancPath(version)}/data"
+
   fun konancBin(version: String): String = "${konancPath(version)}/bin/konanc"
 
   fun cinteropBin(version: String): String = "${konancPath(version)}/bin/cinterop"

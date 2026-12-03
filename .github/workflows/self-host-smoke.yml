@@ -244,6 +244,15 @@ jobs:
           cd kolt-native-compiler-daemon
           "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build
 
+      - name: Native data directory isolation (#563)
+        run: |
+          set -euo pipefail
+          compiler_version=$(awk '/^\[kotlin\]$/ { getline; gsub(/"/, "", $3); print $3 }' kolt.toml)
+          bash scripts/check-native-data-dir.sh \
+            "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" \
+            "$HOME/.kolt/toolchains/konanc/$compiler_version" \
+            "$HOME/.kolt/toolchains/jdk/25"
+
       # #430 regression guard: a Kotlin/Native variant can publish multiple
       # `.klib` files (platform klib + cinterop sub-klibs). Pre-#430, the
       # resolver fetched only the first file and dropped the cinterop

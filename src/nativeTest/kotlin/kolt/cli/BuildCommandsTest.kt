@@ -197,17 +197,25 @@ class CinteropNativeBuildIntegrationTest {
         entry = libcurlEntry,
         target = config.build.target,
         cinteropPath = paths.cinteropBin(config.kotlin.effectiveCompiler),
+        konanDataDir = "/managed/konan data",
       )
     val klibPath = cinteropOutputKlibPath(libcurlEntry, target = config.build.target)
 
     assertEquals(paths.cinteropBin(config.kotlin.effectiveCompiler), cinteropCmd.args.first())
     assertEquals("build/linuxX64/libcurl.klib", klibPath)
 
-    val libraryCmd = nativeLibraryCommand(config, klibs = listOf(klibPath))
+    val libraryCmd =
+      nativeLibraryCommand(config, klibs = listOf(klibPath), konanDataDir = "/managed/konan data")
     val libLIdx = libraryCmd.args.indexOf("-l")
     assertEquals("build/linuxX64/libcurl.klib", libraryCmd.args[libLIdx + 1])
 
-    val linkCmd = nativeLinkCommand(config, main = "com.example.main", klibs = listOf(klibPath))
+    val linkCmd =
+      nativeLinkCommand(
+        config,
+        main = "com.example.main",
+        klibs = listOf(klibPath),
+        konanDataDir = "/managed/konan data",
+      )
     val linkLIdx = linkCmd.args.indexOf("-l")
     assertEquals("build/linuxX64/libcurl.klib", linkCmd.args[linkLIdx + 1])
     assertEquals("build/debug/linuxX64/myapp.kexe", linkCmd.outputPath)
@@ -218,7 +226,7 @@ class CinteropNativeBuildIntegrationTest {
     // cinterop tool appends .klib to -o automatically; cinteropCommand.outputPath omits it.
     val entry = CinteropConfig(name = "libcurl", def = "libcurl.def")
 
-    val cmd = cinteropCommand(entry, target = "linuxX64")
+    val cmd = cinteropCommand(entry, target = "linuxX64", konanDataDir = "/managed/konan data")
     val klibPath = cinteropOutputKlibPath(entry, target = "linuxX64")
 
     assertEquals("${cmd.outputPath}.klib", klibPath)
@@ -233,7 +241,8 @@ class CinteropNativeBuildIntegrationTest {
     val klibPaths = config.cinterop.map { cinteropOutputKlibPath(it, target = config.build.target) }
     assertEquals(listOf("build/linuxX64/libcurl.klib", "build/linuxX64/libssl.klib"), klibPaths)
 
-    val libraryCmd = nativeLibraryCommand(config, klibs = klibPaths)
+    val libraryCmd =
+      nativeLibraryCommand(config, klibs = klibPaths, konanDataDir = "/managed/konan data")
     val lIndices = libraryCmd.args.indices.filter { libraryCmd.args[it] == "-l" }
     assertEquals(2, lIndices.size)
     assertEquals("build/linuxX64/libcurl.klib", libraryCmd.args[lIndices[0] + 1])
