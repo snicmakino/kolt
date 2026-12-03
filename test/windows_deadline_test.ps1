@@ -67,6 +67,24 @@ if ($pings.Count -ne 0) {
     $pings | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 }
 
+# The command exits early but leaves a native child holding the output pipe.
+$message = $null
+$elapsed = Measure-Command {
+    try {
+        Invoke-WithDeadline -Executable cmd.exe -Arguments @('/c', 'start /b ping -n 518 127.0.0.1 & ping -n 4 127.0.0.1 >nul') `
+            -LogPath "$work/orphan.log" -TimeoutSeconds 10 -DiagnosticsDirectory "$work/diag-orphan" | Out-Null
+    } catch {
+        $message = $_.Exception.Message
+    }
+}
+if ($message -notmatch 'no longer running; descendants still running') { $failures.Add("orphan: unexpected result: $message") }
+if ($elapsed.TotalSeconds -ge 90) { $failures.Add("orphan: took $([int]$elapsed.TotalSeconds) s to cut off a 10 s deadline") }
+$pings = @(Get-CimInstance Win32_Process -Filter "Name = 'PING.EXE'" | Where-Object { $_.CommandLine -match '-n 518' })
+if ($pings.Count -ne 0) {
+    $failures.Add('orphan: child still running after the deadline')
+    $pings | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+}
+
 $output = Invoke-WithDeadline -Executable $java -Arguments @('-version') -LogPath "$work/version.log" `
     -TimeoutSeconds 120 -DiagnosticsDirectory "$work/diag-version"
 if ($output -notmatch 'version') { $failures.Add('passing: output not returned') }
