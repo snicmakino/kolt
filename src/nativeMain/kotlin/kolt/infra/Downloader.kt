@@ -3,6 +3,8 @@ package kolt.infra
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getError
+import kolt.infra.output.eprintWarning
 import kotlinx.cinterop.*
 import libcurl.CURLE_OK
 import libcurl.CURLINFO_RESPONSE_CODE
@@ -36,6 +38,7 @@ import platform.posix.rename
 import platform.posix.stat
 import platform.posix.time
 import platform.posix.time_tVar
+import platform.posix.usleep
 
 sealed class DownloadError {
   data class HttpFailed(val url: String, val statusCode: Int) : DownloadError()
@@ -47,11 +50,52 @@ sealed class DownloadError {
 
 private const val STALE_TEMP_AGE_SECONDS: Long = 86_400L
 
-@OptIn(ExperimentalForeignApi::class)
+// 429 is Maven Central's per-IP rate limit, which shared egress (CI runners,
+// corporate NAT) trips for callers who did nothing wrong; the 5xx codes are
+// what a CDN returns while an origin is briefly unavailable. Everything else
+// fails on the first attempt: 404 drives repository fallthrough, 401/403
+// will not improve, and a connection failure usually means offline.
+private val TRANSIENT_HTTP_STATUSES = setOf(429, 502, 503, 504)
+
+private val DOWNLOAD_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L)
+
+internal fun <T> retryTransientDownload(
+  delaysMs: List<Long> = DOWNLOAD_RETRY_DELAYS_MS,
+  sleep: (Long) -> Unit,
+  onRetry: (DownloadError.HttpFailed, Long) -> Unit,
+  attempt: () -> Result<T, DownloadError>,
+): Result<T, DownloadError> {
+  for (delayMs in delaysMs) {
+    val result = attempt()
+    val error = result.getError() ?: return result
+    if (error !is DownloadError.HttpFailed || error.statusCode !in TRANSIENT_HTTP_STATUSES) {
+      return result
+    }
+    onRetry(error, delayMs)
+    sleep(delayMs)
+  }
+  return attempt()
+}
+
 fun downloadFile(
   url: String,
   destPath: String,
   headers: Map<String, String>? = null,
+): Result<Unit, DownloadError> =
+  retryTransientDownload(
+    sleep = { ms -> usleep((ms * 1000L).toUInt()) },
+    onRetry = { error, delayMs ->
+      eprintWarning("HTTP ${error.statusCode} from ${error.url}, retrying in ${delayMs / 1000}s")
+    },
+  ) {
+    downloadFileOnce(url, destPath, headers)
+  }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun downloadFileOnce(
+  url: String,
+  destPath: String,
+  headers: Map<String, String>?,
 ): Result<Unit, DownloadError> {
   val parentDir = parentDirOf(destPath)
   if (parentDir != null) {
