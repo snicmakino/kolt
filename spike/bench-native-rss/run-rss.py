@@ -221,6 +221,16 @@ def run_once(mode, run_idx, gc_dir):
     }
 
 
+def display_path(p):
+    # Result files are committed, so header paths are repo- or home-relative.
+    home = os.path.expanduser("~")
+    if p.startswith(REPO_ROOT + "/"):
+        return p[len(REPO_ROOT) + 1:]
+    if p.startswith(home + "/"):
+        return "~/" + p[len(home) + 1:]
+    return "<outside repo>/" + os.path.basename(p)
+
+
 def mib(kb):
     return f"{kb / 1024:.0f}"
 
@@ -252,7 +262,7 @@ def main():
         f.write(f"- Date: {datetime.datetime.now().astimezone().isoformat(timespec='seconds')}\n")
         f.write(f"- Host: {' '.join(os.uname()[i] for i in (0, 2, 4))}, {os.cpu_count()} CPUs\n")
         f.write(f"- JDK: {java}\n")
-        f.write(f"- kolt: `{KOLT_BIN}` ({version}, commit {KOLT_COMMIT})\n")
+        f.write(f"- kolt: `{display_path(KOLT_BIN)}` ({version}, commit {KOLT_COMMIT})\n")
         f.write(f"- Project: kolt itself at that commit (`kolt build --release`, build/ removed before each run)\n")
         f.write(f"- Sampling: /proc VmRSS/VmHWM every {int(SAMPLE_S * 1000)} ms; GC log via JAVA_TOOL_OPTIONS\n")
         f.write(f"- Load before run: `{load}`\n\n")

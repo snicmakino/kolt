@@ -57,6 +57,15 @@ if [[ ! -x "$KOLT_BIN" ]]; then
   exit 1
 fi
 
+# Result files are committed, so header paths are repo- or home-relative.
+display_path() {
+  case "$1" in
+    "$REPO_ROOT"/*) echo "${1#"$REPO_ROOT"/}" ;;
+    "$HOME"/*) echo "~/${1#"$HOME"/}" ;;
+    *) echo "<outside repo>/$(basename "$1")" ;;
+  esac
+}
+
 # Mid-graph source file to touch/edit for incremental scenarios.
 designated_touch_file() {
   local n="$1"
@@ -134,8 +143,8 @@ stats() {
 {
   echo "# Native IC spike — $(date +%Y-%m-%d)"
   echo
-  echo "kolt: \`$KOLT_BIN\` ($(stat -c '%y' "$KOLT_BIN" | cut -d. -f1), $("$KOLT_BIN" --version 2>&1 | head -1), commit $KOLT_COMMIT)"
-  echo "kolt flags: \`build ${KOLT_FLAGS[*]:-}\`, native daemon jar: \`${KOLT_NATIVE_DAEMON_JAR:-<libexec>}\`"
+  echo "kolt: \`$(display_path "$KOLT_BIN")\` ($(stat -c '%y' "$KOLT_BIN" | cut -d. -f1), $("$KOLT_BIN" --version 2>&1 | head -1), commit $KOLT_COMMIT)"
+  echo "kolt flags: \`build ${KOLT_FLAGS[*]:-}\`, native daemon jar: \`$([[ -n "${KOLT_NATIVE_DAEMON_JAR:-}" ]] && display_path "$KOLT_NATIVE_DAEMON_JAR" || echo "<libexec>")\`"
   echo "kotlin: \`$KOTLIN_VERSION\`"
   echo "host: \`$(uname -srm)\`"
   echo "load before series: \`$(uptime)\`"

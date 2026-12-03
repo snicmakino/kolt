@@ -69,6 +69,15 @@ RAW_DIR="${OUT%.md}-raw"
 LOG_DIR="${LOG_DIR:-$RAW_DIR}"
 mkdir -p "$RAW_DIR" "$LOG_DIR"
 
+# Result files are committed, so header paths are repo- or home-relative.
+display_path() {
+  case "$1" in
+    "$REPO_ROOT"/*) echo "${1#"$REPO_ROOT"/}" ;;
+    "$HOME"/*) echo "~/${1#"$HOME"/}" ;;
+    *) echo "<outside repo>/$(basename "$1")" ;;
+  esac
+}
+
 kill_daemon() {
   pkill -f "$DAEMON_PATTERN" 2>/dev/null || true
   for _ in $(seq 1 20); do
@@ -163,7 +172,7 @@ run_series() {
   echo "- Date: $(date --iso-8601=seconds)"
   echo "- Host: $(uname -srm), $(nproc) CPUs, $(free -g | awk '/Mem:/ {print $2}') GiB"
   echo "- JDK (daemon): $("$HOME/.kolt/toolchains/jdk/25/bin/java" -version 2>&1 | head -1)"
-  echo "- kolt: \`$KOLT_BIN\` ($("$KOLT_BIN" --version 2>&1 | head -1), commit $KOLT_COMMIT)"
+  echo "- kolt: \`$(display_path "$KOLT_BIN")\` ($("$KOLT_BIN" --version 2>&1 | head -1), commit $KOLT_COMMIT)"
   echo "- Kotlin (fixture, BTA impl): $KOTLIN_VERSION"
   echo "- Fixture: \`${FIXTURE#"$REPO_ROOT/"}\`, edit file \`$EDIT_FILE\`"
   echo "- Per series: 1 daemon start + $PRIME warm-up + $N recorded builds; $ROUNDS rounds, variant order alternating"

@@ -113,6 +113,15 @@ reset_daemon_state() {
   rm -rf "$HOME/.kolt/daemon/ic"
 }
 
+# Result files are committed, so header paths are repo- or home-relative.
+display_path() {
+  case "$1" in
+    "$REPO_ROOT"/*) echo "${1#"$REPO_ROOT"/}" ;;
+    "$HOME"/*) echo "~/${1#"$HOME"/}" ;;
+    *) echo "<outside repo>/$(basename "$1")" ;;
+  esac
+}
+
 kill_daemon() {
   pkill -f "$DAEMON_PATTERN" 2>/dev/null || true
   for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -282,11 +291,11 @@ run_cell() {
   echo "- Date: $(date --iso-8601=seconds)"
   echo "- Host: $(uname -srm)"
   echo "- JDK: $(java -version 2>&1 | head -1)"
-  echo "- kolt binary: \`$KOLT_BIN\`"
+  echo "- kolt binary: \`$(display_path "$KOLT_BIN")\`"
   echo "- kolt binary mtime: $(date -r "$KOLT_BIN" --iso-8601=seconds)"
   echo "- kolt binary version: $("$KOLT_BIN" --version 2>&1 | head -1)"
   echo "- kolt commit: $KOLT_COMMIT"
-  echo "- JVM daemon jar: \`${KOLT_DAEMON_JAR:-<libexec>}\`"
+  echo "- JVM daemon jar: \`$([[ -n "${KOLT_DAEMON_JAR:-}" ]] && display_path "$KOLT_DAEMON_JAR" || echo "<libexec>")\`"
   echo "- Kotlin (fixtures): $KOTLIN_VERSION"
   echo "- Load before series: $(uptime)"
   echo "- N per cell: $N_RUNS (warm modes discard first $WARM_DISCARD)"

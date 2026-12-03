@@ -68,6 +68,15 @@ if [[ ! -d "$DIST_CACHE" ]]; then
   exit 1
 fi
 
+# Result files are committed, so header paths are repo- or home-relative.
+display_path() {
+  case "$1" in
+    "$REPO_ROOT"/*) echo "${1#"$REPO_ROOT"/}" ;;
+    "$HOME"/*) echo "~/${1#"$HOME"/}" ;;
+    *) echo "<outside repo>/$(basename "$1")" ;;
+  esac
+}
+
 # --- Helpers ---
 
 BUMP_BASE=$(date +%s)
@@ -185,9 +194,9 @@ do_build() {
 {
   echo "# Native IC candidate measurement — $(date +%Y-%m-%d)"
   echo
-  echo "konanc: \`$KONANC\`"
+  echo "konanc: \`$(display_path "$KONANC")\`"
   echo "kotlin: \`$KOTLIN_VERSION\`"
-  echo "konan data dir: \`$KONAN_DATA_DIR\`"
+  echo "konan data dir: \`$(display_path "$KONAN_DATA_DIR")\`"
   echo "host: \`$(uname -srm)\`"
   echo "load before series: \`$(uptime)\`"
   echo "runs per cell: $N_RUNS"
