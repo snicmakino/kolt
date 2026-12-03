@@ -42,6 +42,8 @@ Chosen option: **libarchive cinterop**, because it collapses three callsites ont
 
 `installKotlincToolchain`, `installJdkToolchain`, and `installKonancToolchain` all execute `download → checksum → extract → mv`. Replacing each `executeCommand(listOf("unzip"|"tar", ...))` line with `extractArchive(archivePath, extractTempDir)` keeps the surrounding directory preparation and cleanup unchanged. `formatProcessError(error, "unzip"|"tar")` becomes a small `formatExtractError(ExtractError, tool, version)` helper shared across the three callsites.
 
+For konanc, discover the single top-level directory after extraction into an empty per-install temporary directory and require its `bin/konanc` before moving it; do not compute the directory name from the archive name (#560).
+
 ### §2 cinterop binding and format coverage
 
 `src/nativeInterop/cinterop/libarchive.def` binds `archive.h` and `archive_entry.h`. Extraction uses `archive_read_new` → `archive_read_support_format_all` + `archive_read_support_filter_all` → `archive_read_open_filename` → an `archive_read_next_header` loop, paired with `archive_write_disk_new` + `archive_read_extract2`. libarchive auto-detects format and filter, so kolt has no zip-vs-tar branching.

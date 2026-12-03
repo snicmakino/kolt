@@ -51,6 +51,9 @@ The version declared in `[build] kotlinc_version` and `[build] jdk` is what runs
 
 `installJdkToolchain` and `installKotlincToolchain` verify downloads before installation (per `4b3fe4f`). Auto-install inherits this check.
 
+Kotlin/Native tries the old archive name with its `.sha256` sibling first; only an archive HTTP 404 selects the version-first name, verified against the exact asset's SHA256 `digest` in the GitHub release API for that version.
+Missing or ambiguous assets, invalid digests, API failures (including rate limits), and checksum failures abort before extraction; verification failures never switch archives or weaken verification (#560).
+
 ### §5 `kolt toolchain install` preserved
 
 Windows JDK and Kotlin/Native distributions use upstream ZIP archives with the same checksum verification and managed directory layout.
