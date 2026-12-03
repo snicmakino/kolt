@@ -68,15 +68,27 @@ jobs:
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
-      # kolt downloads its own kotlinc / konanc / JDK into ~/.kolt on first
-      # run. Cache keyed on the Kotlin version from kolt.toml.
-      - name: Cache kolt toolchains
+      # Every job that resolves a different dependency set has its own key: an
+      # exact hit is never re-saved, so a shared key leaves whichever job did
+      # not save first downloading its difference on every run (#580). The
+      # key hashes every kolt.toml / kolt.lock, the sources that pin the
+      # bootstrap JDK, the JUnit / ktfmt tools and Dokka, and the bootstrap
+      # tag where one builds. ~/.kolt/daemon stays out: restoring daemon IC
+      # state without the matching build/ shipped an empty daemon jar in
+      # v0.22.0.
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-linuxX64-test-${{ env.KOLT_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-${{ runner.os }}-
+            kolt-linuxX64-test-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt.kexe
         env:
@@ -201,6 +213,10 @@ jobs:
             echo "no daemon log files found under $dir"
           fi
 
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
   linuxArm64-test:
     name: linuxArm64Test
     # JVM-path smoke only. JetBrains ships no kotlin-native-prebuilt-linux-
@@ -236,13 +252,20 @@ jobs:
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
-      - name: Cache kolt toolchains
+      # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-arm64-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-linuxArm64-test-${{ vars.KOLT_ARM64_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-arm64-${{ runner.os }}-
+            kolt-linuxArm64-test-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt (arm64)
         env:
@@ -306,6 +329,10 @@ jobs:
             echo "no daemon log files found under $dir"
           fi
 
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
   macosArm64-test:
     name: macosArm64Test
     # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
@@ -349,13 +376,20 @@ jobs:
           test -f /opt/homebrew/opt/curl/include/curl/curl.h
           test -f /opt/homebrew/opt/libarchive/include/archive.h
 
-      - name: Cache kolt toolchains
+      # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-macosArm64-test-${{ vars.KOLT_MACOS_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-macos-${{ runner.os }}-
+            kolt-macosArm64-test-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt (macos)
         env:
@@ -457,6 +491,10 @@ jobs:
           fi
           echo "Canary OK: daemon engaged"
 
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
   mingwX64-cinterop:
     name: mingwX64 cinterop
     runs-on: windows-latest
@@ -514,13 +552,28 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
+      # Own key and cache scope: see the note on the linuxX64-test job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-mingwX64-cross-build-${{ env.KOLT_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
+          restore-keys: |
+            kolt-mingwX64-cross-build-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
+
       - name: Build the Windows CLI and compiler daemons
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p "$BOOTSTRAP_DIR"
-          gh release download v0.27.0 --repo snicmakino/kolt \
+          gh release download "$KOLT_BOOTSTRAP_TAG" --repo snicmakino/kolt \
             --pattern 'kolt-*-linux-x64.tar.gz*' --dir "$BOOTSTRAP_DIR"
           (cd "$BOOTSTRAP_DIR" && sha256sum -c kolt-*-linux-x64.tar.gz.sha256)
           tar -xzf "$BOOTSTRAP_DIR"/kolt-*-linux-x64.tar.gz -C "$BOOTSTRAP_DIR" --strip-components=1
@@ -545,6 +598,10 @@ jobs:
           name: mingw64-client
           path: build/windows-client
           if-no-files-found: error
+
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
 
   mingwX64-daemon-smoke:
     name: mingwX64 daemon smoke
