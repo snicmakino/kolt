@@ -63,10 +63,11 @@ rc=$?
 unfolded | grep -q '::error.*kolt.b.BTest.exits' || fail "exiting: unfinished test not named"
 unfolded | grep -q 'partial output' || fail "exiting: unfinished test output not shown"
 
-# A hang in a grandchild: the timeout must kill the whole process group.
+# A hang in a grandchild that ignores SIGTERM: the timeout must escalate to
+# SIGKILL for the whole process group even after the command itself exits.
 cmd=$(fake hanging "
 echo '[ RUN      ] kolt.c.CTest.hangs'
-sh -c 'echo \$\$ > \"$TESTDIR/grandchild.pid\"; exec sleep 300'")
+sh -c 'trap \"\" TERM; echo \$\$ > \"$TESTDIR/grandchild.pid\"; exec sleep 300'")
 start=$(date +%s)
 run hanging 2 "$cmd"
 rc=$?
@@ -76,7 +77,7 @@ elapsed=$(($(date +%s) - start))
 unfolded | grep -q '::error.*kolt.c.CTest.hangs' || fail "hanging: running test not named"
 if [ -f "$TESTDIR/grandchild.pid" ] && kill -0 "$(cat "$TESTDIR/grandchild.pid")" 2>/dev/null; then
   fail "hanging: grandchild still alive after timeout"
-  kill "$(cat "$TESTDIR/grandchild.pid")"
+  kill -KILL "$(cat "$TESTDIR/grandchild.pid")"
 fi
 
 cmd=$(fake passing "

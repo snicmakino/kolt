@@ -38,7 +38,7 @@ pid=$!
   sleep "$limit"
   : >"$marker"
   kill -TERM -- "-$pid"
-  sleep 15
+  sleep 10
   kill -KILL -- "-$pid"
 } >/dev/null 2>&1 &
 watchdog=$!
@@ -46,11 +46,14 @@ set +m
 
 wait "$pid"
 rc=$?
-kill -- "-$watchdog" 2>/dev/null
-wait "$watchdog" 2>/dev/null
-
 if [ -f "$marker" ]; then
+  # The command may die on SIGTERM while a descendant ignores it; let the
+  # watchdog reach its SIGKILL.
+  wait "$watchdog" 2>/dev/null
   rc=124
+else
+  kill -- "-$watchdog" 2>/dev/null
+  wait "$watchdog" 2>/dev/null
 fi
 
 echo "::group::$name log"
