@@ -157,16 +157,21 @@ jobs:
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
-      # kolt downloads its own kotlinc / konanc / JDK into ~/.kolt on first
-      # run. Share the cache key with the native self-host job so warm runs
-      # skip the ~minute of first-boot toolchain fetches.
-      - name: Cache kolt toolchains
+      # This job must not share the `self-host` job's cache key: that job
+      # resolves the root project only, an exact key hit is never re-saved,
+      # and so the daemon dependencies were fetched cold from Maven Central
+      # on every run (429). `~/.kolt/daemon` is left out on purpose: restoring
+      # daemon IC state without the matching `build/` shipped an empty daemon
+      # jar in v0.22.0.
+      - name: Cache Maven artifacts and toolchains
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+          key: kolt-self-host-post-${{ hashFiles('kolt.toml', 'kolt-*-compiler-daemon/kolt.toml', 'kolt-*-compiler-daemon/kolt.lock') }}
           restore-keys: |
-            kolt-${{ runner.os }}-
+            kolt-self-host-post-
 
       - name: Download kolt.kexe artifact
         uses: actions/download-artifact@v4
