@@ -60,15 +60,27 @@ jobs:
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
-      # kolt downloads its own kotlinc / konanc / JDK into ~/.kolt on first
-      # run. Cache keyed on the Kotlin version from kolt.toml.
-      - name: Cache kolt toolchains
+      # Every job that resolves a different dependency set has its own key: an
+      # exact hit is never re-saved, so a shared key leaves whichever job did
+      # not save first downloading its difference on every run (#580). The
+      # key hashes every kolt.toml / kolt.lock, the sources that pin the
+      # bootstrap JDK, the JUnit / ktfmt tools and Dokka, and the bootstrap
+      # tag where one builds. ~/.kolt/daemon stays out: restoring daemon IC
+      # state without the matching build/ shipped an empty daemon jar in
+      # v0.22.0.
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-self-host-${{ env.KOLT_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-${{ runner.os }}-
+            kolt-self-host-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt.kexe
         env:
@@ -126,6 +138,10 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
   # Companion job — exercises the full self-host path end to end on top of the
   # kolt.kexe that the `self-host` job just uploaded: 3 × `kolt build` + the
   # assemble-dist stitcher + a tarball install + a fixture smoke build via the
@@ -157,21 +173,21 @@ jobs:
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
-      # This job must not share the `self-host` job's cache key: that job
-      # resolves the root project only, an exact key hit is never re-saved,
-      # and so the daemon dependencies were fetched cold from Maven Central
-      # on every run (429). `~/.kolt/daemon` is left out on purpose: restoring
-      # daemon IC state without the matching `build/` shipped an empty daemon
-      # jar in v0.22.0.
-      - name: Cache Maven artifacts and toolchains
+      # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580). No
+      # bootstrap tag: this job runs the kolt.kexe built from HEAD.
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
           path: |
             ~/.kolt/cache
             ~/.kolt/toolchains
-          key: kolt-self-host-post-${{ hashFiles('kolt.toml', 'kolt-*-compiler-daemon/kolt.toml', 'kolt-*-compiler-daemon/kolt.lock') }}
+            ~/.kolt/tools
+          key: kolt-self-host-post-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
             kolt-self-host-post-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download kolt.kexe artifact
         uses: actions/download-artifact@v4
@@ -657,6 +673,10 @@ jobs:
             kill "$HTTP_PID" 2>/dev/null || true
           fi
 
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
   macos-self-host:
     name: macOS self-host build
     # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
@@ -700,13 +720,20 @@ jobs:
           test -f /opt/homebrew/opt/curl/include/curl/curl.h
           test -f /opt/homebrew/opt/libarchive/include/archive.h
 
-      - name: Cache kolt toolchains
+      # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.kolt
-          key: kolt-macos-${{ runner.os }}-${{ hashFiles('kolt.toml') }}
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-macos-self-host-${{ vars.KOLT_MACOS_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
           restore-keys: |
-            kolt-macos-${{ runner.os }}-
+            kolt-macos-self-host-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
 
       - name: Download bootstrap kolt (macos)
         env:
@@ -781,3 +808,7 @@ jobs:
           version=$(./build/debug/macosArm64/kolt.kexe --version)
           echo "$version"
           echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'
+
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
