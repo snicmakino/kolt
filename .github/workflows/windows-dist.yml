@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      KOLT_BOOTSTRAP_TAG: v0.27.0
+      KOLT_BOOTSTRAP_TAG: v0.28.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
