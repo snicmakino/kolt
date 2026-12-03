@@ -180,6 +180,10 @@ for n in "${SIZES[@]}"; do
             ensure_warm_build "$dir"
           fi
           inject_comment "$touch_file"
+          # The append sets mtime to wall-clock now, which can sit at or
+          # below an earlier synthetic bump; kolt's mtime check would then
+          # take the up-to-date path and time a no-op.
+          touch_with_bump "$touch_file"
           ;;
       esac
 
