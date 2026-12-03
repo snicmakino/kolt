@@ -42,10 +42,10 @@ elseif (-not (Select-String -LiteralPath $dumps[0].FullName -Pattern 'Hang\.main
 }
 if (-not (Test-Path -LiteralPath "$work/diag/daemon/abc/2.3/jvm-compiler-daemon.log")) { $failures.Add('hang: daemon log not copied') }
 if (-not (Test-Path -LiteralPath "$work/diag/processes.txt")) { $failures.Add('hang: process list not written') }
-$left = @(Get-Process -Name java -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'Hang\.java' })
+$left = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" | Where-Object { $_.CommandLine -match 'Hang\.java' })
 if ($left.Count -ne 0) {
     $failures.Add('hang: java still running after the deadline')
-    $left | Stop-Process -Force
+    $left | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 }
 
 # A hung native grandchild holding the output pipe, like the native test
