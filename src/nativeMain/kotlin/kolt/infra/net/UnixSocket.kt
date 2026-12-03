@@ -22,9 +22,10 @@ class UnixSocket internal constructor(private val handle: UnixSocketHandle) : Au
     var offset = 0
     bytes.usePinned { pinned ->
       while (offset < bytes.size) {
-        val n = handle.send(pinned.addressOf(offset), bytes.size - offset).getOrElse {
-          return Err(UnixSocketError.SendFailed(it.code, it.message))
-        }
+        val n =
+          handle.send(pinned.addressOf(offset), bytes.size - offset).getOrElse {
+            return Err(UnixSocketError.SendFailed(it.code, it.message))
+          }
         if (n == 0) {
           return Err(
             UnixSocketError.SendFailed(
@@ -49,9 +50,10 @@ class UnixSocket internal constructor(private val handle: UnixSocketHandle) : Au
     var offset = 0
     buf.usePinned { pinned ->
       while (offset < n) {
-        val got = handle.receive(pinned.addressOf(offset), n - offset).getOrElse {
-          return Err(UnixSocketError.RecvFailed(it.code, it.message))
-        }
+        val got =
+          handle.receive(pinned.addressOf(offset), n - offset).getOrElse {
+            return Err(UnixSocketError.RecvFailed(it.code, it.message))
+          }
         if (got == 0) {
           return Err(UnixSocketError.UnexpectedEof(received = offset, expected = n))
         }
@@ -81,9 +83,9 @@ class UnixSocket internal constructor(private val handle: UnixSocketHandle) : Au
         )
       }
 
-      return connectUnixSocket(path)
-        .map(::UnixSocket)
-        .mapError { UnixSocketError.ConnectFailed(path, it.code, it.message) }
+      return connectUnixSocket(path).map(::UnixSocket).mapError {
+        UnixSocketError.ConnectFailed(path, it.code, it.message)
+      }
     }
   }
 }

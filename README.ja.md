@@ -77,7 +77,7 @@ kolt build             プロジェクトをコンパイル（デフォルトは
 kolt build --release   release プロファイルでコンパイル
 kolt run               ビルドして実行（kolt run -- args でアプリ引数を渡す）
 kolt test              ビルドしてテスト実行（kolt test -- args で JUnit Platform 引数を渡す）
-kolt check             成果物を生成せずに型チェック
+kolt check             型チェックのみ（JVM は jar を作らず、native はリンクしない）
 kolt add <dep>         依存を kolt.toml に追加
 kolt remove <ga>       依存を kolt.toml から削除
 kolt fetch             依存を解決して JAR をダウンロード

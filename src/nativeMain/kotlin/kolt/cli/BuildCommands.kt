@@ -235,8 +235,9 @@ internal data class NativeStagePlan(
 internal fun nativeStagePlan(
   config: KoltConfig,
   profile: Profile = Profile.Debug,
+  checkOnly: Boolean = false,
 ): Result<NativeStagePlan, Int> {
-  if (config.isLibrary()) {
+  if (config.isLibrary() || checkOnly) {
     return Ok(
       NativeStagePlan(
         linkMain = null,
@@ -382,10 +383,12 @@ private fun doCheckInner(useDaemon: Boolean, profile: Profile): Result<Unit, Int
     loadProjectConfig().getOrElse {
       return Err(it)
     }
-  // konanc has no syntax-only mode; a full build is the only option.
+  // konanc has no syntax-only mode, but stage 1 (sources → klib, ADR 0014)
+  // runs the whole frontend. Stopping there skips the link, which mingwX64
+  // cannot shorten: konanc drops non-stdlib library caches on that target.
   // doBuildInner skips the outer lock acquire — doCheck already holds it.
   if (config.build.target in NATIVE_TARGETS) {
-    doBuildInner(useDaemon = useDaemon, profile = profile).getOrElse {
+    doBuildInner(useDaemon = useDaemon, profile = profile, nativeCheckOnly = true).getOrElse {
       return Err(it)
     }
     return Ok(Unit)
@@ -477,6 +480,7 @@ private fun doBuildInner(
   profile: Profile,
   quietUpToDate: Boolean = false,
   targetOverride: String? = null,
+  nativeCheckOnly: Boolean = false,
 ): Result<BuildResult, Int> {
   StaleDaemonNotice.reset()
   val startMark = TimeSource.Monotonic.markNow()
@@ -499,7 +503,7 @@ private fun doBuildInner(
     // doNativeTest before reaching doBuildInner, so the native branch
     // here is reached only by standalone `kolt build` / `kolt check`,
     // where the cache-hit confirmation is the desired signal.
-    return doNativeBuildInner(config, useDaemon, profile)
+    return doNativeBuildInner(config, useDaemon, profile, checkOnly = nativeCheckOnly)
   }
 
   val stateFile = buildStateFile(config, profile)
@@ -723,9 +727,11 @@ private fun doNativeBuildInner(
   config: KoltConfig,
   useDaemon: Boolean,
   profile: Profile,
+  checkOnly: Boolean = false,
 ): Result<BuildResult, Int> {
   val startMark = TimeSource.Monotonic.markNow()
-  val stateFile = buildStateFile(config, profile)
+  val stateFile =
+    if (checkOnly) nativeCheckStateFile(config, profile) else buildStateFile(config, profile)
 
   val paths =
     resolveKoltPaths().getOrElse {
@@ -744,7 +750,7 @@ private fun doNativeBuildInner(
   // check and the success message so lib builds don't chase a missing
   // `.kexe`.
   val stagePlan =
-    nativeStagePlan(config, profile).getOrElse {
+    nativeStagePlan(config, profile, checkOnly = checkOnly).getOrElse {
       return Err(it)
     }
   val artifactPath = stagePlan.artifactPath
@@ -760,7 +766,24 @@ private fun doNativeBuildInner(
     )
   val cachedState = readFileAsString(stateFile).getOrElse { null }?.let { parseBuildState(it) }
 
-  if (isBuildUpToDate(current = currentState, cached = cachedState)) {
+  // An up-to-date build already compiled these exact sources, so a check
+  // has nothing left to do even when it has no state of its own.
+  val coveredByBuild =
+    checkOnly &&
+      nativeStagePlan(config, profile).get()?.let { buildPlan ->
+        val buildArtifact = buildPlan.artifactPath
+        isBuildUpToDate(
+          current =
+            currentState.copy(
+              classesDirMtime = if (fileExists(buildArtifact)) fileMtime(buildArtifact) else null
+            ),
+          cached =
+            readFileAsString(buildStateFile(config, profile))
+              .getOrElse { null }
+              ?.let { parseBuildState(it) },
+        )
+      } == true
+  if (coveredByBuild || isBuildUpToDate(current = currentState, cached = cachedState)) {
     val elapsed = startMark.elapsedNow()
     println("${config.name} is up to date (${formatDuration(elapsed)})")
     return Ok(BuildResult(config, classpath = null, javaPath = null))
@@ -898,7 +921,8 @@ private fun doNativeBuildInner(
   }
 
   val elapsed = startMark.elapsedNow()
-  println("built ${stagePlan.artifactKind} $artifactPath in ${formatDuration(elapsed)}")
+  if (checkOnly) println("check passed in ${formatDuration(elapsed)}")
+  else println("built ${stagePlan.artifactKind} $artifactPath in ${formatDuration(elapsed)}")
   return Ok(BuildResult(config, classpath = null, javaPath = null))
 }
 
