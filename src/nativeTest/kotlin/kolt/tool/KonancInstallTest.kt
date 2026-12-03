@@ -2,12 +2,17 @@ package kolt.tool
 
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import kolt.config.KOLT_VERSION
 import kolt.config.KoltPaths
 import kolt.infra.DownloadError
 import kolt.infra.OpenFailed
 import kolt.infra.Sha256Error
+import kolt.infra.listSubdirectories
+import kolt.infra.removeDirectoryRecursive
 import kolt.infra.sha256Hex
+import kolt.infra.testfixture.createTestTempDir
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -15,16 +20,24 @@ import kotlin.test.assertTrue
 
 class KonancInstallTest {
   @Test
-  fun unsupportedHostIsRejectedBeforeEvenCheckingTheInstallCache() {
-    val fake = KonancInstallFake()
-    fake.files[fake.paths.konancBin("2.5.0")] = "cached compiler".encodeToByteArray()
-    val error =
-      assertNotNull(
-        installKonancToolchain("2.5.0", fake.paths, {}, "x86_64", "macos", fake.deps).getError()
-      )
-    assertTrue("Intel macOS" in error.message)
-    assertEquals(0, fake.filesystemChecks)
-    assertTrue(fake.requests.isEmpty())
+  fun activeWorkspaceIsNotListedAsAnInstalledKonancVersion() {
+    val parent = createTestTempDir("kolt_install_listing_")
+    val paths = KoltPaths(parent)
+    var requested = false
+    try {
+      val deps =
+        KonancInstallDeps(
+          download = { url, _, _ ->
+            requested = true
+            assertEquals(emptyList(), listSubdirectories("${paths.toolchainsDir}/konanc").get())
+            Err(DownloadError.NetworkError(url, "stop after checking workspace visibility"))
+          }
+        )
+      assertTrue(installKonancToolchain("2.5.0", paths, {}, "x86_64", "linux", deps).isErr)
+      assertTrue(requested)
+    } finally {
+      removeDirectoryRecursive(parent)
+    }
   }
 
   @Test
@@ -205,7 +218,7 @@ class KonancInstallTest {
 
 private class KonancInstallFake(os: String = "linux", arch: String = "x86_64") {
   val paths = KoltPaths("/memory")
-  val workspace = "${paths.toolchainsDir}/konanc/install-1"
+  val workspace = "${paths.toolchainsDir}/.install/install-1"
   private val extension = if (os == "windows") "zip" else "tar.gz"
   val oldName = "kotlin-native-prebuilt-$os-$arch-2.5.0.$extension"
   val newName = "kotlin-native-prebuilt-2.5.0-$os-$arch.$extension"
@@ -222,7 +235,6 @@ private class KonancInstallFake(os: String = "linux", arch: String = "x86_64") {
   val requests = mutableListOf<String>()
   val operations = mutableListOf<String>()
   val files = mutableMapOf<String, ByteArray>()
-  var filesystemChecks = 0
   val downloadErrors = mutableMapOf<String, DownloadError>()
   val responses =
     mutableMapOf(
@@ -233,14 +245,11 @@ private class KonancInstallFake(os: String = "linux", arch: String = "x86_64") {
     )
   val deps =
     KonancInstallDeps(
-      exists = {
-        filesystemChecks++
-        it in files
-      },
+      exists = { it in files },
       createWorkspace = { Ok(workspace) },
       download = { url, destination, headers ->
         requests.add(url)
-        if (url == metadataUrl) assertTrue(!headers?.get("User-Agent").isNullOrBlank())
+        if (url == metadataUrl) assertEquals("kolt/$KOLT_VERSION", headers?.get("User-Agent"))
         val body = responses[url]
         val error = downloadErrors[url]
         if (error != null) Err(error)

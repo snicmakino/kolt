@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
+import kolt.config.KOLT_VERSION
 import kolt.config.KoltPaths
 import kolt.infra.*
 import kotlinx.serialization.json.*
@@ -390,6 +391,16 @@ internal fun konancDownloadUrl(
 ): String =
   "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-$os-$arch-$version.${konancArchiveExtension(os)}"
 
+internal fun konancVersionFirstDownloadUrl(
+  version: String,
+  arch: String = konancHostArch(),
+  os: String = konancHostOs(),
+): String =
+  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-$version-$os-$arch.${konancArchiveExtension(os)}"
+
+internal fun konancReleaseApiUrl(version: String): String =
+  "https://api.github.com/repos/JetBrains/kotlin/releases/tags/v$version"
+
 private fun konancArchiveExtension(os: String): String = if (os == "windows") "zip" else "tar.gz"
 
 internal fun konancSha256Url(
@@ -446,17 +457,17 @@ internal fun installKonancToolchain(
   os: String = konancHostOs(),
   deps: KonancInstallDeps = KonancInstallDeps(),
 ): Result<Unit, ToolchainError> {
-  checkKonancHost(os, arch).getOrElse {
-    return Err(it)
-  }
   val finalPath = paths.konancPath(version)
   val binPath = paths.konancBin(version)
   if (deps.exists(binPath)) {
     progressSink("konanc $version is already installed at $finalPath")
     return Ok(Unit)
   }
+  deps.mkdir("${paths.toolchainsDir}/konanc").getOrElse {
+    return Err(ToolchainError("could not create directory ${it.path}"))
+  }
   val workspace =
-    deps.createWorkspace("${paths.toolchainsDir}/konanc").getOrElse {
+    deps.createWorkspace("${paths.toolchainsDir}/.install").getOrElse {
       return Err(ToolchainError("could not create directory ${it.path}"))
     }
   try {
@@ -464,8 +475,8 @@ internal fun installKonancToolchain(
     val metadataPath = "$workspace/checksum"
     val extractTempDir = "$workspace/extract"
     val oldUrl = konancDownloadUrl(version, arch, os)
-    val newName = "kotlin-native-prebuilt-$version-$os-$arch.${konancArchiveExtension(os)}"
-    val newUrl = "https://github.com/JetBrains/kotlin/releases/download/v$version/$newName"
+    val newUrl = konancVersionFirstDownloadUrl(version, arch, os)
+    val newName = newUrl.substringAfterLast('/')
     var checksumUrl = konancSha256Url(version, arch, os)
     var useApi = false
     progressSink("downloading konanc $version...")
@@ -484,9 +495,9 @@ internal fun installKonancToolchain(
         return Err(ToolchainError(formatDownloadError("konanc", version, archivePath, it)))
       }
       useApi = true
-      checksumUrl = "https://api.github.com/repos/JetBrains/kotlin/releases/tags/v$version"
+      checksumUrl = konancReleaseApiUrl(version)
     }
-    val headers = if (useApi) mapOf("User-Agent" to "kolt") else null
+    val headers = if (useApi) mapOf("User-Agent" to "kolt/$KOLT_VERSION") else null
     deps.download(checksumUrl, metadataPath, headers).getOrElse {
       if (useApi && it is DownloadError.HttpFailed && it.statusCode in listOf(403, 429)) {
         return Err(
