@@ -68,5 +68,5 @@ if ($failures.Count -ne 0) {
     exit 1
 }
 Write-Host 'windows_deadline_test: all checks passed'
-# The failing case leaves \$LASTEXITCODE at 1, and the pwsh step wrapper exits with it.
+# The failing case leaves $LASTEXITCODE at 1, and the pwsh step wrapper exits with it.
 exit 0
