@@ -26,6 +26,7 @@ import kolt.concurrency.LockHandle
 import kolt.concurrency.ProjectLock
 import kolt.config.*
 import kolt.infra.*
+import kolt.infra.output.ColorPolicy
 import kolt.infra.output.eprintDiagnostic
 import kolt.infra.output.eprintError
 import kolt.infra.output.eprintNote
@@ -871,7 +872,7 @@ private fun doNativeBuildInner(
   // `nativeLibraryCommand` / `nativeLinkCommand` put the binary at [0]
   // for the subprocess call site; strip it when handing off to the
   // backend so the daemon and subprocess paths share the same argv shape.
-  backend.compile(libraryCmd.args.drop(1)).getOrElse { error ->
+  runNativeCompileAttempt(backend, libraryCmd.args.drop(1)).getOrElse { error ->
     reportNativeCompileError(error, "compilation")
     return Err(EXIT_BUILD_ERROR)
   }
@@ -928,14 +929,27 @@ private fun doNativeBuildInner(
   return Ok(BuildResult(config, classpath = null, javaPath = null))
 }
 
-// Surface konanc stderr before the one-line fallback/error summary so the
-// user sees the actual diagnostic. CompilationFailed rides the
-// backend-supplied stderr; other variants don't have diagnostic content.
-private fun reportNativeCompileError(error: NativeCompileError, context: String) {
-  if (error is NativeCompileError.CompilationFailed && error.stderr.isNotEmpty()) {
-    eprintln(maybeStripAnsi(error.stderr.trimEnd('\n')))
-  }
-  eprintln(formatNativeCompileError(error, context))
+internal fun runNativeCompileAttempt(
+  backend: NativeCompilerBackend,
+  args: List<String>,
+  stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
+): Result<NativeCompileOutcome, NativeCompileError> {
+  val result = backend.compile(args)
+  val stderr =
+    when (val error = result.getError()) {
+      is NativeCompileError.CompilationFailed -> error.stderr
+      else -> result.get()?.stderr.orEmpty()
+    }
+  if (stderr.isNotEmpty()) stderrSink(maybeStripAnsi(stderr))
+  return result
+}
+
+internal fun reportNativeCompileError(
+  error: NativeCompileError,
+  context: String,
+  sink: (String) -> Unit = ::eprintln,
+) {
+  sink(formatNativeCompileError(error, context))
 }
 
 // On konanc non-zero exit, retry once after wiping the IC cache — konanc
@@ -955,13 +969,20 @@ private fun reportNativeCompileError(error: NativeCompileError, context: String)
 internal fun runNativeLinkWithIcFallback(
   backend: NativeCompilerBackend,
   args: List<String>,
+  stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
+  policy: ColorPolicy = ColorPolicy.current(),
   wipeCache: () -> Boolean,
 ): Result<NativeCompileOutcome, NativeCompileError> {
-  val first = backend.compile(args)
+  val first = runNativeCompileAttempt(backend, args, stderrSink)
   val firstError = first.getError() ?: return first
   if (firstError !is NativeCompileError.CompilationFailed) return first
   if (!wipeCache()) return first
-  return backend.compile(args)
+  eprintNote(
+    "cleared native IC cache; retrying link",
+    policy = policy,
+    sink = { stderrSink(it + "\n") },
+  )
+  return runNativeCompileAttempt(backend, args, stderrSink)
 }
 
 private fun newestDefMtime(config: KoltConfig): Long? {
@@ -1548,7 +1569,7 @@ private fun doNativeTest(
   println("compiling tests (native)...")
   // ADR 0024 §4: backend.compile takes konanc args *after* the binary;
   // mirror doNativeBuildInner's drop(1).
-  backend.compile(libraryCmd.args.drop(1)).getOrElse { error ->
+  runNativeCompileAttempt(backend, libraryCmd.args.drop(1)).getOrElse { error ->
     reportNativeCompileError(error, "test compilation")
     return Err(EXIT_BUILD_ERROR)
   }
@@ -1562,7 +1583,7 @@ private fun doNativeTest(
       konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
     )
   println("linking tests (native)...")
-  backend.compile(linkCmd.args.drop(1)).getOrElse { error ->
+  runNativeCompileAttempt(backend, linkCmd.args.drop(1)).getOrElse { error ->
     reportNativeCompileError(error, "test linking")
     return Err(EXIT_BUILD_ERROR)
   }

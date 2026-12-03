@@ -154,6 +154,7 @@ internal fun nativeLibraryCommand(
   val args = buildList {
     add(konancPath ?: "konanc")
     add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     addAll(effectiveSourceDirs(config))
@@ -194,6 +195,7 @@ internal fun nativeLinkCommand(
   val args = buildList {
     add(konancPath ?: "konanc")
     add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     add("-p")
@@ -230,6 +232,7 @@ internal fun nativeTestLibraryCommand(
   val args = buildList {
     add(konancPath ?: "konanc")
     add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     addAll(effectiveSourceDirs(config))
@@ -267,6 +270,7 @@ internal fun nativeTestLinkCommand(
   val args = buildList {
     add(konancPath ?: "konanc")
     add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     add("-p")

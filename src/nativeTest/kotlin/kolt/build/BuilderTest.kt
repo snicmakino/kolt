@@ -154,6 +154,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -180,6 +181,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -207,6 +209,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -246,6 +249,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -273,6 +277,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -317,6 +322,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -349,6 +355,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -398,6 +405,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -471,6 +479,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -502,6 +511,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -531,6 +541,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -560,6 +571,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -600,6 +612,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -636,6 +649,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -663,6 +677,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -867,6 +882,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src/commonMain",
@@ -898,6 +914,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src/commonMain",
@@ -922,7 +939,8 @@ class BuilderTest {
     assertFalse(cmd.args.contains("src/darwinMain"))
   }
 
-  // Apart from the managed data directory, non-split projects retain pre-ADR-0035 args:
+  // Apart from the managed data directory and partial-linkage log level, non-split projects
+  // retain pre-ADR-0035 args:
   // no -Xmulti-platform, no -Xcommon-sources, and the free sources are exactly
   // [build] sources / + testSources.
   @Test
@@ -934,6 +952,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -961,6 +980,7 @@ class BuilderTest {
       listOf(
         "konanc",
         "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
