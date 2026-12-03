@@ -130,7 +130,7 @@ class BtaSerializationPluginTest {
   // to parser defaults (see BtaIncrementalCompiler.kt header comment on
   // ordering). A regression that splits the call into two would wipe the
   // plugin freeArgs, silently producing non-serializable output. This test
-  // catches that: with compiler=2.3.20 / version=2.1.0 the language-version
+  // catches that: with compiler=2.5.0 / version=2.3.0 the language-version
   // translator emits two arg pairs, and if plugin args lost the ordering
   // race the `$$serializer.class` synthesis would disappear.
   @Test
@@ -154,16 +154,16 @@ class BtaSerializationPluginTest {
     val projectStateDir = workRoot.resolve("ic").apply { createDirectories() }
     val workingDir = projectStateDir.resolve("main").apply { createDirectories() }
 
-    // version=2.1.0 with compiler=2.3.20 makes LanguageVersionTranslator emit
-    // `-language-version 2.1 -api-version 2.1`; PluginTranslator emits
+    // version=2.3.0 with compiler=2.5.0 makes LanguageVersionTranslator emit
+    // `-language-version 2.3 -api-version 2.3`; PluginTranslator emits
     // `-Xplugin=<serialization jar>`. The batch invariant is that both sets
     // survive into the compile.
     val compiler =
       BtaIncrementalCompiler.create(
           btaImplJars = btaImplJars,
           pluginJars = mapOf("serialization" to serializationPluginJars),
-          kotlinLanguageVersion = "2.1.0",
-          kotlinCompilerVersion = "2.3.20",
+          kotlinLanguageVersion = "2.3.0",
+          kotlinCompilerVersion = "2.5.0",
         )
         .getOrElse { fail("failed to load BTA toolchain: $it") }
 

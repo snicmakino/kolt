@@ -16,8 +16,9 @@ import kotlin.test.fail
 class BtaSnapshotCacheImplIsolationTest {
 
   private val bundledImplJars: List<Path> = systemClasspath("kolt.ic.btaImplClasspath")
-  private val newerImplJars: List<Path> = systemClasspath("kolt.ic.btaImpl25Classpath")
-  private val sharedClasspath: List<Path> = systemClasspath("kolt.ic.fixtureClasspath")
+  private val floorImplJars: List<Path> = systemClasspath("kolt.ic.btaImplFloorClasspath")
+  // The floor stdlib: its metadata is readable by both compilers.
+  private val sharedClasspath: List<Path> = systemClasspath("kolt.ic.fixtureFloorClasspath")
 
   @Test
   fun `two impl versions sharing cache directories both compile the same classpath`() {
@@ -25,7 +26,7 @@ class BtaSnapshotCacheImplIsolationTest {
     val classpathSnapshotsDir = root.resolve("classpath-snapshots")
     val shrunkSnapshotsDir = root.resolve("shrunk-snapshots")
 
-    for ((label, implJars) in listOf("bundled" to bundledImplJars, "newer" to newerImplJars)) {
+    for ((label, implJars) in listOf("bundled" to bundledImplJars, "floor" to floorImplJars)) {
       val workRoot = root.resolve(label).apply { createDirectories() }
       val source =
         workRoot.resolve("Main.kt").also {

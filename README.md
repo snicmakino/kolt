@@ -134,7 +134,7 @@ name = "my-app"
 version = "0.1.0"
 
 [kotlin]
-version = "2.3.20"
+version = "2.5.0"
 
 [kotlin.plugins]
 serialization = true
@@ -380,7 +380,7 @@ Planned post-1.0:
 
 ## Kotlin version support
 
-kolt supports Kotlin **2.3.0 through 2.5.x** as a first-class daemon target. Any `kolt.toml` with `[kotlin] version` in that range uses the warm compiler daemon, including `[kotlin.plugins]` projects. Kotlin 2.3.20 ships bundled so the first build pays no download; other versions are fetched from Maven Central on first use and cached under `~/.kolt/cache/`.
+kolt supports Kotlin **2.3.0 through 2.5.x** as a first-class daemon target. Any `kolt.toml` with `[kotlin] version` in that range uses the warm compiler daemon, including `[kotlin.plugins]` projects. Kotlin 2.5.0 ships bundled so the first build pays no download; other versions are fetched from Maven Central on first use and cached under `~/.kolt/cache/`.
 
 Below 2.3.0 is a soft floor: `kolt build` still works via subprocess compile and prints a one-line warning per affected build. Pass `--no-daemon` to silence the warning — it bypasses the daemon entirely and is always available regardless of Kotlin version.
 

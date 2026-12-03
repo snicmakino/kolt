@@ -14,17 +14,19 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-// The adapter is compiled against one BTA API version but loads whichever
-// impl the project's `[kotlin] version` asks for (ADR 0022 §7). The fixture
-// must have a non-empty classpath: that argument is where 2.5.0 diverged.
-class BtaNewerImplCompatTest {
+// The adapter is compiled against the bundled BTA API but loads whichever
+// impl the project's `[kotlin] version` asks for (ADR 0022 §7). These run it
+// against the soft-floor impl (2.3.0). Path-valued arguments are where the
+// impl families diverge: structured keys are `List<Path>` from 2.5.0 and
+// `String` / `Array<String>` before.
+class BtaFloorImplCompatTest {
 
-  private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImpl25Classpath")
-  private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixture25Classpath")
+  private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplFloorClasspath")
+  private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureFloorClasspath")
 
   @Test
-  fun `cold compile with a classpath succeeds on a 2_5_0 impl`() {
-    val workRoot = Files.createTempDirectory("bta-impl25-")
+  fun `cold compile with a classpath succeeds on the floor impl`() {
+    val workRoot = Files.createTempDirectory("bta-floor-")
     val sourceFile =
       workRoot.resolve("Main.kt").also {
         it.writeText(
@@ -48,7 +50,7 @@ class BtaNewerImplCompatTest {
     compiler
       .compile(
         IcRequest(
-          projectId = "impl-2-5-compat",
+          projectId = "floor-compat",
           projectRoot = workRoot,
           sources = listOf(sourceFile),
           classpath = fixtureClasspath,
@@ -66,8 +68,8 @@ class BtaNewerImplCompatTest {
   }
 
   @Test
-  fun `test-scope compile sees main internals through friend paths on a 2_5_0 impl`() {
-    val workRoot = Files.createTempDirectory("bta-impl25-friend-")
+  fun `test-scope compile sees main internals through friend paths on the floor impl`() {
+    val workRoot = Files.createTempDirectory("bta-floor-friend-")
     val compiler =
       BtaIncrementalCompiler.create(btaImplJars).getOrElse {
         fail("failed to load BTA toolchain: $it")
@@ -81,7 +83,7 @@ class BtaNewerImplCompatTest {
     compiler
       .compile(
         IcRequest(
-          projectId = "impl-2-5-friend",
+          projectId = "floor-friend",
           projectRoot = workRoot,
           sources = listOf(mainSource),
           classpath = fixtureClasspath,
@@ -99,7 +101,7 @@ class BtaNewerImplCompatTest {
     compiler
       .compile(
         IcRequest(
-          projectId = "impl-2-5-friend",
+          projectId = "floor-friend",
           projectRoot = workRoot,
           sources = listOf(testSource),
           classpath = fixtureClasspath + listOf(mainOut),

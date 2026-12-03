@@ -121,7 +121,7 @@ name = "my-app"
 version = "0.1.0"
 
 [kotlin]
-version = "2.3.20"
+version = "2.5.0"
 
 [kotlin.plugins]
 serialization = true
@@ -367,7 +367,7 @@ v1.0 以降で対応予定：
 
 ## Kotlin バージョンサポート
 
-kolt は **Kotlin 2.3.0 から 2.5.x まで** を daemon のファーストクラス対象としてサポートします。`kolt.toml` の `[kotlin] version` がこの範囲にあれば、`[kotlin.plugins]` を使うプロジェクトも含め常に warm compiler daemon を通ります。Kotlin 2.3.20 はバンドル済みなので初回ビルドでダウンロードは発生しません。他のバージョンは初回使用時に Maven Central から取得され `~/.kolt/cache/` にキャッシュされます。
+kolt は **Kotlin 2.3.0 から 2.5.x まで** を daemon のファーストクラス対象としてサポートします。`kolt.toml` の `[kotlin] version` がこの範囲にあれば、`[kotlin.plugins]` を使うプロジェクトも含め常に warm compiler daemon を通ります。Kotlin 2.5.0 はバンドル済みなので初回ビルドでダウンロードは発生しません。他のバージョンは初回使用時に Maven Central から取得され `~/.kolt/cache/` にキャッシュされます。
 
 2.3.0 未満は soft floor です：`kolt build` は subprocess で動作し、該当ビルドごとに 1 行の警告が出ます。`--no-daemon` を渡すと警告は消え、Kotlin バージョンによらず常に利用できます。
 

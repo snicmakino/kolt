@@ -15,7 +15,7 @@ import kotlin.system.exitProcess
 // `BUNDLED_DAEMON_KOTLIN_VERSION`, `KOLT_DAEMON_KOTLIN_VERSION`, and the
 // kotlinc/BTA artifact pins in the daemons' Gradle scripts; `DriftGuardsTest`
 // guards against drift.
-internal const val KOLT_NATIVE_DAEMON_KOTLIN_VERSION: String = "2.3.20"
+internal const val KOLT_NATIVE_DAEMON_KOTLIN_VERSION: String = "2.5.0"
 
 // ADR 0024 §8: --konanc-jar and --konan-home are the two paths the daemon
 // needs to locate and drive `kotlin-native-compiler-embeddable.jar`. They
