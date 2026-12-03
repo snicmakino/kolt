@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Generate deterministic native fixtures for IC spike (#160).
-# Usage: ./gen.sh            # regenerates fixtures/native-{1,10,25,50}
+# Usage: ./gen.sh            # regenerates fixtures/<kotlin>/native-{1,10,25,50}
 #        ./gen.sh 1 10 25 50 # same, explicit sizes
+#        KOTLIN_VERSION=2.3.20 ./gen.sh
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-FIX_DIR="$HERE/fixtures"
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
+FIX_DIR="$HERE/fixtures/$KOTLIN_VERSION"
 
 SIZES=("${@:-1 10 25 50}")
 # shellcheck disable=SC2206
 SIZES=(${SIZES[@]})
 
-KOTLIN_VERSION="2.3.20"
 
 write_kolt_toml() {
   local name="$1"

@@ -22,23 +22,41 @@
 #     (touch − noop) is the incremental ceiling: the maximum wall time a
 #     Phase B implementation could ever hope to recover.
 #
-# Output: raw per-run table appended into results-YYYY-MM-DD.md next to this
-# script. Does not modify kolt source or ADRs.
+# Output: raw per-run table appended into results-YYYY-MM-DD-kotlin-<v>.md
+# next to this script. Does not modify kolt source or ADRs.
+#
+# Parameters (environment):
+#   KOTLIN_VERSION  fixture set to measure (default 2.5.0; generate it with
+#                   `KOTLIN_VERSION=<v> ./gen.sh`)
+#   KOLT_BIN        kolt binary under test (default: the self-host release
+#                   build, build/release/linuxX64/kolt.kexe)
+#   KOLT_COMMIT     commit the binary was built from; recorded in the header
+#   MODES           space-separated mode list (default: every mode except
+#                   gradle, whose wrapper left the repo in #316)
+#   SIZES           space-separated fixture sizes (default "1 10 25 50")
+# A binary outside an installed tree has no libexec/, so point it at the
+# daemon thin jars with KOLT_DAEMON_JAR; without it every daemon-* mode
+# silently measures the subprocess fallback.
 
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-FIX_DIR="$HERE/fixtures"
-KOLT_BIN="$REPO_ROOT/build/bin/linuxX64/releaseExecutable/kolt.kexe"
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
+FIX_DIR="$HERE/fixtures/$KOTLIN_VERSION"
+KOLT_BIN="${KOLT_BIN:-$REPO_ROOT/build/release/linuxX64/kolt.kexe}"
+KOLT_COMMIT="${KOLT_COMMIT:-unrecorded}"
 
-SIZES=(1 10 25 50)
-N_RUNS=10
+# shellcheck disable=SC2206
+SIZES=(${SIZES:-1 10 25 50})
+# shellcheck disable=SC2206
+MODES=(${MODES:-nodaemon daemon-cold daemon-warm daemon-warm-noop daemon-warm-touch})
+N_RUNS="${N_RUNS:-10}"
 WARM_DISCARD=5
 
 # Pick an output path that does not clobber a previous run on the same day.
 # Previous runs survive as results-YYYY-MM-DD.md, results-YYYY-MM-DD-2.md, ...
-base="$HERE/results-$(date +%Y-%m-%d).md"
+base="$HERE/results-$(date +%Y-%m-%d)-kotlin-${KOTLIN_VERSION}.md"
 if [[ ! -e "$base" ]]; then
   OUT="$base"
 else
@@ -54,15 +72,24 @@ fi
 
 if [[ ! -x "$KOLT_BIN" ]]; then
   echo "release kolt binary not found: $KOLT_BIN" >&2
-  echo "build it first: (cd $REPO_ROOT && ./gradlew linkReleaseExecutableLinuxX64)" >&2
+  echo "build it first: (cd $REPO_ROOT && kolt build --release), or set KOLT_BIN" >&2
   exit 1
+fi
+if [[ -z "${KOLT_DAEMON_JAR:-}" && ! -d "$(dirname "$(dirname "$KOLT_BIN")")/libexec" ]]; then
+  echo "warning: KOLT_DAEMON_JAR unset and no libexec/ next to $KOLT_BIN;" \
+    "daemon-* modes will run the subprocess fallback" >&2
 fi
 
 # Pattern used to find kolt-jvm-compiler-daemon JVM processes. Post-#231 the
 # daemon is launched via `java -cp <cp> kolt.daemon.MainKt` (dev) or
 # `java @<argfile>` (installed) — the main-class FQN is the only invariant
 # across both forms, so we anchor on it.
+# With KOLT_DAEMON_JAR set, only daemons launched from that jar are killed, so
+# daemons other kolt checkouts on the host keep alive survive the run.
 DAEMON_PATTERN='java.*kolt\.daemon\.MainKt'
+if [[ -n "${KOLT_DAEMON_JAR:-}" ]]; then
+  DAEMON_PATTERN="java.*-cp ${KOLT_DAEMON_JAR//./\\.}.*kolt\.daemon\.MainKt"
+fi
 
 # Relative path (from the fixture root) of the source file to touch in the
 # daemon-warm-touch scenario. Picks a mid-graph file so the downstream chain
@@ -75,6 +102,15 @@ designated_touch_file() {
   else
     echo "src/File$((n / 2)).kt"
   fi
+}
+
+# Cold-daemon reset: kill every compiler daemon and drop the shared IC state
+# (BTA working dirs, classpath and shrunk snapshot caches). Socket and log
+# directories of other projects are left alone; with the daemons dead they
+# hold nothing a fresh daemon would reuse.
+reset_daemon_state() {
+  kill_daemon
+  rm -rf "$HOME/.kolt/daemon/ic"
 }
 
 kill_daemon() {
@@ -92,10 +128,15 @@ kill_daemon() {
 # Run a command and print elapsed wall seconds (%e) on stdout.
 # /usr/bin/time writes its format line to stderr, so we capture stderr only
 # by redirecting the child's stdout to /dev/null before merging.
+# A failed build aborts the run instead of recording a fast failure as a sample.
 measure() {
   local t
-  t=$({ /usr/bin/time -f '%e' "$@" >/dev/null; } 2>&1 | tail -1)
-  echo "$t"
+  t=$({ /usr/bin/time -f '%e %x' "$@" >/dev/null; } 2>&1 | tail -1)
+  if [[ "${t#* }" != "0" ]]; then
+    echo "FAIL: '$*' exited ${t#* } in $PWD" >&2
+    exit 1
+  fi
+  echo "${t%% *}"
 }
 
 median_minmax() {
@@ -130,16 +171,16 @@ run_cell() {
       ;;
     daemon-cold)
       for i in $(seq 1 "$total_runs"); do
-        kill_daemon
-        rm -rf "$fixture_dir/build" "$HOME/.kolt/daemon"
+        reset_daemon_state
+        rm -rf "$fixture_dir/build"
         local t; t=$(cd "$fixture_dir" && measure "$KOLT_BIN" build)
         samples+=("$t")
       done
       ;;
     daemon-warm)
       prime="$WARM_DISCARD"
-      kill_daemon
-      rm -rf "$fixture_dir/build" "$HOME/.kolt/daemon"
+      reset_daemon_state
+      rm -rf "$fixture_dir/build"
       for i in $(seq 1 "$((total_runs + prime))"); do
         rm -rf "$fixture_dir/build"
         local t; t=$(cd "$fixture_dir" && measure "$KOLT_BIN" build)
@@ -158,8 +199,8 @@ run_cell() {
       # round-trip are NOT exercised on this path. This is the absolute
       # lower bound any kolt build invocation can hit today.
       prime="$WARM_DISCARD"
-      kill_daemon
-      rm -rf "$fixture_dir/build" "$HOME/.kolt/daemon"
+      reset_daemon_state
+      rm -rf "$fixture_dir/build"
       for i in $(seq 1 "$prime"); do
         (cd "$fixture_dir" && "$KOLT_BIN" build >/dev/null 2>&1)
       done
@@ -175,8 +216,8 @@ run_cell() {
       # this is a full recompile on the warm daemon path. Phase B's target
       # is to push this number toward daemon-warm-noop.
       prime="$WARM_DISCARD"
-      kill_daemon
-      rm -rf "$fixture_dir/build" "$HOME/.kolt/daemon"
+      reset_daemon_state
+      rm -rf "$fixture_dir/build"
       local touch_rel
       touch_rel=$(designated_touch_file "$fixture_size")
       if [[ ! -f "$fixture_dir/$touch_rel" ]]; then
@@ -243,6 +284,11 @@ run_cell() {
   echo "- JDK: $(java -version 2>&1 | head -1)"
   echo "- kolt binary: \`$KOLT_BIN\`"
   echo "- kolt binary mtime: $(date -r "$KOLT_BIN" --iso-8601=seconds)"
+  echo "- kolt binary version: $("$KOLT_BIN" --version 2>&1 | head -1)"
+  echo "- kolt commit: $KOLT_COMMIT"
+  echo "- JVM daemon jar: \`${KOLT_DAEMON_JAR:-<libexec>}\`"
+  echo "- Kotlin (fixtures): $KOTLIN_VERSION"
+  echo "- Load before series: $(uptime)"
   echo "- N per cell: $N_RUNS (warm modes discard first $WARM_DISCARD)"
   echo
   echo "| Fixture | Mode | N | median (s) | min (s) | max (s) | raw |"
@@ -251,15 +297,14 @@ run_cell() {
 
 for n in "${SIZES[@]}"; do
   fix="$FIX_DIR/jvm-${n}"
-  [[ -d "$fix" ]] || { echo "missing fixture $fix — run gen.sh first" >&2; exit 1; }
+  [[ -d "$fix" ]] || { echo "missing fixture $fix — run KOTLIN_VERSION=$KOTLIN_VERSION ./gen.sh first" >&2; exit 1; }
   echo "==> jvm-${n}"
-  run_cell "$fix" nodaemon          "jvm-${n}" "$n"
-  run_cell "$fix" daemon-cold       "jvm-${n}" "$n"
-  run_cell "$fix" daemon-warm       "jvm-${n}" "$n"
-  run_cell "$fix" gradle            "jvm-${n}" "$n"
-  run_cell "$fix" daemon-warm-noop  "jvm-${n}" "$n"
-  run_cell "$fix" daemon-warm-touch "jvm-${n}" "$n"
+  for mode in "${MODES[@]}"; do
+    run_cell "$fix" "$mode" "jvm-${n}" "$n"
+  done
 done
+
+kill_daemon
 
 echo
 echo "results written to $OUT"

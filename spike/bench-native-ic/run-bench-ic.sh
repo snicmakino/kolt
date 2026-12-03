@@ -15,23 +15,35 @@
 #
 # IC modes run sequentially within one fixture: cold populates the cache,
 # then touch/abi-neutral measure incremental rebuilds against that cache.
+#
+# Parameters (environment):
+#   KOTLIN_VERSION  fixture set and konanc version (default 2.5.0)
+#   KONANC_HOME     konanc distribution (default: the kolt-managed one under
+#                   ~/.kolt/toolchains/konanc/<v>; run `kolt build` on a
+#                   fixture once so kolt provisions it and its data dir)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-FIX_DIR="$HERE/fixtures"
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
+FIX_DIR="$HERE/fixtures/$KOTLIN_VERSION"
 
-SIZES=(1 10 25 50)
-CANDIDATES=(ic lib-cache lib-cache-auto ic+lib-cache)
+# shellcheck disable=SC2206
+SIZES=(${SIZES:-1 10 25 50})
+# shellcheck disable=SC2206
+CANDIDATES=(${CANDIDATES:-ic lib-cache lib-cache-auto ic+lib-cache})
 EDIT_MODES=(cold touch abi-neutral)
-N_RUNS=5
+N_RUNS="${N_RUNS:-5}"
 
-KOTLIN_VERSION="2.3.20"
-KONANC="$HOME/.konan/kotlin-native-prebuilt-linux-x86_64-${KOTLIN_VERSION}/bin/konanc"
+KONANC_HOME="${KONANC_HOME:-$HOME/.kolt/toolchains/konanc/$KOTLIN_VERSION}"
+KONANC="$KONANC_HOME/bin/konanc"
+# Same data dir kolt passes (KoltPaths.konanDataDir), so konanc reuses the
+# dependencies kolt already provisioned instead of downloading into ~/.konan.
+KONAN_DATA_DIR="$KONANC_HOME/data"
 NATIVE_TARGET="linux_x64"
 
 # Output file.
-base="$HERE/results-ic-$(date +%Y-%m-%d).md"
+base="$HERE/results-ic-$(date +%Y-%m-%d)-kotlin-${KOTLIN_VERSION}.md"
 if [[ ! -e "$base" ]]; then
   OUT="$base"
 else
@@ -50,7 +62,7 @@ if [[ ! -x "$KONANC" ]]; then
   exit 1
 fi
 
-DIST_CACHE="$HOME/.konan/kotlin-native-prebuilt-linux-x86_64-${KOTLIN_VERSION}/klib/cache"
+DIST_CACHE="$KONANC_HOME/klib/cache"
 if [[ ! -d "$DIST_CACHE" ]]; then
   echo "distribution stdlib cache not found: $DIST_CACHE" >&2
   exit 1
@@ -101,7 +113,8 @@ konanc_library() {
   local extra=("$@")
   local sources
   sources=($(find "$dir/src" -name '*.kt' | sort))
-  "$KONANC" -target "$NATIVE_TARGET" \
+  "$KONANC" "-Xkonan-data-dir=$KONAN_DATA_DIR" -Xpartial-linkage-loglevel=WARNING \
+    -target "$NATIVE_TARGET" \
     "${sources[@]}" \
     -p library -nopack \
     -o "$dir/build/${name}-klib" \
@@ -114,7 +127,8 @@ konanc_link() {
   local dir="$1"; shift
   local name="$1"; shift
   local extra=("$@")
-  "$KONANC" -target "$NATIVE_TARGET" \
+  "$KONANC" "-Xkonan-data-dir=$KONAN_DATA_DIR" -Xpartial-linkage-loglevel=WARNING \
+    -target "$NATIVE_TARGET" \
     -p program \
     -e "bench.main" \
     "-Xinclude=$dir/build/${name}-klib" \
@@ -143,7 +157,7 @@ do_build() {
       stage2_extra=("-Xcache-directory=$DIST_CACHE")
       ;;
     lib-cache-auto)
-      stage2_extra=("-Xauto-cache-dir=$lib_cache" "-Xauto-cache-from=$HOME/.konan/kotlin-native-prebuilt-linux-x86_64-${KOTLIN_VERSION}/klib")
+      stage2_extra=("-Xauto-cache-dir=$lib_cache" "-Xauto-cache-from=$KONANC_HOME/klib")
       ;;
     ic+lib-cache)
       stage2_extra=(-Xenable-incremental-compilation "-Xic-cache-dir=$ic_cache" "-Xcache-directory=$DIST_CACHE")
@@ -173,7 +187,9 @@ do_build() {
   echo
   echo "konanc: \`$KONANC\`"
   echo "kotlin: \`$KOTLIN_VERSION\`"
+  echo "konan data dir: \`$KONAN_DATA_DIR\`"
   echo "host: \`$(uname -srm)\`"
+  echo "load before series: \`$(uptime)\`"
   echo "runs per cell: $N_RUNS"
   echo
   echo "## Results"

@@ -11,20 +11,33 @@
 #   abi-neutral — build/ preserved, append/remove a comment in a mid-graph file
 #
 # N=5 per cell (native compiles are slow), median/min/max reported.
-# Output: results-YYYY-MM-DD.md next to this script.
+# Output: results-YYYY-MM-DD-kotlin-<v>.md next to this script.
+#
+# Parameters (environment):
+#   KOTLIN_VERSION  fixture set (default 2.5.0; `KOTLIN_VERSION=<v> ./gen.sh`)
+#   KOLT_BIN        kolt binary (default build/release/linuxX64/kolt.kexe)
+#   KOLT_COMMIT     commit the binary was built from; recorded in the header
+#   KOLT_FLAGS      extra `kolt build` flags, e.g. "--no-daemon" or "--release"
+# Set KOLT_NATIVE_DAEMON_JAR when the binary has no libexec/ sibling, or the
+# build silently takes the konanc subprocess path.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-FIX_DIR="$HERE/fixtures"
-KOLT_BIN="$REPO_ROOT/build/bin/linuxX64/releaseExecutable/kolt.kexe"
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
+FIX_DIR="$HERE/fixtures/$KOTLIN_VERSION"
+KOLT_BIN="${KOLT_BIN:-$REPO_ROOT/build/release/linuxX64/kolt.kexe}"
+KOLT_COMMIT="${KOLT_COMMIT:-unrecorded}"
+# shellcheck disable=SC2206
+KOLT_FLAGS=(${KOLT_FLAGS:-})
 
-SIZES=(1 10 25 50)
+# shellcheck disable=SC2206
+SIZES=(${SIZES:-1 10 25 50})
 MODES=(cold noop touch abi-neutral)
-N_RUNS=5
+N_RUNS="${N_RUNS:-5}"
 
 # Pick an output path that does not clobber a previous run on the same day.
-base="$HERE/results-$(date +%Y-%m-%d).md"
+base="$HERE/results-$(date +%Y-%m-%d)-kotlin-${KOTLIN_VERSION}.md"
 if [[ ! -e "$base" ]]; then
   OUT="$base"
 else
@@ -40,7 +53,7 @@ fi
 
 if [[ ! -x "$KOLT_BIN" ]]; then
   echo "release kolt binary not found: $KOLT_BIN" >&2
-  echo "build it first: (cd $REPO_ROOT && ./gradlew linkReleaseExecutableLinuxX64)" >&2
+  echo "build it first: (cd $REPO_ROOT && kolt build --release), or set KOLT_BIN" >&2
   exit 1
 fi
 
@@ -85,7 +98,7 @@ time_kolt_build() {
   local start end rc
   start=$(date +%s%N)
   rc=0
-  (cd "$dir" && "$KOLT_BIN" build >/dev/null 2>&1) || rc=$?
+  (cd "$dir" && "$KOLT_BIN" build "${KOLT_FLAGS[@]}" >/dev/null 2>&1) || rc=$?
   end=$(date +%s%N)
   if [[ "$rc" -ne 0 ]]; then
     echo "FAIL: kolt build exited $rc in $dir" >&2
@@ -97,7 +110,7 @@ time_kolt_build() {
 # Ensure a warm build exists (for noop/touch/abi-neutral modes).
 ensure_warm_build() {
   local dir="$1"
-  (cd "$dir" && rm -rf build/ && "$KOLT_BIN" build >/dev/null 2>&1) || {
+  (cd "$dir" && rm -rf build/ && "$KOLT_BIN" build "${KOLT_FLAGS[@]}" >/dev/null 2>&1) || {
     echo "FAIL: warm-up build failed in $dir" >&2
     exit 1
   }
@@ -121,9 +134,11 @@ stats() {
 {
   echo "# Native IC spike — $(date +%Y-%m-%d)"
   echo
-  echo "kolt: \`$KOLT_BIN\` ($(stat -c '%y' "$KOLT_BIN" | cut -d. -f1))"
-  echo "kotlin: \`$(head -5 "$FIX_DIR/native-1/kolt.toml" | grep kotlin | cut -d'"' -f2)\`"
+  echo "kolt: \`$KOLT_BIN\` ($(stat -c '%y' "$KOLT_BIN" | cut -d. -f1), $("$KOLT_BIN" --version 2>&1 | head -1), commit $KOLT_COMMIT)"
+  echo "kolt flags: \`build ${KOLT_FLAGS[*]:-}\`, native daemon jar: \`${KOLT_NATIVE_DAEMON_JAR:-<libexec>}\`"
+  echo "kotlin: \`$KOTLIN_VERSION\`"
   echo "host: \`$(uname -srm)\`"
+  echo "load before series: \`$(uptime)\`"
   echo "runs per cell: $N_RUNS"
   echo
   echo "| size | mode | median (ms) | min (ms) | max (ms) | raw (ms) |"
