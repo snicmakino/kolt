@@ -11,6 +11,9 @@
 # assemble-dist.sh release staging
 /dist/
 
+# scripts/ktest.sh test logs
+/ktest-logs/
+
 # IDE
 .idea/
 *.iml

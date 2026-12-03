@@ -88,16 +88,13 @@ jobs:
             -C "$BOOTSTRAP_DIR" --strip-components=1
           "$BOOTSTRAP_KOLT" --version
 
-      # `--ktest_logger=SILENT` collapses the per-test GTEST output (~2k
-      # lines for the full suite) down to a summary; failure stack traces
-      # still surface on stderr. The `::group::` markers fold the step
-      # output in the GHA UI by default.
+      - name: Check ktest.sh
+        run: test/ktest_test.sh
+
+      # scripts/ktest.sh folds the GTest output, names failed and unfinished
+      # tests outside the fold, and kills a run that hangs (#578).
       - name: Run kolt test
-        run: |
-          set -euo pipefail
-          echo "::group::kolt test"
-          "$BOOTSTRAP_KOLT" test -- --ktest_logger=SILENT
-          echo "::endgroup::"
+        run: scripts/ktest.sh kolt-test 600 "$BOOTSTRAP_KOLT" test
 
       # The self-update suite is libcurl/loopback-free (#444); the one real
       # libcurl GET+decode check lives in GithubReleasesClientWireIT,
@@ -108,12 +105,9 @@ jobs:
       # `kolt test` short-circuits via the up-to-date cache and never runs it.
       - name: Run isolated self-update wire test
         run: |
-          set -euo pipefail
-          echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
-            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_SELFUPDATE_WIRE_IT=1 scripts/ktest.sh selfupdate-wire-it 300 \
+            build/debug/linuxX64/kolt-test.kexe \
+            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*'
 
       # The publish suite's real libcurl PUT checks (UploaderWireIT and the
       # end-to-end PublishWireIT, #21) are env-gated (KOLT_PUBLISH_WIRE_IT) so
@@ -123,12 +117,9 @@ jobs:
       # test. Neither selected class forks.
       - name: Run isolated publish wire tests
         run: |
-          set -euo pipefail
-          echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
-            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_PUBLISH_WIRE_IT=1 scripts/ktest.sh publish-wire-it 300 \
+            build/debug/linuxX64/kolt-test.kexe \
+            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*'
 
       # The Dokka javadoc wire test resolves the real Dokka toolchain from Maven
       # Central (libcurl download) AND forks a JVM to run Dokka, in one process.
@@ -137,12 +128,9 @@ jobs:
       # must run alone in its own process via --ktest_filter.
       - name: Run isolated Dokka javadoc wire test
         run: |
-          set -euo pipefail
-          echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/linuxX64/kolt-test.kexe \
-            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_DOKKA_WIRE_IT=1 scripts/ktest.sh dokka-wire-it 300 \
+            build/debug/linuxX64/kolt-test.kexe \
+            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*'
 
       # Early-detection guard: build the JVM daemon project standalone with
       # the bootstrap kolt and assert the thin jar materializes. self-host-
@@ -389,42 +377,34 @@ jobs:
       # cinterop gate's signal — the gate fires regardless via `if: always()`.
       - name: Run kolt test
         continue-on-error: true
-        run: |
-          set -euo pipefail
-          echo "::group::kolt test"
-          "$MACOS_BOOTSTRAP_KOLT" test \
-            > >(tee kolt-test.stdout) \
-            2> >(tee kolt-test.stderr >&2) \
-            -- --ktest_logger=SILENT
-          echo "::endgroup::"
+        run: scripts/ktest.sh kolt-test 600 "$MACOS_BOOTSTRAP_KOLT" test
 
       # Phase 2 observability gate (#494 / Req 8.1, 8.2, 8.3). Asserts that
-      # cinterop ran for all three klibs (libcurl / libarchive / un — the
-      # "generating cinterop klib for X" message is on stdout), no
-      # curl/curl.h or archive.h not-found regression returned (stderr),
-      # and the kolt-test host-default switch notice was emitted (stderr).
+      # cinterop ran for all three klibs (libcurl / libarchive / un), no
+      # curl/curl.h or archive.h not-found regression returned, and the
+      # kolt-test host-default switch notice was emitted. ktest.sh writes
+      # stdout and stderr to one log.
       # `if: always()` so the gate fires even when an earlier step failed.
       - name: Assert macos cinterop gate (#494 Req 8)
         if: always()
         run: |
           set -euo pipefail
-          for f in kolt-test.stdout kolt-test.stderr; do
-            test -f "$f" || {
-              echo "::error::$f not captured — earlier step skipped" >&2
-              exit 1
-            }
-          done
-          if grep -E '(curl/curl\.h|archive\.h).*file not found' kolt-test.stderr; then
+          log=ktest-logs/kolt-test.log
+          test -f "$log" || {
+            echo "::error::$log not captured — earlier step skipped" >&2
+            exit 1
+          }
+          if grep -E '(curl/curl\.h|archive\.h).*file not found' "$log"; then
             echo "::error::#494 regression: cinterop header not found on macos" >&2
             exit 1
           fi
           for klib in libcurl libarchive un; do
-            grep -q "generating cinterop klib for $klib" kolt-test.stdout || {
+            grep -q "generating cinterop klib for $klib" "$log" || {
               echo "::error::cinterop did not generate $klib klib — Phase 2 effective target may have regressed" >&2
               exit 1
             }
           done
-          grep -q 'using host target' kolt-test.stderr || {
+          grep -q 'using host target' "$log" || {
             echo "::error::host-default switch notice missing — kolt test default may have regressed (Req 5.1)" >&2
             exit 1
           }
@@ -432,30 +412,21 @@ jobs:
 
       - name: Run isolated self-update wire test
         run: |
-          set -euo pipefail
-          echo "::group::self-update wire IT"
-          KOLT_SELFUPDATE_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_SELFUPDATE_WIRE_IT=1 scripts/ktest.sh selfupdate-wire-it 300 \
+            build/debug/macosArm64/kolt-test.kexe \
+            '--ktest_filter=kolt.selfupdate.GithubReleasesClientWireIT.*'
 
       - name: Run isolated publish wire tests
         run: |
-          set -euo pipefail
-          echo "::group::publish wire IT"
-          KOLT_PUBLISH_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_PUBLISH_WIRE_IT=1 scripts/ktest.sh publish-wire-it 300 \
+            build/debug/macosArm64/kolt-test.kexe \
+            '--ktest_filter=kolt.infra.UploaderWireIT.*:kolt.publish.PublishWireIT.*'
 
       - name: Run isolated Dokka javadoc wire test
         run: |
-          set -euo pipefail
-          echo "::group::dokka javadoc wire IT"
-          KOLT_DOKKA_WIRE_IT=1 build/debug/macosArm64/kolt-test.kexe \
-            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*' \
-            --ktest_logger=SILENT
-          echo "::endgroup::"
+          KOLT_DOKKA_WIRE_IT=1 scripts/ktest.sh dokka-wire-it 300 \
+            build/debug/macosArm64/kolt-test.kexe \
+            '--ktest_filter=kolt.publish.DokkaJavadocWireTest.*'
 
       # Daemon-path canary, mirroring the arm64 job. The JVM daemon itself is
       # arch-independent, but spawnDetached's fork/exec + fd-redirect path is
