@@ -32,7 +32,9 @@ $started = Get-Date
 
 # Each step gets a deadline well inside the job timeout so that a hang leaves
 # diagnostics/<step>/ behind (#594). Passing runs take about 6 minutes for the
-# self-build, 3 for the self-tests and under 2 for each fixture step.
+# self-build, 3 for the self-tests and under 2 for each fixture step; fixture
+# builds get 10 because the first one downloads kotlinc and every dependency
+# into the fresh cache.
 function Invoke-Kolt([string]$Executable, [string[]]$Command, [string]$LogName, [int]$TimeoutMinutes) {
     $step = [IO.Path]::GetFileNameWithoutExtension($LogName)
     Invoke-WithDeadline -Executable $Executable -Arguments $Command -LogPath (Join-Path $work $LogName) `
@@ -64,7 +66,7 @@ foreach ($mode in 'daemon', 'explicit', 'automatic') {
 
     Push-Location $project
     try {
-        $build = Invoke-Kolt $kolt (@('build') + $options) "$mode-build.log" 5
+        $build = Invoke-Kolt $kolt (@('build') + $options) "$mode-build.log" 10
         $test = Invoke-Kolt $kolt (@('test') + $options) "$mode-test.log" 5
         if ($test -notmatch '1 tests? successful') { throw "JUnit did not run in $mode mode" }
         foreach ($output in $build, $test) {
