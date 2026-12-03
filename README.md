@@ -369,10 +369,6 @@ Toolchains are stored under `~/.kolt/toolchains/kotlinc/{version}/`. When a mana
 
 ### Not yet supported
 
-Planned for v1.0:
-
-- macOS and linuxArm64 targets
-
 Planned post-1.0:
 
 - Multi-module projects
