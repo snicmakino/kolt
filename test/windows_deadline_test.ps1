@@ -48,6 +48,25 @@ if ($left.Count -ne 0) {
     $left | Stop-Process -Force
 }
 
+# A hung native grandchild holding the output pipe, like the native test
+# executable under `kolt test`, must not outlive the deadline.
+$message = $null
+$elapsed = Measure-Command {
+    try {
+        Invoke-WithDeadline -Executable cmd.exe -Arguments @('/c', 'ping -n 517 127.0.0.1') `
+            -LogPath "$work/child.log" -TimeoutSeconds 10 -DiagnosticsDirectory "$work/diag-child" | Out-Null
+    } catch {
+        $message = $_.Exception.Message
+    }
+}
+if ($message -notmatch 'still running') { $failures.Add("child: unexpected result: $message") }
+if ($elapsed.TotalSeconds -ge 90) { $failures.Add("child: took $([int]$elapsed.TotalSeconds) s to cut off a 10 s deadline") }
+$pings = @(Get-CimInstance Win32_Process -Filter "Name = 'PING.EXE'" | Where-Object { $_.CommandLine -match '-n 517' })
+if ($pings.Count -ne 0) {
+    $failures.Add('child: grandchild still running after the deadline')
+    $pings | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+}
+
 $output = Invoke-WithDeadline -Executable $java -Arguments @('-version') -LogPath "$work/version.log" `
     -TimeoutSeconds 120 -DiagnosticsDirectory "$work/diag-version"
 if ($output -notmatch 'version') { $failures.Add('passing: output not returned') }

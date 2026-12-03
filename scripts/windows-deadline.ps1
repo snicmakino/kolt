@@ -53,7 +53,10 @@ function Invoke-WithDeadline {
                 Copy-Item -LiteralPath $log.FullName -Destination $target
             }
         }
-        ($command + $javas) | Stop-Process -Force -ErrorAction SilentlyContinue
+        # The whole tree: a hung child such as the native test executable
+        # would otherwise keep the output pipe open and block the step.
+        foreach ($process in $command) { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null }
+        $javas | Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
     $exitCode = $null
