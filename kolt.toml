@@ -57,6 +57,10 @@ def = "src/nativeInterop/cinterop/un.def"
 name = "selfexe"
 def = "src/nativeInterop/cinterop/selfexe.def"
 
+[[cinterop]]
+name = "spawn"
+def = "src/nativeInterop/cinterop/spawn.def"
+
 [repositories.central]
 url = "https://repo1.maven.org/maven2"
 
