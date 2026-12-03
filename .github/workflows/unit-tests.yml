@@ -702,6 +702,10 @@ jobs:
           name: mingw64-client
           path: build/windows-client
 
+      - name: Check the step deadline watchdog
+        shell: pwsh
+        run: ./test/windows_deadline_test.ps1
+
       - name: Self-host and test with a fresh Windows toolchain cache
         shell: pwsh
         run: |
@@ -712,6 +716,9 @@ jobs:
         if: always()
         with:
           name: windows-self-host-logs
+          # ~/.kolt is a hidden directory, which upload-artifact skips by default.
+          include-hidden-files: true
           path: |
             ${{ runner.temp }}/w/*.log
-            ${{ runner.temp }}/w/k/.kolt/daemon/*/*/*.log
+            ${{ runner.temp }}/w/k/.kolt/daemon/**/*.log
+            ${{ runner.temp }}/w/diagnostics/
