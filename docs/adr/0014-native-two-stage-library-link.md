@@ -51,7 +51,7 @@ Four pure functions in `Builder.kt`, wired through `BuildCommands.kt`:
 | `nativeTestLibraryCommand` | 1 | `konanc -p library -nopack` on `config.sources + config.testSources`. Output: `build/<name>-test-klib/`. |
 | `nativeTestLinkCommand` | 2 | `konanc -p program -generate-test-runner -Xinclude=build/<name>-test-klib`. Output: `build/<name>-test.kexe`. |
 
-All four builders pass `-Xpartial-linkage-loglevel=WARNING` immediately after `-Xkonan-data-dir`, on both library and link stages; cinterop is unchanged (#564).
+All four builders pass `-Xpartial-linkage-loglevel=WARNING` immediately after `-Xkonan-data-dir`, on both library and link stages; cinterop is unchanged (#564). Since Kotlin 2.4.0 the default level is `SILENT`, so an incompatible klib can link without diagnostics and fail at runtime with `IrLinkageError`.
 
 ### §2 Test runner placement
 

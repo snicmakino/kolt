@@ -26,6 +26,7 @@ import kolt.concurrency.LockHandle
 import kolt.concurrency.ProjectLock
 import kolt.config.*
 import kolt.infra.*
+import kolt.infra.output.ColorPolicy
 import kolt.infra.output.eprintDiagnostic
 import kolt.infra.output.eprintError
 import kolt.infra.output.eprintNote
@@ -969,13 +970,18 @@ internal fun runNativeLinkWithIcFallback(
   backend: NativeCompilerBackend,
   args: List<String>,
   stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
+  policy: ColorPolicy = ColorPolicy.current(),
   wipeCache: () -> Boolean,
 ): Result<NativeCompileOutcome, NativeCompileError> {
   val first = runNativeCompileAttempt(backend, args, stderrSink)
   val firstError = first.getError() ?: return first
   if (firstError !is NativeCompileError.CompilationFailed) return first
   if (!wipeCache()) return first
-  stderrSink("note: cleared native IC cache; retrying link\n")
+  eprintNote(
+    "cleared native IC cache; retrying link",
+    policy = policy,
+    sink = { stderrSink(it + "\n") },
+  )
   return runNativeCompileAttempt(backend, args, stderrSink)
 }
 

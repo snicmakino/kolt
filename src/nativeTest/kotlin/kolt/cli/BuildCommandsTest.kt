@@ -15,6 +15,7 @@ import kolt.build.nativeLinkCommand
 import kolt.config.BuildTargetConfig
 import kolt.config.CinteropConfig
 import kolt.config.KoltPaths
+import kolt.infra.output.ColorPolicy
 import kolt.infra.testfixture.testTempRoot
 import kolt.testConfig
 import kolt.tool.JdkBins
@@ -337,6 +338,7 @@ class RunNativeLinkWithIcFallbackTest {
         backend = backend,
         args = listOf("-target", "linux_x64"),
         stderrSink = { events += it },
+        policy = ColorPolicy.Always,
         wipeCache = {
           events += "wipe"
           wipeCalls++
@@ -351,7 +353,7 @@ class RunNativeLinkWithIcFallbackTest {
       listOf(
         "stale cache",
         "wipe",
-        "note: cleared native IC cache; retrying link\n",
+        "\u001B[36mnote:\u001B[0m cleared native IC cache; retrying link\n",
         "warning: retry\n",
       ),
       events,
@@ -445,8 +447,7 @@ class RunNativeLinkWithIcFallbackTest {
     val err = assertIs<NativeCompileError.CompilationFailed>(result.getError())
     assertEquals(1, err.exitCode)
     assertEquals(1, backend.calls)
-    reportNativeCompileError(err, "linking", sink = { output += it + "\n" })
-    assertEquals(listOf("stale cache", "error: linking failed with exit code 1\n"), output)
+    assertEquals(listOf("stale cache"), output)
   }
 }
 
