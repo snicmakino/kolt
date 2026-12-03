@@ -36,5 +36,6 @@
 ## Notes
 
 - JAR_PER_REQUEST is kolt-jvm-compiler-daemon built at 136abb2; JAR_HELD is the same tree with `held-session.patch` applied. The patch is the experiment input only; it is not applied to the tree. The two jars differ only in `BtaIncrementalCompiler` (verified by class listing).
-- Another checkout's `kolt fmt --check` / pre-commit hook ran at 22:10:02 and 22:12:40–22:13:05 (about 30 s), during the `full` rounds. Rounds alternate variant order, so it cannot favour one variant systematically, but a few `full` samples may be inflated.
+- Another checkout's `kolt fmt --check` / pre-commit hook ran at 22:10:02 and 22:12:40–22:13:05 (about 30 s), during the `full` rounds. Alternating variant order per round mitigates slow drift but does not remove the bias a short burst can put on whichever series it lands in, so the affected `full` samples may be biased toward either variant.
 - Mann–Whitney (pooled, normal approximation): full p≈0.30 (held +3.6 % median), edit p≈0.02 (held −6.8 %, −17 ms). The per-round medians of the two variants interleave in both scenarios (edit: per-request 255 / 239 / 258.5, held 223 / 262.5 / 234).
+- Provenance: harness at 3d03adf.

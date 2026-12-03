@@ -30,3 +30,5 @@ runs per cell: 5
 Notes: builds take the native daemon path (warm across cells of a size; `cold` removes build/ only, so after the first run it is a warm-daemon full rebuild). The 2026-04-19 results predate the native daemon's use in this harness and are not comparable. `abi-neutral` now bumps mtime after the comment append; before the fix it timed kolt's up-to-date path (13 ms).
 
 - The 2.3.20 and 2.5.0 series ran back to back, not interleaved, so a difference between them cannot be told apart from drift on the host. These results support "no evidence of a speedup on 2.5.0", not "2.5.0 is slower".
+
+- Provenance recovered after the run: harness at 3d03adf plus the `abi-neutral` mtime fix later committed as 227d98d; the native daemon ran on the kolt-managed JDK 25.0.3 (`~/.kolt/toolchains/jdk/25`, installed 2026-04-22). Later harness headers record both.

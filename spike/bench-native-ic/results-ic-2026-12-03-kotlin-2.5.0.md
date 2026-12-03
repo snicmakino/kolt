@@ -23,8 +23,6 @@ runs per cell: 5
 | 1 | ic+lib-cache | cold | 6750 | 6639 | 6980 | 6741,6639,6906,6980,6750 |
 | 1 | ic+lib-cache | touch | 6133 | 6000 | 6543 | 6105,6133,6321,6543,6000 |
 | 1 | ic+lib-cache | abi-neutral | 6226 | 5948 | 6604 | 6604,5948,5964,6315,6226 |
-
-Cache sizes (native-1): ic-cache=168K, lib-cache=4.0K
 | 10 | ic | cold | 8778 | 8518 | 9340 | 8537,8778,9200,9340,8518 |
 | 10 | ic | touch | 7073 | 6889 | 7818 | 6965,6889,7073,7818,7165 |
 | 10 | ic | abi-neutral | 7185 | 6839 | 9196 | 9196,7185,7198,6839,6868 |
@@ -37,8 +35,6 @@ Cache sizes (native-1): ic-cache=168K, lib-cache=4.0K
 | 10 | ic+lib-cache | cold | 9774 | 9543 | 10143 | 10143,9774,9793,9587,9543 |
 | 10 | ic+lib-cache | touch | 7898 | 7682 | 8377 | 7978,7686,8377,7682,7898 |
 | 10 | ic+lib-cache | abi-neutral | 8110 | 7625 | 9742 | 9742,8110,8048,8931,7625 |
-
-Cache sizes (native-10): ic-cache=780K, lib-cache=4.0K
 | 25 | ic | cold | 11907 | 11622 | 12035 | 11622,11951,12035,11711,11907 |
 | 25 | ic | touch | 9380 | 9118 | 10654 | 9118,9380,10654,9362,9512 |
 | 25 | ic | abi-neutral | 9272 | 9025 | 12960 | 12960,9495,9272,9025,9127 |
@@ -51,8 +47,6 @@ Cache sizes (native-10): ic-cache=780K, lib-cache=4.0K
 | 25 | ic+lib-cache | cold | 12697 | 12410 | 12993 | 12993,12697,12692,12756,12410 |
 | 25 | ic+lib-cache | touch | 9079 | 8731 | 9563 | 9301,8731,9079,9563,8950 |
 | 25 | ic+lib-cache | abi-neutral | 9578 | 8820 | 12748 | 12748,8820,9578,9883,9205 |
-
-Cache sizes (native-25): ic-cache=1.8M, lib-cache=4.0K
 | 50 | ic | cold | 16608 | 15155 | 17325 | 15155,16795,16379,16608,17325 |
 | 50 | ic | touch | 10907 | 10266 | 11054 | 11054,10624,10266,10907,10992 |
 | 50 | ic | abi-neutral | 10697 | 10273 | 14677 | 14677,10697,10566,11402,10273 |
@@ -66,12 +60,15 @@ Cache sizes (native-25): ic-cache=1.8M, lib-cache=4.0K
 | 50 | ic+lib-cache | touch | 10025 | 9915 | 12244 | 9915,12244,10025,10537,9954 |
 | 50 | ic+lib-cache | abi-neutral | 10303 | 9684 | 14656 | 14656,9684,10175,10582,10303 |
 
-Cache sizes (native-50): ic-cache=3.5M, lib-cache=4.0K
-
+- Cache sizes (native-1): ic-cache=168K, lib-cache=4.0K
+- Cache sizes (native-10): ic-cache=780K, lib-cache=4.0K
+- Cache sizes (native-25): ic-cache=1.8M, lib-cache=4.0K
+- Cache sizes (native-50): ic-cache=3.5M, lib-cache=4.0K
 
 ## Notes
 
-- Another checkout's `kolt build` ran at 23:45:30–23:46:15, overlapping the native-10 `lib-cache` cells (by cumulative run time, the abi-neutral cell). Those three cells were re-run alone: see `results-ic-2026-12-03-kotlin-2.5.0-rerun-native10-lib-cache.md` and use those values.
+- Another checkout's `kolt build` ran at 23:45:30–23:46:15, overlapping the native-10 `lib-cache` cells (by cumulative run time, the abi-neutral cell). Those three cells were re-run alone in `results-ic-2026-12-03-kotlin-2.5.0-rerun-native10-lib-cache.md`. The re-run started at load1 1.47, above the 1.0 gate, so it is an above-gate observation, not a clean replacement; neither set is clean for that size and candidate.
 - Brief `kolt fmt --check` runs by other checkouts (a few seconds each) were logged at 22:37:41, 22:53:57 and 23:11:10, during the 2.3.20 series.
 - The 2.3.20 and 2.5.0 series ran back to back, not interleaved, so a difference between them cannot be told apart from drift on the host. These results support "no evidence of a speedup on 2.5.0", not "2.5.0 is slower".
 - `-Xkonan-data-dir` and `-Xpartial-linkage-loglevel=WARNING` are now passed, matching kolt; konanc runs on the JDK found by run_konan (`$JAVA_HOME` or PATH), not kolt's managed JDK.
+- Provenance recovered after the run: harness at 3d03adf; konanc ran on the JDK `run_konan` picks, `$JAVA_HOME` = SDKMAN Temurin 25.0.3 (installed 2026-04-22, unchanged since). Later harness headers record both.

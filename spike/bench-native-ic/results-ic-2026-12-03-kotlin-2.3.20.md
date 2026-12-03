@@ -23,8 +23,6 @@ runs per cell: 5
 | 1 | ic+lib-cache | cold | 6978 | 6141 | 9458 | 6141,9458,6456,7064,6978 |
 | 1 | ic+lib-cache | touch | 5660 | 5505 | 8774 | 5660,5670,5655,5505,8774 |
 | 1 | ic+lib-cache | abi-neutral | 5926 | 5546 | 9390 | 6069,5546,5926,5865,9390 |
-
-Cache sizes (native-1): ic-cache=152K, lib-cache=4.0K
 | 10 | ic | cold | 7976 | 7888 | 11765 | 7966,7888,11765,7976,8200 |
 | 10 | ic | touch | 6689 | 6266 | 9662 | 9662,6749,6689,6266,6277 |
 | 10 | ic | abi-neutral | 6366 | 6255 | 9646 | 8073,6343,6255,9646,6366 |
@@ -37,8 +35,6 @@ Cache sizes (native-1): ic-cache=152K, lib-cache=4.0K
 | 10 | ic+lib-cache | cold | 8360 | 7843 | 11336 | 11161,8316,8360,7843,11336 |
 | 10 | ic+lib-cache | touch | 7175 | 6771 | 8386 | 6945,7416,8386,6771,7175 |
 | 10 | ic+lib-cache | abi-neutral | 7013 | 6749 | 10382 | 10382,6749,6751,7013,7883 |
-
-Cache sizes (native-10): ic-cache=692K, lib-cache=4.0K
 | 25 | ic | cold | 10730 | 10457 | 12140 | 10508,10457,12140,10960,10730 |
 | 25 | ic | touch | 7865 | 7264 | 8645 | 7264,7362,8001,8645,7865 |
 | 25 | ic | abi-neutral | 7799 | 7661 | 11537 | 11537,7683,7799,7661,8140 |
@@ -51,8 +47,6 @@ Cache sizes (native-10): ic-cache=692K, lib-cache=4.0K
 | 25 | ic+lib-cache | cold | 10654 | 10404 | 11864 | 10416,11864,10654,10404,11481 |
 | 25 | ic+lib-cache | touch | 7646 | 7487 | 8120 | 7534,8120,7646,7487,7714 |
 | 25 | ic+lib-cache | abi-neutral | 8807 | 8015 | 10738 | 10738,8807,9393,8015,8251 |
-
-Cache sizes (native-25): ic-cache=1.6M, lib-cache=4.0K
 | 50 | ic | cold | 15216 | 14607 | 15960 | 14865,15960,15216,15235,14607 |
 | 50 | ic | touch | 8848 | 8522 | 9842 | 8747,9725,8522,8848,9842 |
 | 50 | ic | abi-neutral | 8831 | 8436 | 14067 | 14067,8549,8831,8436,9277 |
@@ -66,5 +60,12 @@ Cache sizes (native-25): ic-cache=1.6M, lib-cache=4.0K
 | 50 | ic+lib-cache | touch | 8764 | 8501 | 9617 | 8932,8605,9617,8764,8501 |
 | 50 | ic+lib-cache | abi-neutral | 8903 | 8467 | 13386 | 13386,8925,8467,8527,8903 |
 
-Cache sizes (native-50): ic-cache=3.1M, lib-cache=4.0K
+- Cache sizes (native-1): ic-cache=152K, lib-cache=4.0K
+- Cache sizes (native-10): ic-cache=692K, lib-cache=4.0K
+- Cache sizes (native-25): ic-cache=1.6M, lib-cache=4.0K
+- Cache sizes (native-50): ic-cache=3.1M, lib-cache=4.0K
 
+## Notes
+
+- Provenance recovered after the run: harness at 3d03adf; konanc ran on the JDK `run_konan` picks, `$JAVA_HOME` = SDKMAN Temurin 25.0.3 (installed 2026-04-22, unchanged since). Later harness headers record both.
+- The 2.3.20 and 2.5.0 series ran back to back, not interleaved; see the 2.5.0 file's notes.
