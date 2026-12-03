@@ -18,6 +18,7 @@ date: 2026-05-13
 - Auth-field shapes are not fixed in this ADR (#416 owns them); §4 lists the constraints any choice must satisfy.
 - Lockfile hash verification remains the integrity guarantee against mirror tampering; credentials authenticate the fetch but do not strengthen artifact trust (§5).
 - A repository name declared in `kolt.local.toml` but not in `kolt.toml` is rejected at parse time. Overlay can only override fields on repositories the shared `kolt.toml` already names (§6 — already implemented in #415).
+- Resolution falls through to the next repository on 404, on 429 / 502 / 503 / 504 once the downloader's retries are spent, and on a connection failure; 401/403 never falls through (§8).
 
 ## Context and Problem Statement
 
@@ -94,6 +95,10 @@ Per #415's `mergeRepositories`: a `[repositories.<name>]` entry in `kolt.local.t
 ### §7 Publish-side auth deliberately inverts §1/§3 (#21)
 
 `kolt publish` (#21) takes the opposite credential stance from the fetch side: the publish secret (`[publish].token` / `[publish].password`) **must** be an `{ env = "VAR" }` reference and a literal value is rejected, whereas fetch (§1/§3) requires a literal in `kolt.local.toml` and defers `env` to v1.1+. Rationale: publishing runs in CI where the secret is injected as an env var, so the §3 "write a transient `kolt.local.toml`" wrapper (see Negative) would be pure friction. The non-secret Basic `username` may stay literal in `kolt.toml`; the model holds only the env-var name, never the value. This is a publish-only divergence and does not relax the fetch-side rule.
+
+### §8 Which failures fall through to the next repository (#572)
+
+404, 429 / 502 / 503 / 504 (after the downloader's own retries) and a connection-level failure move on to the next declared repository; each repository only ever receives its own credentials, so a mirror cannot see another repository's secret. 401/403 stops the resolve (a credential problem must not be masked by a public mirror), as do any other status and a local write failure.
 
 ## Consequences
 

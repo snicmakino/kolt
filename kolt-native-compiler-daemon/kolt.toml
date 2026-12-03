@@ -26,3 +26,7 @@ test_sources = ["src/test/kotlin"]
 
 [repositories.central]
 url = "https://repo1.maven.org/maven2"
+
+# Fallback when Central rate-limits or is unreachable from shared CI egress (#572).
+[repositories.mirror]
+url = "https://maven-central.storage-download.googleapis.com/maven2"
