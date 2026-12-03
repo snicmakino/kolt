@@ -97,6 +97,12 @@ fi
 # another jar still listening on a fixture's socket would serve a "cold" build
 # warm. Run on a host with no other kolt use.
 DAEMON_PATTERN='java.*kolt\.daemon\.MainKt'
+# The daemon this run expects to be served by: the first classpath entry is
+# the jar itself, so it is matched up to the separator.
+OWN_DAEMON_PATTERN="$DAEMON_PATTERN"
+if [[ -n "${KOLT_DAEMON_JAR:-}" ]]; then
+  OWN_DAEMON_PATTERN="java.*-cp ${KOLT_DAEMON_JAR//./\\.}[: ].*kolt\.daemon\.MainKt"
+fi
 
 # Relative path (from the fixture root) of the source file to touch in the
 # daemon-warm-touch scenario. Picks a mid-graph file so the downstream chain
@@ -141,28 +147,30 @@ kill_daemon() {
 
 # Run a command and print elapsed wall seconds (%e) on stdout.
 # A failed build aborts the run instead of recording a fast failure as a
-# sample. With EXPECT_DAEMON=1 the build must have been served by a daemon
-# from KOLT_DAEMON_JAR: a subprocess fallback succeeds and would otherwise be
-# recorded as a daemon-* sample.
+# sample; the command's own status is checked because time's %x reads 0 for a
+# child killed by a signal. With EXPECT_DAEMON=1 the build must have been
+# served by a daemon: kolt names every subprocess fallback (unreachable
+# daemon, stale wire) with the word "subprocess", and such a build succeeds
+# and would otherwise be recorded as a daemon-* sample.
 MEASURE_TMP="$(mktemp -d)"
 trap 'rm -rf "$MEASURE_TMP"' EXIT
 measure() {
-  local t
-  /usr/bin/time -f '%e %x' -o "$MEASURE_TMP/time" "$@" >"$MEASURE_TMP/out" 2>&1 || true
+  local t rc=0
+  /usr/bin/time -f '%e %x' -o "$MEASURE_TMP/time" "$@" >"$MEASURE_TMP/out" 2>&1 || rc=$?
   t=$(tail -1 "$MEASURE_TMP/time")
-  if [[ "${t#* }" != "0" ]]; then
-    echo "FAIL: '$*' exited ${t#* } in $PWD" >&2
+  if [[ "$rc" != 0 || "${t#* }" != "0" ]]; then
+    echo "FAIL: '$*' exited $rc (time: ${t#* }) in $PWD" >&2
     tail -20 "$MEASURE_TMP/out" >&2
     exit 1
   fi
   if [[ "${EXPECT_DAEMON:-0}" == 1 ]]; then
-    if grep -q "falling back to subprocess" "$MEASURE_TMP/out"; then
-      echo "FAIL: daemon-mode build fell back to the subprocess path in $PWD" >&2
+    if grep -q "subprocess" "$MEASURE_TMP/out"; then
+      echo "FAIL: daemon-mode build ran on the subprocess path in $PWD:" >&2
+      grep "subprocess" "$MEASURE_TMP/out" >&2
       exit 1
     fi
-    if [[ -n "${KOLT_DAEMON_JAR:-}" ]] \
-      && ! pgrep -f "java.*-cp ${KOLT_DAEMON_JAR//./\\.}.*kolt\.daemon\.MainKt" >/dev/null; then
-      echo "FAIL: no daemon from $KOLT_DAEMON_JAR is running after a daemon-mode build" >&2
+    if ! pgrep -f "$OWN_DAEMON_PATTERN" >/dev/null; then
+      echo "FAIL: no daemon matching $OWN_DAEMON_PATTERN is running after a daemon-mode build" >&2
       exit 1
     fi
   fi
@@ -178,7 +186,6 @@ median_minmax() {
   local min max med
   min=$(echo "$sorted" | head -1)
   max=$(echo "$sorted" | tail -1)
-  # Even counts average the two middle samples.
   med=$(echo "$sorted" | awk -v n="$n" '{a[NR]=$1} END {
     if (n % 2) print a[(n+1)/2]; else print (a[n/2] + a[n/2+1]) / 2 }')
   echo "$med $min $max"

@@ -108,9 +108,10 @@ restore_edit_file() {
 BUILD_OUT="$(mktemp)"
 trap 'restore_edit_file; rm -f "$BUILD_OUT"' EXIT
 
-# Fails on a build error, on a subprocess fallback, and when no daemon from
-# KOLT_DAEMON_JAR is alive afterwards: any of those would put a sample from
-# the wrong process into the variant's column.
+# Fails on a build error, on any subprocess path (kolt names every fallback,
+# unreachable daemon or stale wire, with the word "subprocess"), and when no
+# daemon from KOLT_DAEMON_JAR is alive afterwards: any of those would put a
+# sample from the wrong process into the variant's column.
 build_once() {
   local start end
   start=$(date +%s%N)
@@ -120,11 +121,12 @@ build_once() {
     exit 1
   }
   end=$(date +%s%N)
-  if grep -q "falling back to subprocess" "$BUILD_OUT"; then
-    echo "FAIL: build fell back to the subprocess path" >&2
+  if grep -q "subprocess" "$BUILD_OUT"; then
+    echo "FAIL: build ran on the subprocess path:" >&2
+    grep "subprocess" "$BUILD_OUT" >&2
     exit 1
   fi
-  if ! pgrep -f "java.*-cp ${KOLT_DAEMON_JAR//./\\.}.*kolt\.daemon\.MainKt" >/dev/null; then
+  if ! pgrep -f "java.*-cp ${KOLT_DAEMON_JAR//./\\.}[: ].*kolt\.daemon\.MainKt" >/dev/null; then
     echo "FAIL: no daemon from $KOLT_DAEMON_JAR is running after the build" >&2
     exit 1
   fi

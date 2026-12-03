@@ -37,11 +37,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
 KOLT_BIN = os.path.abspath(os.environ.get("KOLT_BIN", f"{REPO_ROOT}/build/release/linuxX64/kolt.kexe"))
 KOLT_COMMIT = os.environ.get("KOLT_COMMIT", "unrecorded")
-PROJECT_DIR = os.environ["PROJECT_DIR"]
+PROJECT_DIR = os.path.abspath(os.environ["PROJECT_DIR"])
 MODES = os.environ.get("MODES", "subprocess daemon").split()
 RUNS = int(os.environ.get("RUNS", "3"))
 SAMPLE_S = int(os.environ.get("SAMPLE_MS", "100")) / 1000.0
-GC_LOG_DIR = os.environ.get("GC_LOG_DIR", os.path.join(HERE, "gc-logs"))
+# Absolute: the JVM resolves its -Xlog path from PROJECT_DIR, not from here.
+GC_LOG_DIR = os.path.abspath(os.environ.get("GC_LOG_DIR", os.path.join(HERE, "gc-logs")))
 
 NATIVE_DAEMON = "kolt.nativedaemon.MainKt"
 KONAN_MAIN = "org.jetbrains.kotlin.cli.utilities.MainKt"
@@ -64,7 +65,7 @@ def kind_of(argv):
     s = [a.decode(errors="replace") for a in argv]
     if NATIVE_DAEMON in s:
         cp = s[s.index("-cp") + 1] if "-cp" in s else ""
-        return "daemon" if DAEMON_JAR and cp.startswith(DAEMON_JAR) else None
+        return "daemon" if DAEMON_JAR and cp.split(os.pathsep)[0] == DAEMON_JAR else None
     if KONAN_MAIN in s:
         i = s.index(KONAN_MAIN)
         if i + 1 < len(s) and s[i + 1] == "konanc":
@@ -146,6 +147,8 @@ def run_once(mode, run_idx, gc_dir):
     kill_native_daemons()
     os.makedirs(gc_dir, exist_ok=True)
     env = dict(os.environ)
+    if DAEMON_JAR:
+        env["KOLT_NATIVE_DAEMON_JAR"] = DAEMON_JAR
     env["JAVA_TOOL_OPTIONS"] = f"-Xlog:gc:file={gc_dir}/gc-%p.log:uptime"
     argv = [KOLT_BIN, "build", "--release"]
     if mode == "subprocess":
@@ -204,7 +207,9 @@ def run_once(mode, run_idx, gc_dir):
     if mode == "daemon":
         # A fallback still succeeds; measuring the idle daemon instead of the
         # konanc that actually linked would report the wrong process.
-        if any("falling back to subprocess" in line for line in out_lines):
+        # kolt names every fallback, unreachable daemon or stale wire, with
+        # the word "subprocess".
+        if any("subprocess" in line for line in out_lines):
             raise SystemExit("daemon run fell back to the subprocess path")
         if "daemon" not in kinds:
             raise SystemExit("daemon run never saw a native daemon JVM (jar not resolved?)")

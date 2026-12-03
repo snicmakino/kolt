@@ -31,6 +31,16 @@ KOLT_BIN="$(realpath -m "${KOLT_BIN:-$REPO_ROOT/build/release/linuxX64/kolt.kexe
 KOLT_COMMIT="${KOLT_COMMIT:-unrecorded}"
 # shellcheck disable=SC2206
 KOLT_FLAGS=(${KOLT_FLAGS:-})
+if [[ -n "${KOLT_NATIVE_DAEMON_JAR:-}" ]]; then
+  KOLT_NATIVE_DAEMON_JAR="$(realpath -m "$KOLT_NATIVE_DAEMON_JAR")"
+  export KOLT_NATIVE_DAEMON_JAR
+fi
+EXPECT_DAEMON=1
+[[ " ${KOLT_FLAGS[*]} " == *" --no-daemon "* ]] && EXPECT_DAEMON=0
+NATIVE_DAEMON_PATTERN='java.*kolt\.nativedaemon\.MainKt'
+if [[ -n "${KOLT_NATIVE_DAEMON_JAR:-}" ]]; then
+  NATIVE_DAEMON_PATTERN="java.*-cp ${KOLT_NATIVE_DAEMON_JAR//./\\.}[: ].*kolt\.nativedaemon\.MainKt"
+fi
 
 # shellcheck disable=SC2206
 SIZES=(${SIZES:-1 10 25 50})
@@ -119,10 +129,18 @@ time_kolt_build() {
     exit 1
   fi
   # A fallback succeeds, so without this a daemon run would silently record
-  # subprocess timings.
-  if grep -q "falling back to subprocess" "$BUILD_OUT"; then
-    echo "FAIL: build fell back to the subprocess path in $dir" >&2
-    exit 1
+  # subprocess timings. kolt names every fallback, unreachable daemon or stale
+  # wire, with the word "subprocess".
+  if (( EXPECT_DAEMON )); then
+    if grep -q "subprocess" "$BUILD_OUT"; then
+      echo "FAIL: build ran on the subprocess path in $dir:" >&2
+      grep "subprocess" "$BUILD_OUT" >&2
+      exit 1
+    fi
+    if ! pgrep -f "$NATIVE_DAEMON_PATTERN" >/dev/null; then
+      echo "FAIL: no native daemon matching $NATIVE_DAEMON_PATTERN after a build in $dir" >&2
+      exit 1
+    fi
   fi
   echo $(( (end - start) / 1000000 ))
 }
@@ -144,9 +162,8 @@ stats() {
   local count=${#sorted[@]}
   local mid=$((count / 2))
   local median=${sorted[$mid]}
-  # Even counts average the two middle samples.
   if (( count % 2 == 0 )); then
-    median=$(( (sorted[mid - 1] + sorted[mid]) / 2 ))
+    median=$(awk -v a="${sorted[mid - 1]}" -v b="${sorted[mid]}" 'BEGIN { print (a + b) / 2 }')
   fi
   local min=${sorted[0]}
   local max=${sorted[$((count - 1))]}
