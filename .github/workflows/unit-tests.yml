@@ -548,13 +548,28 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
+      # Own key and cache scope: see the note on the linuxX64-test job (#580).
+      - name: Cache kolt toolchains, tools and Maven artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-mingwX64-cross-build-${{ env.KOLT_BOOTSTRAP_TAG }}-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
+          restore-keys: |
+            kolt-mingwX64-cross-build-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
+
       - name: Build the Windows CLI and compiler daemons
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p "$BOOTSTRAP_DIR"
-          gh release download v0.27.0 --repo snicmakino/kolt \
+          gh release download "$KOLT_BOOTSTRAP_TAG" --repo snicmakino/kolt \
             --pattern 'kolt-*-linux-x64.tar.gz*' --dir "$BOOTSTRAP_DIR"
           (cd "$BOOTSTRAP_DIR" && sha256sum -c kolt-*-linux-x64.tar.gz.sha256)
           tar -xzf "$BOOTSTRAP_DIR"/kolt-*-linux-x64.tar.gz -C "$BOOTSTRAP_DIR" --strip-components=1
@@ -579,6 +594,10 @@ jobs:
           name: mingw64-client
           path: build/windows-client
           if-no-files-found: error
+
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
 
   mingwX64-daemon-smoke:
     name: mingwX64 daemon smoke
