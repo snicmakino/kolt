@@ -30,15 +30,20 @@ foreach ($kind in 'jvm', 'native') {
 . (Join-Path $PSScriptRoot 'windows-deadline.ps1')
 $started = Get-Date
 
-# Each step gets a deadline well inside the job timeout so that a hang leaves
-# diagnostics/<step>/ behind (#594). Passing runs take about 6 minutes for the
-# self-build, 3 for the self-tests and under 2 for each fixture step; fixture
-# builds get 10 because the first one downloads kotlinc and every dependency
-# into the fresh cache.
+# Each step gets a deadline so that a hang leaves diagnostics/<step>/ behind
+# (#594). Passing runs take about 6 minutes for the self-build, 3 for the
+# self-tests and under 2 for each fixture step; fixture builds get 10 because
+# the first one downloads kotlinc and every dependency into the fresh cache.
+# Every deadline is also capped by a script budget that leaves the job's
+# 35-minute timeout room for the earlier steps, the diagnostics and the upload.
+$budgetSeconds = 28 * 60
 function Invoke-Kolt([string]$Executable, [string[]]$Command, [string]$LogName, [int]$TimeoutMinutes) {
     $step = [IO.Path]::GetFileNameWithoutExtension($LogName)
+    $remaining = [int]($budgetSeconds - ((Get-Date) - $started).TotalSeconds)
+    if ($remaining -le 0) { throw "no time left in the $($budgetSeconds / 60)-minute budget for $step" }
     Invoke-WithDeadline -Executable $Executable -Arguments $Command -LogPath (Join-Path $work $LogName) `
-        -TimeoutSeconds ($TimeoutMinutes * 60) -DiagnosticsDirectory (Join-Path $work "diagnostics/$step") `
+        -TimeoutSeconds ([Math]::Min($TimeoutMinutes * 60, $remaining)) `
+        -DiagnosticsDirectory (Join-Path $work "diagnostics/$step") `
         -DaemonDirectory (Join-Path $env:HOME '.kolt/daemon') -Since $started
 }
 

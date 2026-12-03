@@ -32,7 +32,9 @@ function Invoke-WithDeadline {
         # Sample the command's process tree until the deadline. A descendant
         # can outlive the command and still hold the output pipe, so the tree
         # cannot be rebuilt from the command at the deadline. Creation times
-        # guard against reused pids.
+        # guard against reused pids. A command that exits before the first
+        # sample is not tracked; kolt.exe waits for its non-daemon children,
+        # and its detached daemons are java, which the java sweep below kills.
         $tracked = @{}
         do {
             $all = @(Get-CimInstance Win32_Process)
