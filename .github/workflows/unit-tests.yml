@@ -491,6 +491,42 @@ jobs:
           fi
           echo "Canary OK: daemon engaged"
 
+      # The macOS self-host build runs in this job rather than its own so a PR
+      # asks for one macOS runner, not two; unacquired macOS runners failed
+      # whole runs (#577). `kolt build` does NOT apply the kolt-test
+      # host-default (Req 3.4 / 6.2 — [build] target is the release-artifact
+      # contract), so --target macosArm64 is explicit. The cinterop klibs
+      # already exist from `kolt test` above, which is where the
+      # klib-generation gate runs; here only the header not-found regression
+      # is checked.
+      #
+      # On macos the native daemon currently always falls back to
+      # subprocess: readSelfExe is Linux-only (`/proc/self/exe`), so the
+      # daemon-jar resolver gets selfExe = null and returns NotFound. The
+      # daemon engagement checks are warning-only until a darwin actual lands.
+      - name: Self-host build (kolt builds itself from kolt.toml)
+        run: |
+          set -euo pipefail
+          "$MACOS_BOOTSTRAP_KOLT" build --target macosArm64 \
+            2> >(tee kolt-self-host-build.stderr >&2)
+          if grep -E '(curl/curl\.h|archive\.h).*file not found' kolt-self-host-build.stderr; then
+            echo "::error::#494 regression: cinterop header not found on macos" >&2
+            exit 1
+          fi
+          if ! grep -q 'starting native compiler daemon' kolt-self-host-build.stderr; then
+            echo "::warning::bootstrap kolt did not reach the native daemon spawn path on macos"
+          fi
+          if grep -q 'falling back to subprocess' kolt-self-host-build.stderr; then
+            echo "::warning::native daemon fell back to subprocess on macos — readSelfExe is Linux-only, tracked separately"
+          fi
+
+      - name: Verify self-hosted binary
+        run: |
+          set -euo pipefail
+          version=$(./build/debug/macosArm64/kolt.kexe --version)
+          echo "$version"
+          echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'
+
       - name: Report what the kolt cache did not provide
         if: always()
         run: scripts/kolt-home-delta.sh report
