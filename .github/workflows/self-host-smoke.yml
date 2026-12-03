@@ -71,8 +71,9 @@ jobs:
       # tag where one builds. ~/.kolt/daemon stays out: restoring daemon IC
       # state without the matching build/ shipped an empty daemon jar in
       # v0.22.0.
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -145,6 +146,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   # Companion job — exercises the full self-host path end to end on top of the
   # kolt.kexe that the `self-host` job just uploaded: 3 × `kolt build` + the
   # assemble-dist stitcher + a tarball install + a fixture smoke build via the
@@ -178,8 +191,9 @@ jobs:
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580). No
       # bootstrap tag: this job runs the kolt.kexe built from HEAD.
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -679,3 +693,15 @@ jobs:
       - name: Report what the kolt cache did not provide
         if: always()
         run: scripts/kolt-home-delta.sh report
+
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}

@@ -76,8 +76,9 @@ jobs:
       # tag where one builds. ~/.kolt/daemon stays out: restoring daemon IC
       # state without the matching build/ shipped an empty daemon jar in
       # v0.22.0.
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -217,6 +218,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   linuxArm64-test:
     name: linuxArm64Test
     # JVM-path smoke only. JetBrains ships no kotlin-native-prebuilt-linux-
@@ -253,8 +266,9 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -333,6 +347,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   macosArm64-test:
     name: macosArm64Test
     # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
@@ -377,8 +403,9 @@ jobs:
           test -f /opt/homebrew/opt/libarchive/include/archive.h
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -531,6 +558,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   mingwX64-cinterop:
     name: mingwX64 cinterop
     runs-on: windows-latest
@@ -589,8 +628,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test job (#580).
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -638,6 +678,18 @@ jobs:
       - name: Report what the kolt cache did not provide
         if: always()
         run: scripts/kolt-home-delta.sh report
+
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
 
   mingwX64-daemon-smoke:
     name: mingwX64 daemon smoke
