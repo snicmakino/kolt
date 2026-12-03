@@ -86,7 +86,9 @@ fetch_bta_impl() {
     group_path="${group//./\/}"
     url="${MAVEN_CENTRAL_BASE}/${group_path}/${artifact}/${version}/${filename}"
     echo "assemble-dist: fetching ${group}:${artifact}:${version}"
-    curl -fsSL -o "${target_dir}/${filename}" "$url"
+    # Maven Central answers 429 or resets connections under shared-IP rate
+    # limiting. `--retry-all-errors` because plain `--retry` skips resets.
+    curl -fsSL --retry 5 --retry-all-errors -o "${target_dir}/${filename}" "$url"
   done
   echo "assemble-dist: verifying sha256 for kolt-bta-impl"
   (

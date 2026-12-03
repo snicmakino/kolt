@@ -50,6 +50,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
+      # Maven Central rate-limits per IP and hosted runners share egress, so
+      # a cold resolve on every run invites a 429. `~/.kolt/daemon` is left
+      # out on purpose: restoring daemon IC state without the matching
+      # `build/` shipped an empty daemon jar in v0.22.0.
+      - name: Cache Maven artifacts and toolchains
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+          key: kolt-windows-dist-${{ hashFiles('kolt.toml', 'kolt-*-compiler-daemon/kolt.toml', 'kolt-*-compiler-daemon/kolt.lock') }}
+          restore-keys: |
+            kolt-windows-dist-
       - name: Cross-build and package the Windows executable
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
