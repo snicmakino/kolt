@@ -109,7 +109,12 @@ stats() {
   sorted=($(printf '%s\n' "${nums[@]}" | sort -n))
   local count=${#sorted[@]}
   local mid=$((count / 2))
-  echo "${sorted[$mid]} ${sorted[0]} ${sorted[$((count - 1))]}"
+  local median=${sorted[$mid]}
+  # Even counts average the two middle samples.
+  if (( count % 2 == 0 )); then
+    median=$(( (sorted[mid - 1] + sorted[mid]) / 2 ))
+  fi
+  echo "$median ${sorted[0]} ${sorted[$((count - 1))]}"
 }
 
 # --- konanc two-stage build (mirrors kolt's Builder.kt) ---
@@ -191,6 +196,8 @@ do_build() {
 
 # --- Main ---
 
+CACHE_SIZES=()
+
 {
   echo "# Native IC candidate measurement — $(date +%Y-%m-%d)"
   echo
@@ -198,6 +205,8 @@ do_build() {
   echo "kotlin: \`$KOTLIN_VERSION\`"
   echo "konan data dir: \`$(display_path "$KONAN_DATA_DIR")\`"
   echo "host: \`$(uname -srm)\`"
+  echo "JDK (run_konan: \$JAVA_HOME, else PATH): \`$("${JAVA_HOME:+$JAVA_HOME/bin/}java" -version 2>&1 | head -1)\`"
+  echo "harness commit: \`$(git -C "$REPO_ROOT" rev-parse --short HEAD)$(git -C "$REPO_ROOT" diff --quiet -- "$HERE" || echo ' (spike dir modified)')\`"
   echo "load before series: \`$(uptime)\`"
   echo "runs per cell: $N_RUNS"
   echo
@@ -268,11 +277,15 @@ for n in "${SIZES[@]}"; do
   echo "Cache sizes for native-${n}:" >&2
   du -sh "$dir/build/.ic-cache" 2>/dev/null >&2 || echo "  .ic-cache: n/a" >&2
   du -sh "$dir/build/.lib-cache" 2>/dev/null >&2 || echo "  .lib-cache: n/a" >&2
-  {
-    echo ""
-    echo "Cache sizes (native-${n}): ic-cache=$(du -sh "$dir/build/.ic-cache" 2>/dev/null | cut -f1 || echo n/a), lib-cache=$(du -sh "$dir/build/.lib-cache" 2>/dev/null | cut -f1 || echo n/a)"
-  } >>"$OUT"
+  # Collected and written after the table: a paragraph inside it would end
+  # the Markdown table at the first size.
+  CACHE_SIZES+=("Cache sizes (native-${n}): ic-cache=$(du -sh "$dir/build/.ic-cache" 2>/dev/null | cut -f1 || echo n/a), lib-cache=$(du -sh "$dir/build/.lib-cache" 2>/dev/null | cut -f1 || echo n/a)")
 done
+
+{
+  echo ""
+  printf -- '- %s\n' "${CACHE_SIZES[@]}"
+} >>"$OUT"
 
 echo "" >>"$OUT"
 echo "Results written to $OUT" >&2

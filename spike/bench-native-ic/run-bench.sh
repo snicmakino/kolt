@@ -26,7 +26,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
 FIX_DIR="$HERE/fixtures/$KOTLIN_VERSION"
-KOLT_BIN="${KOLT_BIN:-$REPO_ROOT/build/release/linuxX64/kolt.kexe}"
+# Absolute, because every build runs from inside a fixture directory.
+KOLT_BIN="$(realpath -m "${KOLT_BIN:-$REPO_ROOT/build/release/linuxX64/kolt.kexe}")"
 KOLT_COMMIT="${KOLT_COMMIT:-unrecorded}"
 # shellcheck disable=SC2206
 KOLT_FLAGS=(${KOLT_FLAGS:-})
@@ -100,6 +101,9 @@ touch_with_bump() {
   touch -d "@$((BUMP_BASE + BUMP_COUNTER))" "$file"
 }
 
+BUILD_OUT="$(mktemp)"
+trap 'rm -f "$BUILD_OUT"' EXIT
+
 # Run kolt build and return wall time in milliseconds.
 # Fails loudly if kolt exits non-zero.
 time_kolt_build() {
@@ -107,10 +111,17 @@ time_kolt_build() {
   local start end rc
   start=$(date +%s%N)
   rc=0
-  (cd "$dir" && "$KOLT_BIN" build "${KOLT_FLAGS[@]}" >/dev/null 2>&1) || rc=$?
+  (cd "$dir" && "$KOLT_BIN" build "${KOLT_FLAGS[@]}" >"$BUILD_OUT" 2>&1) || rc=$?
   end=$(date +%s%N)
   if [[ "$rc" -ne 0 ]]; then
     echo "FAIL: kolt build exited $rc in $dir" >&2
+    tail -20 "$BUILD_OUT" >&2
+    exit 1
+  fi
+  # A fallback succeeds, so without this a daemon run would silently record
+  # subprocess timings.
+  if grep -q "falling back to subprocess" "$BUILD_OUT"; then
+    echo "FAIL: build fell back to the subprocess path in $dir" >&2
     exit 1
   fi
   echo $(( (end - start) / 1000000 ))
@@ -133,6 +144,10 @@ stats() {
   local count=${#sorted[@]}
   local mid=$((count / 2))
   local median=${sorted[$mid]}
+  # Even counts average the two middle samples.
+  if (( count % 2 == 0 )); then
+    median=$(( (sorted[mid - 1] + sorted[mid]) / 2 ))
+  fi
   local min=${sorted[0]}
   local max=${sorted[$((count - 1))]}
   echo "$median $min $max"
@@ -147,6 +162,8 @@ stats() {
   echo "kolt flags: \`build ${KOLT_FLAGS[*]:-}\`, native daemon jar: \`$([[ -n "${KOLT_NATIVE_DAEMON_JAR:-}" ]] && display_path "$KOLT_NATIVE_DAEMON_JAR" || echo "<libexec>")\`"
   echo "kotlin: \`$KOTLIN_VERSION\`"
   echo "host: \`$(uname -srm)\`"
+  echo "JDK (kolt-managed, runs the native daemon / konanc): \`$("$HOME/.kolt/toolchains/jdk/25/bin/java" -version 2>&1 | head -1)\`"
+  echo "harness commit: \`$(git -C "$REPO_ROOT" rev-parse --short HEAD)$(git -C "$REPO_ROOT" diff --quiet -- "$HERE" || echo ' (spike dir modified)')\`"
   echo "load before series: \`$(uptime)\`"
   echo "runs per cell: $N_RUNS"
   echo

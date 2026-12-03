@@ -35,7 +35,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
-KOLT_BIN = os.environ.get("KOLT_BIN", f"{REPO_ROOT}/build/release/linuxX64/kolt.kexe")
+KOLT_BIN = os.path.abspath(os.environ.get("KOLT_BIN", f"{REPO_ROOT}/build/release/linuxX64/kolt.kexe"))
 KOLT_COMMIT = os.environ.get("KOLT_COMMIT", "unrecorded")
 PROJECT_DIR = os.environ["PROJECT_DIR"]
 MODES = os.environ.get("MODES", "subprocess daemon").split()
@@ -57,7 +57,7 @@ def cmdline(pid):
 
 # Only daemons launched from this run's jar count, so native daemons that
 # other kolt checkouts on the host keep alive are neither sampled nor killed.
-DAEMON_JAR = os.environ.get("KOLT_NATIVE_DAEMON_JAR", "")
+DAEMON_JAR = os.path.abspath(os.environ["KOLT_NATIVE_DAEMON_JAR"]) if os.environ.get("KOLT_NATIVE_DAEMON_JAR") else ""
 
 
 def kind_of(argv):
@@ -179,12 +179,14 @@ def run_once(mode, run_idx, gc_dir):
         now = time.monotonic() - t0
         out_lines.append(f"{now:8.2f} {line.rstrip()}")
         if line.startswith("linking") and link_t[0] is None:
-            link_t[0] = now
             if mode == "daemon":
                 for pid, (k, _) in find_jvms().items():
                     if k == "daemon":
                         with open(f"/proc/{pid}/clear_refs", "w") as f:
                             f.write("5")
+            # The phase starts after the reset: a sample read before it still
+            # carries the compile-phase VmHWM and must fall outside the phase.
+            link_t[0] = time.monotonic() - t0
     rc = proc.wait()
     wall = time.monotonic() - t0
     time.sleep(SAMPLE_S * 2)
@@ -199,8 +201,15 @@ def run_once(mode, run_idx, gc_dir):
     kinds = {k for k, _, _ in seen.values()}
     if mode == "subprocess" and "daemon" in kinds:
         raise SystemExit("subprocess run touched a native daemon")
-    if mode == "daemon" and "daemon" not in kinds:
-        raise SystemExit("daemon run never saw a native daemon JVM (jar not resolved?)")
+    if mode == "daemon":
+        # A fallback still succeeds; measuring the idle daemon instead of the
+        # konanc that actually linked would report the wrong process.
+        if any("falling back to subprocess" in line for line in out_lines):
+            raise SystemExit("daemon run fell back to the subprocess path")
+        if "daemon" not in kinds:
+            raise SystemExit("daemon run never saw a native daemon JVM (jar not resolved?)")
+        if any(k == "konanc" and t >= link_t[0] for k, _, t in seen.values()):
+            raise SystemExit("daemon run started a konanc subprocess during the link")
 
     if mode == "subprocess":
         link_pids = [p for p, (k, _, t) in seen.items() if k == "konanc" and t >= link_t[0]]
@@ -236,6 +245,8 @@ def mib(kb):
 
 
 def main():
+    if "daemon" in MODES and not DAEMON_JAR:
+        raise SystemExit("daemon mode needs KOLT_NATIVE_DAEMON_JAR (only daemons from that jar are sampled)")
     stamp = datetime.date.today().isoformat()
     out = os.path.join(HERE, f"results-{stamp}.md")
     i = 2
@@ -262,6 +273,10 @@ def main():
         f.write(f"- Date: {datetime.datetime.now().astimezone().isoformat(timespec='seconds')}\n")
         f.write(f"- Host: {' '.join(os.uname()[i] for i in (0, 2, 4))}, {os.cpu_count()} CPUs\n")
         f.write(f"- JDK: {java}\n")
+        head = subprocess.run(["git", "-C", REPO_ROOT, "rev-parse", "--short", "HEAD"],
+                              capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", REPO_ROOT, "diff", "--quiet", "--", HERE]).returncode != 0
+        f.write(f"- Harness commit: {head}{' (spike dir modified)' if dirty else ''}\n")
         f.write(f"- kolt: `{display_path(KOLT_BIN)}` ({version}, commit {KOLT_COMMIT})\n")
         f.write(f"- Project: kolt itself at that commit (`kolt build --release`, build/ removed before each run)\n")
         f.write(f"- Sampling: /proc VmRSS/VmHWM every {int(SAMPLE_S * 1000)} ms; GC log via JAVA_TOOL_OPTIONS\n")

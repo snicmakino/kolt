@@ -40,22 +40,28 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
-KOLT_BIN="${KOLT_BIN:-$REPO_ROOT/build/release/linuxX64/kolt.kexe}"
+# Absolute, because every build runs from inside the fixture directory.
+KOLT_BIN="$(realpath -m "${KOLT_BIN:-$REPO_ROOT/build/release/linuxX64/kolt.kexe}")"
 KOLT_COMMIT="${KOLT_COMMIT:-unrecorded}"
 FIXTURE="${FIXTURE:-$HERE/../bench-scaling/fixtures/$KOTLIN_VERSION/jvm-50}"
 FIXTURE="$(cd "$FIXTURE" && pwd)"
 EDIT_FILE="${EDIT_FILE:-src/File25.kt}"
 : "${JAR_PER_REQUEST:?set JAR_PER_REQUEST}"
 : "${JAR_HELD:?set JAR_HELD}"
+JAR_PER_REQUEST="$(realpath -m "$JAR_PER_REQUEST")"
+JAR_HELD="$(realpath -m "$JAR_HELD")"
 # shellcheck disable=SC2206
 SCENARIOS=(${SCENARIOS:-full edit})
 ROUNDS="${ROUNDS:-3}"
 PRIME="${PRIME:-5}"
 N="${N:-10}"
 
-# Only daemons started from the two jars under test are killed; daemons of
-# other kolt checkouts on the host are left alone.
-DAEMON_PATTERN="java.*-cp ($(printf '%s|%s' "${JAR_PER_REQUEST//./\\.}" "${JAR_HELD//./\\.}")).*kolt\.daemon\.MainKt"
+# Every JVM compiler daemon on the host is stopped, not only this run's: each
+# series deletes the shared IC state those daemons own, and a daemon from
+# another jar still listening on the fixture's socket would serve the series
+# instead of the variant under test. Run on a host with no other kolt use.
+DAEMON_PATTERN='java.*kolt\.daemon\.MainKt'
+
 
 base="$HERE/results-$(date +%Y-%m-%d)-kotlin-${KOTLIN_VERSION}.md"
 OUT="$base"
@@ -98,16 +104,30 @@ edit_once() {
 restore_edit_file() {
   sed -i '/^\/\/ bench-edit /d' "$FIXTURE/$EDIT_FILE"
 }
-trap restore_edit_file EXIT
 
+BUILD_OUT="$(mktemp)"
+trap 'restore_edit_file; rm -f "$BUILD_OUT"' EXIT
+
+# Fails on a build error, on a subprocess fallback, and when no daemon from
+# KOLT_DAEMON_JAR is alive afterwards: any of those would put a sample from
+# the wrong process into the variant's column.
 build_once() {
   local start end
   start=$(date +%s%N)
-  (cd "$FIXTURE" && "$KOLT_BIN" build >/dev/null 2>&1) || {
+  (cd "$FIXTURE" && "$KOLT_BIN" build >"$BUILD_OUT" 2>&1) || {
     echo "FAIL: kolt build in $FIXTURE" >&2
+    tail -20 "$BUILD_OUT" >&2
     exit 1
   }
   end=$(date +%s%N)
+  if grep -q "falling back to subprocess" "$BUILD_OUT"; then
+    echo "FAIL: build fell back to the subprocess path" >&2
+    exit 1
+  fi
+  if ! pgrep -f "java.*-cp ${KOLT_DAEMON_JAR//./\\.}.*kolt\.daemon\.MainKt" >/dev/null; then
+    echo "FAIL: no daemon from $KOLT_DAEMON_JAR is running after the build" >&2
+    exit 1
+  fi
   echo $(( (end - start) / 1000000 ))
 }
 
@@ -149,8 +169,14 @@ run_series() {
   done
   local log
   log=$(ls "$DAEMON_DIR"/jvm-compiler-daemon*.log)
+  # A smoke run once found the last ic.wall_ms line missing right after the
+  # client exited; poll briefly before failing. Cause not confirmed.
+  for _ in $(seq 1 25); do
+    mapfile -t wall < <(grep -o '"ic.wall_ms","value":[0-9]*' "$log" | grep -o '[0-9]*$')
+    (( ${#wall[@]} >= total )) && break
+    sleep 0.2
+  done
   cp "$log" "$LOG_DIR/$tag.log"
-  mapfile -t wall < <(grep -o '"ic.wall_ms","value":[0-9]*' "$log" | grep -o '[0-9]*$')
   if (( ${#wall[@]} != total )); then
     echo "FAIL: $tag expected $total ic.wall_ms lines, got ${#wall[@]}" >&2
     exit 1
@@ -172,9 +198,10 @@ run_series() {
   echo "- Date: $(date --iso-8601=seconds)"
   echo "- Host: $(uname -srm), $(nproc) CPUs, $(free -g | awk '/Mem:/ {print $2}') GiB"
   echo "- JDK (daemon): $("$HOME/.kolt/toolchains/jdk/25/bin/java" -version 2>&1 | head -1)"
+  echo "- Harness commit: $(git -C "$REPO_ROOT" rev-parse --short HEAD)$(git -C "$REPO_ROOT" diff --quiet -- "$HERE" || echo ' (spike dir modified)')"
   echo "- kolt: \`$(display_path "$KOLT_BIN")\` ($("$KOLT_BIN" --version 2>&1 | head -1), commit $KOLT_COMMIT)"
   echo "- Kotlin (fixture, BTA impl): $KOTLIN_VERSION"
-  echo "- Fixture: \`${FIXTURE#"$REPO_ROOT/"}\`, edit file \`$EDIT_FILE\`"
+  echo "- Fixture: \`$(display_path "$FIXTURE")\`, edit file \`$EDIT_FILE\`"
   echo "- Per series: 1 daemon start + $PRIME warm-up + $N recorded builds; $ROUNDS rounds, variant order alternating"
   echo "- Load before run: \`$(uptime)\`"
   echo
