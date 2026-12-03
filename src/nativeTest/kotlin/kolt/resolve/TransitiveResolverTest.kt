@@ -1442,9 +1442,70 @@ class TransitiveResolverTest {
   }
 
   @Test
-  fun downloadFromRepositoriesStopsOnNon404Error() {
+  fun downloadFromRepositoriesFallsThroughOnTransientStatusAndNetworkError() {
     val coord = Coordinate("com.example", "lib", "1.0.0")
-    val downloadedUrls = mutableListOf<String>()
+    val failures =
+      listOf<(String) -> DownloadError>(
+        { DownloadError.HttpFailed(it, 429) },
+        { DownloadError.HttpFailed(it, 502) },
+        { DownloadError.HttpFailed(it, 503) },
+        { DownloadError.HttpFailed(it, 504) },
+        { DownloadError.NetworkError(it, "Connection timed out") },
+      )
+    for (failure in failures) {
+      val touched = mutableListOf<String>()
+      val result =
+        downloadFromRepositories(
+          repos =
+            listOf(
+              Repository(name = "central", url = "https://repo1.example.com"),
+              Repository(name = "mirror", url = "https://repo2.example.com"),
+            ),
+          destPath = "/cache/lib.jar",
+          urlBuilder = { repo -> buildDownloadUrl(coord, repo.url) },
+          download = { url, _, _ ->
+            touched.add(url)
+            if (url.startsWith("https://repo1.example.com")) Err(failure(url)) else Ok(Unit)
+          },
+        )
+
+      assertNotNull(result.get(), "${failure("u")} must fall through to the next repository")
+      assertEquals(2, touched.size)
+    }
+  }
+
+  @Test
+  fun downloadFromRepositoriesStopsOnOtherHttpStatusAndLocalWriteFailure() {
+    val coord = Coordinate("com.example", "lib", "1.0.0")
+    val failures =
+      listOf<(String) -> DownloadError>(
+        { DownloadError.HttpFailed(it, 500) },
+        { DownloadError.WriteFailed("/cache/lib.jar") },
+      )
+    for (failure in failures) {
+      val result =
+        downloadFromRepositories(
+          repos =
+            listOf(
+              Repository(name = "central", url = "https://repo1.example.com"),
+              Repository(name = "mirror", url = "https://repo2.example.com"),
+            ),
+          destPath = "/cache/lib.jar",
+          urlBuilder = { repo -> buildDownloadUrl(coord, repo.url) },
+          download = { url, _, _ ->
+            if (url.startsWith("https://repo1.example.com")) Err(failure(url))
+            else fail("${failure(url)} must not fall through")
+          },
+        )
+
+      val error = assertIs<RepositoryDownloadFailure.AllAttemptsFailed>(result.getError())
+      assertEquals(1, error.attempts.size)
+    }
+  }
+
+  @Test
+  fun downloadFromRepositoriesRecordsEveryRepositoryWhenAllFail() {
+    val coord = Coordinate("com.example", "lib", "1.0.0")
 
     val result =
       downloadFromRepositories(
@@ -1452,54 +1513,23 @@ class TransitiveResolverTest {
           listOf(
             Repository(name = "r1", url = "https://repo1.example.com"),
             Repository(name = "r2", url = "https://repo2.example.com"),
+            Repository(name = "r3", url = "https://repo3.example.com"),
           ),
         destPath = "/cache/lib.jar",
         urlBuilder = { repo -> buildDownloadUrl(coord, repo.url) },
         download = { url, _, _ ->
-          downloadedUrls.add(url)
-          Err(DownloadError.NetworkError(url, "connection refused"))
-        },
-      )
-
-    val failure = assertIs<RepositoryDownloadFailure.AllAttemptsFailed>(result.getError())
-    assertEquals(1, failure.attempts.size)
-    assertIs<DownloadError.NetworkError>(failure.attempts[0].error)
-    assertEquals(1, downloadedUrls.size)
-  }
-
-  @Test
-  fun downloadFromRepositoriesMixedSequenceStopsOnFirstNon404AfterFallback() {
-    val coord = Coordinate("com.example", "lib", "1.0.0")
-    val repo1 = "https://repo1.example.com"
-    val repo2 = "https://repo2.example.com"
-    val repo3 = "https://repo3.example.com"
-    val touched = mutableListOf<String>()
-
-    val result =
-      downloadFromRepositories(
-        repos =
-          listOf(
-            Repository(name = "r1", url = repo1),
-            Repository(name = "r2", url = repo2),
-            Repository(name = "r3", url = repo3),
-          ),
-        destPath = "/cache/lib.jar",
-        urlBuilder = { repo -> buildDownloadUrl(coord, repo.url) },
-        download = { url, _, _ ->
-          touched.add(url)
           when {
-            url.startsWith(repo1) -> Err(DownloadError.HttpFailed(url, 404))
-            url.startsWith(repo2) -> Err(DownloadError.HttpFailed(url, 503))
-            else -> fail("repo3 should not be tried after a non-404 stop")
+            url.startsWith("https://repo1.example.com") -> Err(DownloadError.HttpFailed(url, 404))
+            url.startsWith("https://repo2.example.com") -> Err(DownloadError.HttpFailed(url, 429))
+            else -> Err(DownloadError.NetworkError(url, "Connection timed out"))
           }
         },
       )
 
     val failure = assertIs<RepositoryDownloadFailure.AllAttemptsFailed>(result.getError())
-    assertEquals(2, failure.attempts.size)
-    assertEquals(404, (failure.attempts[0].error as DownloadError.HttpFailed).statusCode)
-    assertEquals(503, (failure.attempts[1].error as DownloadError.HttpFailed).statusCode)
-    assertEquals(2, touched.size)
+    assertEquals(listOf("r1", "r2", "r3"), failure.attempts.map { it.repositoryName })
+    assertEquals(429, (failure.attempts[1].error as DownloadError.HttpFailed).statusCode)
+    assertIs<DownloadError.NetworkError>(failure.attempts[2].error)
   }
 
   @Test
@@ -1540,7 +1570,7 @@ class TransitiveResolverTest {
   }
 
   @Test
-  fun downloadFromRepositoriesOnRetryFiresZeroTimesOnNon404FirstAttempt() {
+  fun downloadFromRepositoriesOnRetryFiresZeroTimesWhenFirstAttemptStops() {
     val coord = Coordinate("com.example", "lib", "1.0.0")
     val repo1 = "https://repo1.example.com"
     val repo2 = "https://repo2.example.com"
@@ -1551,7 +1581,7 @@ class TransitiveResolverTest {
         repos = listOf(Repository(name = "r1", url = repo1), Repository(name = "r2", url = repo2)),
         destPath = "/cache/lib.jar",
         urlBuilder = { repo -> buildDownloadUrl(coord, repo.url) },
-        download = { url, _, _ -> Err(DownloadError.NetworkError(url, "connection refused")) },
+        download = { url, _, _ -> Err(DownloadError.HttpFailed(url, 500)) },
         onRetry = { repo -> captured.add(repo.url) },
       )
 
