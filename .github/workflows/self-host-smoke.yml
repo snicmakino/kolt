@@ -244,6 +244,15 @@ jobs:
           cd kolt-native-compiler-daemon
           "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build
 
+      - name: Native partial-linkage diagnostics (#564)
+        run: |
+          set -euo pipefail
+          compiler_version=$(awk '/^\[kotlin\]$/ { getline; gsub(/"/, "", $3); print $3 }' kolt.toml)
+          bash scripts/check-native-partial-linkage.sh \
+            "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" \
+            "$HOME/.kolt/toolchains/konanc/$compiler_version" \
+            "$HOME/.kolt/toolchains/jdk/25"
+
       - name: Native data directory isolation (#563)
         run: |
           set -euo pipefail

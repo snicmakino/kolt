@@ -266,14 +266,48 @@ class RunNativeLinkWithIcFallbackTest {
   }
 
   @Test
+  fun compileAttemptForwardsSuccessfulStderrWithoutChangingOutcome() {
+    val stderr = "warning: deprecated\n  source detail\n\nwarning: another warning"
+    val outcome = NativeCompileOutcome(stderr)
+    val backend = StubBackend(listOf(Ok(outcome)))
+    val output = mutableListOf<String>()
+
+    val result = runNativeCompileAttempt(backend, emptyList(), stderrSink = { output += it })
+
+    assertEquals(listOf(stderr), output)
+    assertEquals(outcome, result.get())
+    assertEquals(1, backend.calls)
+  }
+
+  @Test
+  fun failedAttemptAndFinalSummaryPrintDiagnosticsOnlyOnce() {
+    val stderr = "warning: detail\nerror: unresolved symbol\n\n"
+    val error = NativeCompileError.CompilationFailed(exitCode = 7, stderr = stderr)
+    val backend = StubBackend(listOf(Err(error)))
+    val output = mutableListOf<String>()
+
+    val result = runNativeCompileAttempt(backend, emptyList(), stderrSink = { output += it })
+    reportNativeCompileError(
+      assertNotNull(result.getError()),
+      "linking",
+      sink = { output += it + "\n" },
+    )
+
+    assertEquals(listOf(stderr, "error: linking failed with exit code 7\n"), output)
+    assertEquals(error, result.getError())
+  }
+
+  @Test
   fun successOnFirstCallSkipsWipeAndRetry() {
     val backend = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
     var wipeCalls = 0
+    val output = mutableListOf<String>()
 
     val result =
       runNativeLinkWithIcFallback(
         backend = backend,
         args = listOf("-target", "linux_x64"),
+        stderrSink = { output += it },
         wipeCache = {
           wipeCalls++
           true
@@ -283,6 +317,7 @@ class RunNativeLinkWithIcFallbackTest {
     assertTrue(result.isOk)
     assertEquals(1, backend.calls)
     assertEquals(0, wipeCalls)
+    assertEquals(emptyList(), output)
   }
 
   @Test
@@ -291,16 +326,19 @@ class RunNativeLinkWithIcFallbackTest {
       StubBackend(
         listOf(
           Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "stale cache")),
-          Ok(NativeCompileOutcome(stderr = "")),
+          Ok(NativeCompileOutcome(stderr = "warning: retry\n")),
         )
       )
     var wipeCalls = 0
+    val events = mutableListOf<String>()
 
     val result =
       runNativeLinkWithIcFallback(
         backend = backend,
         args = listOf("-target", "linux_x64"),
+        stderrSink = { events += it },
         wipeCache = {
+          events += "wipe"
           wipeCalls++
           true
         },
@@ -309,6 +347,16 @@ class RunNativeLinkWithIcFallbackTest {
     assertTrue(result.isOk)
     assertEquals(2, backend.calls)
     assertEquals(1, wipeCalls)
+    assertEquals(
+      listOf(
+        "stale cache",
+        "wipe",
+        "note: cleared native IC cache; retrying link\n",
+        "warning: retry\n",
+      ),
+      events,
+    )
+    assertEquals("warning: retry\n", result.get()?.stderr)
   }
 
   @Test
@@ -316,21 +364,33 @@ class RunNativeLinkWithIcFallbackTest {
     val backend =
       StubBackend(
         listOf(
-          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "first")),
-          Err(NativeCompileError.CompilationFailed(exitCode = 2, stderr = "second")),
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "warning: repeated\n")),
+          Err(NativeCompileError.CompilationFailed(exitCode = 2, stderr = "warning: repeated\n")),
         )
       )
 
+    val output = mutableListOf<String>()
     val result =
       runNativeLinkWithIcFallback(
         backend = backend,
         args = listOf("-target", "linux_x64"),
+        stderrSink = { output += it },
         wipeCache = { true },
       )
 
     val err = assertIs<NativeCompileError.CompilationFailed>(result.getError())
     assertEquals(2, err.exitCode)
     assertEquals(2, backend.calls)
+    reportNativeCompileError(err, "linking", sink = { output += it + "\n" })
+    assertEquals(
+      listOf(
+        "warning: repeated\n",
+        "note: cleared native IC cache; retrying link\n",
+        "warning: repeated\n",
+        "error: linking failed with exit code 2\n",
+      ),
+      output,
+    )
   }
 
   // BackendUnavailable / InternalMisuse / NoCommand never reach here as
@@ -373,16 +433,20 @@ class RunNativeLinkWithIcFallbackTest {
         listOf(Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "stale cache")))
       )
 
+    val output = mutableListOf<String>()
     val result =
       runNativeLinkWithIcFallback(
         backend = backend,
         args = listOf("-target", "linux_x64"),
+        stderrSink = { output += it },
         wipeCache = { false },
       )
 
     val err = assertIs<NativeCompileError.CompilationFailed>(result.getError())
     assertEquals(1, err.exitCode)
     assertEquals(1, backend.calls)
+    reportNativeCompileError(err, "linking", sink = { output += it + "\n" })
+    assertEquals(listOf("stale cache", "error: linking failed with exit code 1\n"), output)
   }
 }
 

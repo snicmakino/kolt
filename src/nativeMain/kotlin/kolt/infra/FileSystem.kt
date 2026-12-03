@@ -474,3 +474,24 @@ fun eprintln(msg: String) {
   val bytes = (msg + "\n").encodeToByteArray()
   bytes.usePinned { pinned -> write(STDERR_FILENO, pinned.addressOf(0), bytes.size.convert()) }
 }
+
+data class StderrWriteFailed(val errno: Int)
+
+@OptIn(ExperimentalForeignApi::class)
+fun writeStderr(msg: String): Result<Unit, StderrWriteFailed> {
+  val bytes = msg.encodeToByteArray()
+  if (bytes.isEmpty()) return Ok(Unit)
+  bytes.usePinned { pinned ->
+    var offset = 0
+    while (offset < bytes.size) {
+      val written = write(STDERR_FILENO, pinned.addressOf(offset), (bytes.size - offset).convert())
+      if (written < 0) {
+        if (errno == EINTR) continue
+        return Err(StderrWriteFailed(errno))
+      }
+      if (written <= 0) return Err(StderrWriteFailed(EIO))
+      offset += written.toInt()
+    }
+  }
+  return Ok(Unit)
+}

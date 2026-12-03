@@ -82,7 +82,8 @@ NativeCompileResult { exitCode: Int, stderr: String }
 
 Unlike `Message.Compile` (structured fields: workingDir, classpath, sources, outputPath, moduleName), `NativeCompile` passes konanc args as a flat list because `K2Native`'s API is `exec(PrintStream, String[])` — it only accepts CLI args. No BTA exists for native, so there is no structured compilation API to model. The native client already constructs full konanc arg lists in `Builder.nativeLibraryCommand` and `nativeLinkCommand`; forwarding them directly avoids a decompose/recompose round trip.
 
-Diagnostics: stderr returned as a single string, same as the current subprocess path.
+Diagnostics: stderr is returned as a single string. `BuildCommands` forwards each attempt's non-empty stderr once on success or `CompilationFailed`, with no filtering or prefix and with the existing ANSI policy; this exposes all successful konanc warnings, not only partial-linkage warnings. The subprocess backend inherits stderr and returns an empty string.
+The IC link retry preserves the first attempt's diagnostics and emits a retry notice only after the cache reset succeeds; identical diagnostics from separate attempts remain, and the final error reporter prints only the summary (#564).
 
 ### §5 Two-stage build
 
