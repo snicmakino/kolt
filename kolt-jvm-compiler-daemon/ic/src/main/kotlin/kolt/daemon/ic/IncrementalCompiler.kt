@@ -30,6 +30,7 @@ data class IcRequest(
   // test sources to main classes. Empty for the main compile.
   val friendPaths: List<Path> = emptyList(),
   val commonSources: List<Path> = emptyList(),
+  val multiPlatform: Boolean = false,
 )
 
 // Success-only payload. Before B-2b the type carried a `status: Status`

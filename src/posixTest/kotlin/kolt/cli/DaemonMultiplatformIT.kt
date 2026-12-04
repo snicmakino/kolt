@@ -1,6 +1,8 @@
 package kolt.cli
 
+import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
+import kolt.infra.ProcessError
 import kolt.infra.currentWorkingDirectory
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.eprintln
@@ -12,6 +14,7 @@ import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kolt.tool.detectHostTarget
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -40,7 +43,36 @@ class DaemonMultiplatformIT {
   }
 
   @Test
-  fun splitTestSourcesKeepCommonFilesAndFriendAccessInTheDaemon() {
+  fun splitMainApiAndFriendAccessWorkFromOrdinaryTests() {
+    if (!daemonAvailable()) return
+    withFixture { fixture, kolt ->
+      write(fixture, "common/Common.kt", "expect fun platformValue(): Int\n")
+      write(
+        fixture,
+        "jvm/Platform.kt",
+        "actual fun platformValue(): Int = 42\ninternal fun secret(): Int = platformValue()\n",
+      )
+      write(
+        fixture,
+        "jvmTest/PlatformTest.kt",
+        """
+          import kotlin.test.Test
+          import kotlin.test.assertEquals
+          class PlatformTest {
+            @Test fun checksPlatform() { assertEquals(42, secret()); assertEquals(42, platformValue()) }
+          }
+        """
+          .trimIndent(),
+      )
+      run(fixture, kolt, "test")
+      assertDaemonUsed(fixture, "Main")
+      assertDaemonUsed(fixture, "Test")
+      assertTrue("1 tests successful" in read(fixture, "stdout"), read(fixture, "stdout"))
+    }
+  }
+
+  @Test
+  fun testExpectActualIsRejectedOnBothCompilerPaths() {
     if (!daemonAvailable()) return
     withFixture { fixture, kolt ->
       write(fixture, "common/Common.kt", "fun commonValue(): Int = 42\n")
@@ -63,10 +95,28 @@ class DaemonMultiplatformIT {
         "jvmTest/PlatformTest.kt",
         "actual fun testPlatformValue(): Int = platformValue()\n",
       )
-      run(fixture, kolt, "test")
+      run(fixture, kolt, "test", "--no-daemon", expectedExit = 1)
+      assertTrue("only in multiplatform projects" in read(fixture, "stderr"))
+      removeDirectoryRecursive("$fixture/build").getOrElse { error("remove build: $it") }
+      run(fixture, kolt, "test", expectedExit = 1)
       assertDaemonUsed(fixture, "Main")
       assertDaemonUsed(fixture, "Test")
-      assertTrue("1 tests successful" in read(fixture, "stdout"), read(fixture, "stdout"))
+      assertTrue("only in multiplatform projects" in read(fixture, "stderr"))
+    }
+  }
+
+  @Test
+  fun emptyCommonSplitReportsMissingExpectLikeTheSubprocess() {
+    if (!daemonAvailable()) return
+    withFixture { fixture, kolt ->
+      write(fixture, "common/.keep", "")
+      write(fixture, "jvm/Platform.kt", "actual fun platformName(): String = \"JVM\"\n")
+      run(fixture, kolt, "build", "--no-daemon", expectedExit = 1)
+      val missingExpect = "has no corresponding 'expect' declaration"
+      assertTrue(missingExpect in read(fixture, "stderr"), read(fixture, "stderr"))
+      run(fixture, kolt, "build", expectedExit = 1)
+      assertDaemonUsed(fixture, "Main")
+      assertTrue(missingExpect in read(fixture, "stderr"), read(fixture, "stderr"))
     }
   }
 
@@ -121,8 +171,9 @@ class DaemonMultiplatformIT {
     writeFileAsString("$fixture/$path", content).getOrElse { error("write $path: $it") }
   }
 
-  private fun run(fixture: String, kolt: String, vararg args: String) {
-    executeCommand(
+  private fun run(fixture: String, kolt: String, vararg args: String, expectedExit: Int = 0) {
+    val outcome =
+      executeCommand(
         listOf(
           "bash",
           "-c",
@@ -133,7 +184,17 @@ class DaemonMultiplatformIT {
         ) + args,
         extraEnv = mapOf("KOLT_JVM_DAEMON_TRACE" to "1"),
       )
-      .getOrElse { error("kolt ${args.joinToString(" ")} failed: $it\n${read(fixture, "stderr")}") }
+    if (expectedExit == 0) {
+      outcome.getOrElse {
+        error("kolt ${args.joinToString(" ")} failed: $it\n${read(fixture, "stderr")}")
+      }
+    } else {
+      assertEquals(
+        ProcessError.NonZeroExit(expectedExit),
+        outcome.getError(),
+        read(fixture, "stderr"),
+      )
+    }
   }
 
   private fun read(fixture: String, path: String): String =

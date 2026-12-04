@@ -24,7 +24,9 @@ sealed interface Message {
     // test compile can see `internal` symbols from the main compile's
     // classes directory. Empty for the main compile.
     val friendPaths: List<String> = emptyList(),
+    // Main-scope split inputs: empty common files do not disable mode (ADR 0035 §4/§5).
     val commonSources: List<String> = emptyList(),
+    val multiPlatform: Boolean = false,
   ) : Message
 
   // `diagnostics` stays empty; `stderr` carries kotlinc-style text (ADR 0019 §7).

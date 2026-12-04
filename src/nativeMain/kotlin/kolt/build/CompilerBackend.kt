@@ -18,6 +18,7 @@ data class CompileRequest(
   val compileScope: CompileScope = CompileScope.Main,
   val friendPaths: List<String> = emptyList(),
   val commonSources: List<String> = emptyList(),
+  val multiPlatform: Boolean = false,
 )
 
 data class CompileOutcome(val stdout: String, val stderr: String)

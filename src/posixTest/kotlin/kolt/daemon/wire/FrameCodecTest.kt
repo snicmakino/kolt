@@ -32,6 +32,14 @@ class FrameCodecTest {
       )
 
     assertEquals(message, decoded)
+    val split = message.copy(commonSources = listOf("src/Main.kt"), multiPlatform = true)
+    assertEquals(
+      split,
+      roundTripViaByteEcho(
+        split,
+        """{"type":"Compile","workingDir":"/tmp/project","classpath":["/tmp/a.jar","/tmp/b.jar"],"sources":["src/Main.kt","src/Util.kt"],"outputPath":"build/out.jar","moduleName":"main","extraArgs":["-Xfoo","-Xbar"],"commonSources":["src/Main.kt"],"multiPlatform":true}""",
+      ),
+    )
   }
 
   @Test

@@ -357,6 +357,7 @@ internal fun CompileRequest.toWireMessage(): Message.Compile =
     compileScope = compileScope,
     friendPaths = friendPaths,
     commonSources = commonSources,
+    multiPlatform = multiPlatform,
   )
 
 private fun describe(err: UnixSocketError?): String =

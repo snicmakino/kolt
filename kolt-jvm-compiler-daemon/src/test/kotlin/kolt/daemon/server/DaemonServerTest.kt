@@ -160,6 +160,8 @@ class DaemonServerTest {
           outputPath = "build/classes",
           moduleName = "mod-a",
           extraArgs = emptyList(),
+          commonSources = listOf("A.kt"),
+          multiPlatform = true,
         ),
       )
       val response = FrameCodec.readFrame(input).get()
@@ -170,6 +172,8 @@ class DaemonServerTest {
       val observed = observedRequests.single()
       assertEquals(Path.of("/w"), observed.projectRoot)
       assertEquals(listOf(Path.of("A.kt")), observed.sources)
+      assertEquals(listOf(Path.of("A.kt")), observed.commonSources)
+      assertEquals(true, observed.multiPlatform)
       assertEquals(Path.of("build/classes"), observed.outputDir)
       // ADR 0019 §5 / B-2a carryover #5 + #6: workingDir must be
       // daemon-owned IC state under `icRoot / kotlinVersion /
@@ -222,6 +226,8 @@ class DaemonServerTest {
       val result = response as Message.CompileResult
       assertEquals(0, result.exitCode)
       val observed = observedRequests.single()
+      assertEquals(emptyList(), observed.commonSources)
+      assertEquals(false, observed.multiPlatform)
       assertEquals(
         IcStateLayout.workingDirFor(icRoot, "2.3.20", Path.of("/w"), CompileScope.Test),
         observed.workingDir,

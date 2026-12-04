@@ -69,6 +69,8 @@ A build is platform-split when any `[build.targets.*] sources` is declared. Only
 
 konanc 2.0+ forbids producing a multiplatform library directly from sources, so these flags attach to **stage 1 of the existing two-stage native build** (the `-p library -nopack` klib compile), not a single pass. The link stage (`-p program -Xinclude=<klib>`) is unchanged. `-Xcommon-sources` accepts a directory argument, so the native dir-based source passing needs no file expansion; the JVM path passes files and matches `-Xcommon-sources` to file granularity.
 
+The JVM daemon receives the main compile's split mode explicitly as a defaulted per-request flag, independently of the common-file list, so an empty common directory still enables multiplatform mode. Both fields are omitted for non-split main compiles (ADR 0019 §4 / §9).
+
 A split project whose active target has no `[build.targets.<active>]` table, or an empty one, still compiles in multiplatform mode with common sources only — a missing `actual` for any common `expect` then surfaces as a konanc error.
 
 `-Xexpect-actual-classes` (Beta) is added only if a consumer needs expect/actual *classes*; the v1 seam is exercised with top-level `expect`/`actual` functions.
@@ -78,6 +80,8 @@ A split project whose active target has no `[build.targets.<active>]` table, or 
 The per-target table vocabulary is `sources` and `test_sources`. Per-target `dependencies` / `cinterop` / other overrides are out of scope and rejected as unknown keys. Future widenings of the vocabulary must re-check §3's cache/daemon reasoning.
 
 `test_sources` (added #463) follows the same compose-pattern as `sources`: the active target's leaf list is concatenated with `[build] test_sources` to form the effective test source set. A Linux-only fixture lives in the linux leaf and stays out of the macOS test compile by virtue of being absent from macOS's leaf, mirroring how `sources` keeps linux/darwin actuals apart. §3's reasoning carries over unchanged: the active target's leaf test dirs feed the same effective set that drives mtime cache keying and the daemon project key, so a target switch invalidates the per-target test klib for the same reason it invalidates the main klib.
+
+JVM test compilation stays single-platform on both daemon and subprocess paths: test requests carry no common sources or multiplatform mode. Tests can call main's expect/actual API through the main classes, including `internal` declarations through friend paths; expect/actual declarations inside JVM test sources are unsupported. Native test compilation is unchanged.
 
 ### Consequences
 
