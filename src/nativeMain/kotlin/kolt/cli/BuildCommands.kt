@@ -1228,9 +1228,9 @@ private fun doTestInner(
   val javaPath = buildResult.javaPath
   val javaHome = buildResult.javaHome
 
-  val existingTestSources = filterExistingDirs(config.build.testSources, "test source")
+  val existingTestSources = jvmTestSourceDirs(config)
   if (existingTestSources.isEmpty()) {
-    eprintError("no test sources found in ${config.build.testSources}")
+    eprintError("no test sources found in ${effectiveTestSourceDirs(config)}")
     return Err(EXIT_TEST_ERROR)
   }
 
@@ -1425,6 +1425,12 @@ private fun doTestInner(
   println("tests passed in ${formatDuration(elapsed)}")
   return Ok(Unit)
 }
+
+// The JVM test compile and its up-to-date check both read this list.
+internal fun jvmTestSourceDirs(
+  config: KoltConfig,
+  exists: (String) -> Boolean = ::fileExists,
+): List<String> = filterExistingDirs(effectiveTestSourceDirs(config), "test source", exists)
 
 internal fun nativeTestBuildState(testConfig: KoltConfig, testKexePath: String): TestBuildState =
   TestBuildState(
