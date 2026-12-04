@@ -125,6 +125,9 @@ jobs:
       - name: Check apt-update.sh
         run: test/apt_update_test.sh
 
+      - name: Check rerun-no-runner.sh
+        run: test/rerun_no_runner_test.sh
+
       # scripts/ktest.sh folds the GTest output, names failed and unfinished
       # tests outside the fold, and kills a run that hangs (#578).
       - name: Run kolt test

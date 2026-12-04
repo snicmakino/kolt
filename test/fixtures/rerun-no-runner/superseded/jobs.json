@@ -1,0 +1,303 @@
+{
+  "jobs": [
+    {
+      "id": 144417814012,
+      "name": "macosArm64Test",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": 0,
+      "runner_name": "",
+      "steps": []
+    },
+    {
+      "id": 144417814552,
+      "name": "linuxX64Test",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000002864,
+      "runner_name": "GitHub Actions 1000002864",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Checkout",
+          "conclusion": "success"
+        },
+        {
+          "name": "Set up JDK 25",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install libcurl dev headers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install libarchive dev headers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cache kolt toolchains, tools and Maven artifacts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Snapshot restored kolt cache",
+          "conclusion": "success"
+        },
+        {
+          "name": "Download bootstrap kolt.kexe",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check ktest.sh",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run kolt test",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run isolated self-update wire test",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run isolated publish wire tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run isolated Dokka javadoc wire test",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify daemon thin jar builds standalone",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dump daemon logs for",
+          "conclusion": "success"
+        },
+        {
+          "name": "Report what the kolt cache did not provide",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Cache kolt toolchains, tools and Maven artifacts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Set up JDK 25",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Checkout",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 144417814704,
+      "name": "linuxArm64Test",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000002862,
+      "runner_name": "GitHub Actions 1000002862",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Checkout",
+          "conclusion": "success"
+        },
+        {
+          "name": "Set up JDK 25",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install libcurl dev headers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install libarchive dev headers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cache kolt toolchains, tools and Maven artifacts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Snapshot restored kolt cache",
+          "conclusion": "success"
+        },
+        {
+          "name": "Download bootstrap kolt (arm64)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify daemon thin jar builds standalone",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dump daemon logs for",
+          "conclusion": "success"
+        },
+        {
+          "name": "Report what the kolt cache did not provide",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Cache kolt toolchains, tools and Maven artifacts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Set up JDK 25",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Checkout",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 144417814760,
+      "name": "mingwX64 cinterop",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000002863,
+      "runner_name": "GitHub Actions 1000002863",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run msys2/setup-msys2@v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Generate Windows bindings and run the link smoke test",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 144419737419,
+      "name": "mingwX64 cross-build",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": 1000002866,
+      "runner_name": "GitHub Actions 1000002866",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install Linux bootstrap build dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cache kolt toolchains, tools and Maven artifacts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Snapshot restored kolt cache",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build the Windows CLI and compiler daemons",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Report what the kolt cache did not provide",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Cache kolt toolchains, tools and Maven artifacts",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 144421241848,
+      "name": "mingwX64 daemon smoke",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 144421242145,
+      "name": "Windows self-host and JVM tests",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    }
+  ]
+}
