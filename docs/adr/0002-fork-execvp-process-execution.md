@@ -12,6 +12,7 @@ date: 2026-04-08
 - `executeAndCapture` uses `popen` for metadata commands where the output is the result. Callers must pass only literal, trusted command strings — never user input. (§3)
 - The child calls `_exit(127)` after a failed `execvp` to suppress double-flush of parent stdio buffers; `127` matches the shell convention for "command not found". (§4)
 - All POSIX call sites are annotated `@OptIn(ExperimentalForeignApi::class)` at function level. (§5)
+- The fork/exec itself is a C function (`kolt_spawn` in `spawn.def`); the child runs no Kotlin code between fork and exec. (§6)
 
 ## Context and Problem Statement
 
@@ -62,6 +63,10 @@ After a failed `execvp`, the child calls `_exit` (not `exit`) to avoid flushing 
 
 Every function that calls a POSIX API is annotated at the function level, per the project coding convention in `CLAUDE.md`.
 
+### §6 The child runs no Kotlin code (#583)
+
+kolt is not single-threaded: the Kotlin/Native GC thread, workers and libcurl threads run beside the forking thread. A child that runs Kotlin code before `execvp` (`setenv`, `memScoped`, `cstr`, a runtime state switch) can block forever on a lock or GC suspension that another thread held at fork time. Every linux and macOS fork site (`executeCommand`, `executeCommandQuiet`, `spawnDetached`, `spawnWatchedProcess`) therefore goes through `kolt_spawn`, compiled from `src/nativeInterop/cinterop/spawn.def`. The parent builds `argv` and the merged environment before `fork`; the child calls only async-signal-safe functions (`setpgid`, `setsid`, `fork`, `open`, `dup2`, `close`, `write`, `execvp`, `_exit`) and passes `extraEnv` by pointing `environ` at the prebuilt array.
+
 ### Consequences
 
 **Positive**
@@ -89,9 +94,9 @@ Every function that calls a POSIX API is annotated at the function level, per th
 
 3. **`popen` for everything including the build path.** Rejected. Shell-based, so it has the same injection and quoting problems as `system`. It also exposes only one of stdout or stdin (not both), and wraps the child in a shell that pollutes the exit-code chain.
 
-4. **Thin C helper binary for the fork/exec dance.** Rejected. `cinterop` already provides the necessary primitives. A C helper binary adds a second native artifact to ship and solves nothing `cinterop` does not.
+4. **Thin C helper binary for the fork/exec dance.** Rejected. `cinterop` already provides the necessary primitives. A C helper binary adds a second native artifact to ship and solves nothing `cinterop` does not. (§6 uses a C function compiled into the cinterop klib, not a separate binary.)
 
 ## Related
 
-- `src/nativeMain/kotlin/kolt/infra/Process.kt` — implementation
+- `src/posixMain/kotlin/kolt/infra/Process.kt`, `src/nativeInterop/cinterop/spawn.def` — implementation
 - ADR 0001 — defines `Result<V, E>` and `ProcessError` as the error-handling surface

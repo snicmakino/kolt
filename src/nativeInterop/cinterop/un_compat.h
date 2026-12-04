@@ -23,6 +23,17 @@ struct sockaddr_un {
     unsigned short  sun_family;
     char            sun_path[108];
 };
+
+// Returns 0 on success, else the Winsock error code. Reading
+// WSAGetLastError() from Kotlin after connect() can return 0: the K/N runtime
+// runs Win32 calls in between that reset the thread's last error (#603).
+// Block-scope declarations keep winsock2.h, and a second binding of its
+// types, out of this klib.
+static inline int kolt_connect_unix(unsigned long long socket, const void* addr, int addrLen) {
+    extern int __stdcall connect(unsigned long long, const void*, int);
+    extern int __stdcall WSAGetLastError(void);
+    return connect(socket, addr, addrLen) == 0 ? 0 : WSAGetLastError();
+}
 #else
 #include <sys/un.h>
 #endif

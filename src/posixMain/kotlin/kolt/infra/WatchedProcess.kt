@@ -2,25 +2,14 @@ package kolt.infra
 
 import kotlinx.cinterop.*
 import platform.posix.*
+import spawn.KOLT_SPAWN_NEW_PROCESS_GROUP
 
 internal actual class WatchedProcess(val pid: Int)
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun spawnWatchedProcess(args: List<String>): WatchedProcess? {
-  val pid = fork()
+  val pid = forkExec(args, emptyMap(), KOLT_SPAWN_NEW_PROCESS_GROUP)
   if (pid < 0) return null
-  if (pid == 0) {
-    setpgid(0, 0)
-    memScoped {
-      val argv = allocArray<CPointerVar<ByteVar>>(args.size + 1)
-      for (i in args.indices) {
-        argv[i] = args[i].cstr.ptr
-      }
-      argv[args.size] = null
-      execvp(args[0], argv)
-      _exit(127)
-    }
-  }
   setpgid(pid, pid)
   return WatchedProcess(pid)
 }

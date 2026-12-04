@@ -40,6 +40,7 @@ import platform.posix.memset
 import platform.posix.pthread_create
 import platform.posix.pthread_join
 import platform.posix.pthread_t
+import platform.posix.usleep
 import platform.posix.pthread_tVar
 import platform.posix.recv
 import platform.posix.send
@@ -187,6 +188,21 @@ private constructor(
       }
     }
 
+    // Promises `declaredLength` bytes but sends only `body`; served with
+    // startStalled, the connection then stays open so the client sees a
+    // transfer that has stopped moving.
+    data class Stalled(val body: String, val declaredLength: Int) : Response() {
+      override fun render(): ByteArray {
+        val head =
+          "HTTP/1.1 200 OK\r\n" +
+            "Content-Length: $declaredLength\r\n" +
+            "Content-Type: application/octet-stream\r\n" +
+            "Connection: close\r\n" +
+            "\r\n"
+        return head.encodeToByteArray() + body.encodeToByteArray()
+      }
+    }
+
     companion object {
       fun ok(body: String): Response = Ok(body)
 
@@ -221,6 +237,14 @@ private constructor(
     fun start(response: Response): Result<LoopbackHttpServer, StartError> =
       spawn(response = response.render(), routes = emptyMap())
 
+    // Serves one response and keeps the connection open for up to
+    // `holdOpenMillis` afterwards (or until close()), for stall tests.
+    fun startStalled(
+      response: Response.Stalled,
+      holdOpenMillis: Long,
+    ): Result<LoopbackHttpServer, StartError> =
+      spawn(response = response.render(), routes = emptyMap(), holdOpenMillis = holdOpenMillis)
+
     // Routed multi-connection mode for publish PUT tests: each entry maps a
     // request path to the response the server returns for that path,
     // letting one server simulate per-file outcomes (200/401/403/409/500).
@@ -242,6 +266,7 @@ private constructor(
     private fun spawn(
       response: ByteArray?,
       routes: Map<String, List<ByteArray>>,
+      holdOpenMillis: Long = 0,
     ): Result<LoopbackHttpServer, StartError> {
       val fd = socket(AF_INET, SOCK_STREAM, 0)
       if (fd < 0) {
@@ -274,6 +299,7 @@ private constructor(
           accessLog = AtomicReference<AccessLog?>(null),
           accessLogs = AtomicReference<List<AccessLog>>(emptyList()),
           served = AtomicReference<Map<String, Int>>(emptyMap()),
+          holdOpenMillis = holdOpenMillis,
         )
       val ref = StableRef.create(workerState)
 
@@ -391,6 +417,7 @@ internal class WorkerState(
   // Per-path count of responses already served, advancing the scripted
   // sequence. Mutated only by the single worker thread, so no CAS needed.
   val served: AtomicReference<Map<String, Int>>,
+  val holdOpenMillis: Long = 0,
 )
 
 @OptIn(ExperimentalForeignApi::class)
@@ -452,6 +479,11 @@ private fun serveOne(clientFd: Int, state: WorkerState) {
   // the test fails loudly rather than hanging on a never-served path.
   val responseBytes = state.response ?: selectScriptedResponse(state, stripQuery(request.path))
   writeAll(clientFd, responseBytes)
+  var held = 0L
+  while (held < state.holdOpenMillis && state.shutdown.value == 0) {
+    usleep(50_000u)
+    held += 50
+  }
 }
 
 @OptIn(ExperimentalForeignApi::class)

@@ -1,5 +1,5 @@
 name = "kolt"
-version = "0.28.0"
+version = "0.28.1"
 
 [kotlin]
 version = "2.5.0"
@@ -52,6 +52,10 @@ def = "src/nativeInterop/cinterop/un.def"
 [[cinterop]]
 name = "selfexe"
 def = "src/nativeInterop/cinterop/selfexe.def"
+
+[[cinterop]]
+name = "spawn"
+def = "src/nativeInterop/cinterop/spawn.def"
 
 [repositories.central]
 url = "https://repo1.maven.org/maven2"
