@@ -38,6 +38,10 @@ fun main(args: Array<String>) {
     printUsage()
     return
   }
+  subcommandUsage(filteredArgs)?.let {
+    eprintln(it)
+    return
+  }
 
   when (filteredArgs[0]) {
     "init" -> doInit(filteredArgs.drop(1)).getOrElse { exitProcess(it) }
@@ -301,6 +305,20 @@ internal fun usageLines(): List<String> =
 
 private fun printUsage() {
   for (line in usageLines()) eprintln(line)
+}
+
+internal fun subcommandUsage(args: List<String>): String? {
+  val usage =
+    when (args.firstOrNull()) {
+      "build" -> "usage: kolt build [--target <name>]"
+      "check" -> "usage: kolt check"
+      "run" -> "usage: kolt run [-- args...]"
+      "test" -> "usage: kolt test [--target <name>] [-- args...]"
+      else -> return null
+    }
+  val flags = args.drop(1).takeWhile { it != "--" }
+  if (flags.none { it == "--help" || it == "-h" }) return null
+  return usage
 }
 
 // `testArgs == null` means the caller's argv did not contain a `--`
