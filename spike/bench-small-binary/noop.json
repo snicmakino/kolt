@@ -3,7 +3,7 @@
   "before": {
     "at": "2026-12-04T15:12:14+0900",
     "uptime": "15:12:14 up 18 days, 15:46,  2 users,  load average: 1.00, 2.10, 2.16",
-    "bosun_active": "73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_active": "73 snicmakino/kolt#565 running",
     "bosun_exit": 0,
     "foreign_builds": {}
   },
@@ -463,14 +463,14 @@
   "after_priming": {
     "at": "2026-12-04T15:12:14+0900",
     "uptime": "15:12:14 up 18 days, 15:46,  2 users,  load average: 1.00, 2.10, 2.16",
-    "bosun_active": "73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_active": "73 snicmakino/kolt#565 running",
     "bosun_exit": 0,
     "foreign_builds": {}
   },
   "after": {
     "at": "2026-12-04T15:12:15+0900",
     "uptime": "15:12:15 up 18 days, 15:46,  2 users,  load average: 1.00, 2.10, 2.16",
-    "bosun_active": "73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_active": "73 snicmakino/kolt#565 running",
     "bosun_exit": 0,
     "foreign_builds": {}
   },

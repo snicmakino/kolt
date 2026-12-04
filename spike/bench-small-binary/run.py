@@ -87,12 +87,22 @@ def stop_owned():
     return False
 
 
+def summarize_jobs(output):
+    rows = []
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) < 5 or fields[4] != 'running':
+            continue
+        project = fields[1] if fields[1].startswith('snicmakino/kolt#') else '<other project>'
+        rows.append(f'{fields[0]} {project} {fields[4]}')
+    return '\n'.join(rows)
+
+
 def checkpoint():
     jobs = subprocess.run(['bosun', 'ls'], capture_output=True, text=True)
     return {'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
             'uptime': subprocess.check_output(['uptime'], text=True).strip(),
-            'bosun_active': display('\n'.join(line for line in jobs.stdout.splitlines()
-                                            if 'running' in line)),
+            'bosun_active': summarize_jobs(jobs.stdout),
             'bosun_exit': jobs.returncode,
             'foreign_builds': foreign_builds(processes(), os.getpid())}
 

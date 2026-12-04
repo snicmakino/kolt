@@ -8,7 +8,7 @@
       "3520": "<temporary-path> test --help",
       "4228": "~/.kolt/toolchains/jdk/25/bin/java --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED -Xmx4G -cp <temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path> kolt.nativedaemon.MainKt --socket ~/.kolt/daemon/f29164e008f4dc74/2.5.0/native-compiler-daemon.sock --konanc-jar ~/.kolt/toolchains/konanc/2.5.0/konan/lib/kotlin-native-compiler-embeddable.jar --konan-home ~/.kolt/toolchains/konanc/2.5.0"
     },
-    "bosun_active": "71   kgplanning/bosun#26    implement  codex   running        2        01a23f2c-0ce3-73b3-a08e-c515ec822729  -        -\n73   snicmakino/kolt#565    implement  codex   running        1        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -        -\n74   snicmakino/kolt#562    implement  claude  running        1        1126ebc0-40f0-4c71-bf87-e083b8707750  -        -"
+    "bosun_active": "71 <other project> running\n73 snicmakino/kolt#565 running\n74 snicmakino/kolt#562 running"
   },
   "rows": [],
   "valid": false,

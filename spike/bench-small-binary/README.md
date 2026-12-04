@@ -43,8 +43,12 @@ work required to finish this results-only PR.
 
 ## Preparation
 
-Use the existing job worktree on `565/small-binary`, based on
-`origin/568/kotlin-2.5-followups` at e48825a or later.
+Use a clean checkout at e48825a or a descendant with identical `src/` and
+`kolt.toml` content. The recorded experiment used the existing job worktree on
+`565/small-binary`, but reproduction does not require that worktree or branch.
+`prepare.sh` records the current HEAD as the source commit, so reproducing from
+a later spike-only commit records that commit even though the application
+sources are identical to e48825a.
 Check `uptime`, `bosun ls`, and running compiler/build/test processes first.
 Do not stop another session's processes.
 
@@ -83,7 +87,9 @@ python3 -B spike/bench-small-binary/probe-options.py --versions 2.5.0 2.3.0 2.1.
 ```
 
 The harness records `uptime` and active `bosun ls` rows before and after each
-series. It refuses to start when a foreign build/test is found, bosun fails,
+series. Stored job rows retain only job number, project and state; foreign
+projects are replaced with `<other project>` and all session identifiers are
+omitted. It refuses to start when a foreign build/test is found, bosun fails,
 a fixture daemon already exists, or the one-minute load exceeds 2.0.
 The load threshold is deliberately conservative for this 16-logical-CPU host;
 a high value left by preparation needs time to settle.

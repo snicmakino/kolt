@@ -71,7 +71,7 @@ build/test, `valid: true`, and successful owned-daemon cleanup.
 | cold-subprocess | `14:55:17 up 18 days, 15:30,  2 users,  load average: 1.17, 2.22, 2.31` |
 | noop | `15:12:14 up 18 days, 15:46,  2 users,  load average: 1.00, 2.10, 2.16` |
 
-Job 68 (`kgplanning/hogsys#118`) was active during the cold self-build series,
+Another project's job was active during the cold self-build series,
 but no foreign build/test was observed and the one-minute load was below 2 at
 both starts. No other kolt job was active. The primary no-op's after-priming
 checkpoint also had one-minute load 1.00. The 5/15-minute values include earlier
@@ -198,11 +198,10 @@ unpatched command builder; only the experimental debug driver contains the flag.
 test cases**, with test-runner time 95.755 s and total reported time 3m 7.7s.
 The branch-built release binary ran `kolt fmt` through scripts/fmt.sh on all
 three top-level projects, leaving tracked production source unchanged.
-Harness safety checks passed, including a red/green regression check that
+Stage 1 harness safety checks passed, including a red/green regression check that
 retained-under-load samples cannot become valid merely because foreign work
 ended before the final checkpoint (also covering no-op priming).
-Python syntax parsing, shell syntax, raw-statistics verification and
-`git diff --check` passed. The normal pre-commit formatter hook is retained.
+Python syntax parsing, shell syntax and `git diff --check` passed. The normal pre-commit formatter hook is retained.
 
 All Stage 1 requested items were measured. The explicitly excluded attempts
 above are the unreliable/superseded numbers. Other targets, optimized test
@@ -211,7 +210,9 @@ were not measured and remain outside this experiment's conclusions.
 No unresolved permission or environment failure prevented completion. High
 trailing load was handled by waiting, and the one contaminated timing attempt
 was discarded and repeated. No other session's daemon or process was stopped.
-Result files contain no machine-local absolute paths.
+Result files contain no machine-local absolute paths. Stage 2 redacts foreign
+project identities and all session identifiers from the saved bosun snapshots;
+job numbers and running state remain, and measurement rows/summaries are unchanged.
 
 Reproduction commands and reset/ownership rules are in README.md. Raw per-series
 JSON, compatibility probes, provenance hashes, load waits, and excluded attempts

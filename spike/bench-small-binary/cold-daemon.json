@@ -3,7 +3,7 @@
   "before": {
     "at": "2026-12-04T14:43:18+0900",
     "uptime": "14:43:18 up 18 days, 15:19,  2 users,  load average: 1.03, 2.18, 2.00",
-    "bosun_active": "68   kgplanning/hogsys#118  implement  claude  running        2        a38941a8-e512-49b8-94df-3d89920cf802  -         -\n73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_active": "68 <other project> running\n73 snicmakino/kolt#565 running",
     "bosun_exit": 0,
     "foreign_builds": {}
   },
@@ -80,7 +80,7 @@
   "after": {
     "at": "2026-12-04T14:51:45+0900",
     "uptime": "14:51:45 up 18 days, 15:27,  2 users,  load average: 3.37, 3.37, 2.63",
-    "bosun_active": "68   kgplanning/hogsys#118  implement  claude  running        2        a38941a8-e512-49b8-94df-3d89920cf802  -         -\n73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_active": "68 <other project> running\n73 snicmakino/kolt#565 running",
     "bosun_exit": 0,
     "foreign_builds": {}
   },

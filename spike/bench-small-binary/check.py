@@ -25,6 +25,12 @@ table = {100: (1, ['python3', 'run.py']), 101: (100, ['java', 'compiler']),
 assert set(bench.foreign_builds(table, 100)) == {104, 105, 106}
 assert bench.build_process(['node', 'node_modules/vitest/vitest.mjs', 'run'])
 assert not bench.build_process(['node', 'language-server.js'])
+assert bench.summarize_jobs(
+    '9 example/private#42 implement claude running 2 private-session-token - -\n'
+    '10 snicmakino/kolt#565 implement codex running 1 own-session-token - -\n'
+    '11 example/private#43 implement codex waiting_human 1 old-session-token - -'
+) == '9 <other project> running\n10 snicmakino/kolt#565 running'
+
 assert '/tmp/' not in bench.display('/tmp/session/bin/kolt --version')
 assert str(bench.ROOT) not in bench.display(bench.ROOT / 'build')
 

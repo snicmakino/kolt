@@ -2,7 +2,7 @@
   "before": {
     "at": "2026-12-04T14:52:18+0900",
     "uptime": "14:52:18 up 18 days, 15:28,  2 users,  load average: 2.04, 3.05, 2.55",
-    "bosun_active": "68   kgplanning/hogsys#118  implement  claude  running        2        a38941a8-e512-49b8-94df-3d89920cf802  -         -\n73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_active": "68 <other project> running\n73 snicmakino/kolt#565 running",
     "bosun_exit": 0,
     "foreign_builds": {}
   },
