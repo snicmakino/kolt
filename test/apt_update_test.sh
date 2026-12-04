@@ -38,6 +38,23 @@ if SUCCEED_ON=99 bash "$APT_UPDATE_SH" >/dev/null 2>&1; then
   fail "a persistent failure passed the step"
 fi
 
+# A fake apt-get that hangs on its first call and succeeds afterwards.
+cat >"$TESTDIR/hang-apt" <<'EOF2'
+#!/usr/bin/env bash
+count_file="$(dirname "$0")/count"
+n=$(( $(cat "$count_file" 2>/dev/null || echo 0) + 1 ))
+echo "$n" >"$count_file"
+[ "$n" -ge 2 ] || exec sleep 60
+EOF2
+chmod +x "$TESTDIR/hang-apt"
+
+rm -f "$TESTDIR/count"
+start=$(date +%s)
+if ! APT_UPDATE_CMD="$TESTDIR/hang-apt" APT_UPDATE_TIMEOUT=2 bash "$APT_UPDATE_SH" >/dev/null 2>&1; then
+  fail "a hung first attempt was not cut off and retried"
+fi
+[ $(( $(date +%s) - start )) -lt 30 ] || fail "a hung attempt ran past its time limit"
+
 if [ "$failures" -ne 0 ]; then
   exit 1
 fi
