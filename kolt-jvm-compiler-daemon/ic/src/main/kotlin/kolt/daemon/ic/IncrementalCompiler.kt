@@ -29,6 +29,7 @@ data class IcRequest(
   // BTA emits `-Xfriend-paths=<dir>` and grants `internal` access from
   // test sources to main classes. Empty for the main compile.
   val friendPaths: List<Path> = emptyList(),
+  // Main-only split inputs; an empty common file list does not disable multiplatform mode.
   val commonSources: List<Path> = emptyList(),
   val multiPlatform: Boolean = false,
 )
