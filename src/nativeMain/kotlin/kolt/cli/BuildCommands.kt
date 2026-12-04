@@ -1426,6 +1426,16 @@ private fun doTestInner(
   return Ok(Unit)
 }
 
+internal fun nativeTestBuildState(testConfig: KoltConfig, testKexePath: String): TestBuildState =
+  TestBuildState(
+    configMtime = fileMtime(KOLT_TOML) ?: 0L,
+    sourcesNewestMtime = sourcesNewestMtimeForCache(testConfig),
+    testSourcesNewestMtime = newestMtime(effectiveTestSourceDirs(testConfig)),
+    testArtifactMtime = if (fileExists(testKexePath)) fileMtime(testKexePath) else null,
+    defNewestMtime = newestDefMtime(testConfig),
+    lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
+  )
+
 private fun doNativeTest(
   config: KoltConfig,
   testArgs: List<String>,
@@ -1444,15 +1454,7 @@ private fun doNativeTest(
   val testConfig = config.copy(build = config.build.copy(testSources = existingTestSources))
   val testKexePath = outputNativeTestKexePath(testConfig, profile)
 
-  val currentState =
-    TestBuildState(
-      configMtime = fileMtime(KOLT_TOML) ?: 0L,
-      sourcesNewestMtime = sourcesNewestMtimeForCache(config),
-      testSourcesNewestMtime = newestMtime(existingTestSources),
-      testArtifactMtime = if (fileExists(testKexePath)) fileMtime(testKexePath) else null,
-      defNewestMtime = newestDefMtime(config),
-      lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
-    )
+  val currentState = nativeTestBuildState(testConfig, testKexePath)
   val cachedState =
     readFileAsString(testStateFile).getOrElse { null }?.let { parseTestBuildState(it) }
 
