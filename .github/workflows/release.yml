@@ -49,9 +49,7 @@ jobs:
   release:
     name: Release
     needs: windows-dist
-    # Pinned: the arm64 multiarch install below breaks on the 26.04 image
-    # (apt wants to downgrade ~90 amd64 packages to match arm64 ports).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -197,7 +195,10 @@ jobs:
           # where Ubuntu hosts every non-amd64 architecture. All three pockets are needed:
           # the runner's amd64 packages track -security, and multiarch requires both
           # architectures at the same version (without it apt asks to downgrade amd64).
-          sudo sed -i 's/^Signed-By:/Architectures: amd64\nSigned-By:/' /etc/apt/sources.list.d/ubuntu.sources
+          # The 26.04 image sets APT::Architecture-Variants "amd64v3" and ships amd64v3
+          # builds; restricting the sources to plain amd64 drops the amd64v3 indexes and
+          # apt then downgrades every installed amd64v3 package to its baseline build.
+          sudo sed -i 's/^Signed-By:/Architectures: amd64 amd64v3\nSigned-By:/' /etc/apt/sources.list.d/ubuntu.sources
           codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
           printf '%s\n' \
             "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${codename} main restricted universe multiverse" \
@@ -268,6 +269,25 @@ jobs:
           tar czf "$ARM64_TARBALL" -C dist "kolt-${VERSION}-linux-arm64"
           (cd dist && sha256sum "kolt-${VERSION}-linux-arm64.tar.gz" > "kolt-${VERSION}-linux-arm64.tar.gz.sha256")
           echo "assembled $ARM64_TARBALL"
+
+      # The runner follows ubuntu-latest, so its glibc keeps moving; the
+      # binaries must still load on Ubuntu 22.04 (glibc 2.35).
+      - name: Gate — glibc floor of the linux binaries
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          MAX_GLIBC: '2.35'
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          for arch in x64 arm64; do
+            BIN="dist/kolt-${VERSION}-linux-${arch}/bin/kolt"
+            NEEDED=$(readelf -W --dyn-syms "$BIN" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sed 's/^GLIBC_//' | sort -uV | tail -n 1)
+            echo "$BIN needs glibc $NEEDED"
+            if [ "$(printf '%s\n%s\n' "$NEEDED" "$MAX_GLIBC" | sort -V | tail -n 1)" != "$MAX_GLIBC" ]; then
+              echo "ERROR: $BIN needs glibc $NEEDED, above the supported floor $MAX_GLIBC" >&2
+              exit 1
+            fi
+          done
 
       - name: Download verified Windows assets
         uses: actions/download-artifact@v4
