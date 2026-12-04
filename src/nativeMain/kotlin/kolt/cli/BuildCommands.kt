@@ -1099,7 +1099,7 @@ internal fun rejectIfLibrary(
 // editor type-check feedback is what an LSP exists for.
 internal fun rejectCheckWatch(eprint: (String) -> Unit = ::eprintln): Int {
   eprint("error: --watch is not supported on `kolt check`; use an LSP for live type-check feedback")
-  return EXIT_CONFIG_ERROR
+  return EXIT_USAGE_ERROR
 }
 
 // CLI `-D<key>=<value>` is JVM-only (ADR 0032 §3). Mirrors the parse-time

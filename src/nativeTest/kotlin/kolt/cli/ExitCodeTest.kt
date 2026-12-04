@@ -16,6 +16,8 @@ class ExitCodeTest {
         EXIT_FORMAT_ERROR,
         EXIT_LOCK_TIMEOUT,
         EXIT_TOOL_ERROR,
+        EXIT_PUBLISH_ERROR,
+        EXIT_USAGE_ERROR,
         EXIT_COMMAND_NOT_FOUND,
       )
     assertEquals(codes.size, codes.toSet().size, "Exit codes must be unique")
@@ -35,6 +37,8 @@ class ExitCodeTest {
     assertEquals(5, EXIT_FORMAT_ERROR)
     assertEquals(6, EXIT_LOCK_TIMEOUT)
     assertEquals(7, EXIT_TOOL_ERROR)
+    assertEquals(8, EXIT_PUBLISH_ERROR)
+    assertEquals(64, EXIT_USAGE_ERROR)
     assertEquals(127, EXIT_COMMAND_NOT_FOUND)
   }
 }

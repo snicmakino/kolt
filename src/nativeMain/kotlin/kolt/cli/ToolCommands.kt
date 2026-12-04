@@ -82,10 +82,10 @@ internal fun doTool(args: List<String>): Result<Int, Int> {
       printToolUsage()
       return when (err) {
         is ToolArgError.MissingSubcommand,
-        is ToolArgError.MissingAlias -> Err(EXIT_CONFIG_ERROR)
+        is ToolArgError.MissingAlias -> Err(EXIT_USAGE_ERROR)
         is ToolArgError.UnknownSubcommand -> {
           eprintError("unknown 'kolt tool' subcommand '${err.subcommand}'")
-          Err(EXIT_CONFIG_ERROR)
+          Err(unknownCommandExitCode(err.subcommand))
         }
       }
     }

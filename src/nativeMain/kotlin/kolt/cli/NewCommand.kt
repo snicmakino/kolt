@@ -21,7 +21,7 @@ internal fun doNew(
   val parsed =
     parseInitArgs(args).getOrElse { msg ->
       eprintError(msg)
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
 
   val projectName =
@@ -29,12 +29,12 @@ internal fun doNew(
       ?: run {
         eprintError("kolt new requires a project name")
         eprintln("usage: kolt new <name> [--lib|--app] [--target <target>] [--group <group>]")
-        return Err(EXIT_CONFIG_ERROR)
+        return Err(EXIT_USAGE_ERROR)
       }
 
   validateProjectName(projectName).getOrElse { msg ->
     eprintError(msg)
-    return Err(EXIT_CONFIG_ERROR)
+    return Err(EXIT_USAGE_ERROR)
   }
 
   if (fileExists(projectName)) {

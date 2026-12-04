@@ -22,7 +22,7 @@ internal fun doOutdated(args: List<String>): Result<Unit, Int> {
   val opts =
     parseOutdatedArgs(args).getOrElse { error ->
       reportArgsError(error)
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
 
   return withDependencyLock { doOutdatedInner(opts) }

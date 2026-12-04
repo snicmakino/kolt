@@ -134,7 +134,7 @@ class SelfCommandsTest {
     val result = run(listOf("update", "--bogus"))
     val code = result.getError()
     assertNotNull(code, "an unknown flag must exit non-zero")
-    assertTrue(code != 0, "exit code must be non-zero")
+    assertEquals(EXIT_USAGE_ERROR, code)
     assertTrue(
       err.any { it.contains("--bogus") },
       "the error must name the offending flag, got: $err",
@@ -147,7 +147,7 @@ class SelfCommandsTest {
     val result = run(listOf("frobnicate"))
     val code = result.getError()
     assertNotNull(code, "an unknown subcommand must exit non-zero")
-    assertTrue(code != 0, "exit code must be non-zero")
+    assertEquals(EXIT_COMMAND_NOT_FOUND, code)
     assertTrue(
       err.any { it.contains("frobnicate") },
       "the error must name the unknown subcommand, got: $err",

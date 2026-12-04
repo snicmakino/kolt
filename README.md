@@ -435,12 +435,19 @@ kolt aims to be what `go build` is to Go or `cargo build` is to Rust — a fast,
 |------|---------|
 | 0 | Success |
 | 1 | Build error |
-| 2 | Config error |
+| 2 | Configuration or project environment error |
 | 3 | Dependency error |
 | 4 | Test error |
 | 5 | Format error |
+| 6 | Project lock acquisition timeout |
+| 7 | User tool launch error |
 | 8 | Publish error |
-| 127 | Command not found |
+| 64 | Invalid command arguments |
+| 127 | Unknown command or subcommand |
+
+64 covers unknown flags, flag-shaped tokens in command-name positions, stray positional arguments, missing required arguments or subcommands, missing flag values, invalid explicit values, and rejected conflicts.
+Project-dependent execution checks retain their existing classifications.
+`kolt tool run` returns the launched tool's exit code unchanged, so that status need not have the meaning listed here.
 
 ## Architecture
 
