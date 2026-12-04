@@ -27,6 +27,7 @@ class BuildCommandsCompilerTest {
           daemon,
           host = "linuxX64",
           readCpuInfo = { Ok(x86V3CpuInfo()) },
+          readGlibcVersion = { "2.34" },
           provisionImage = { _, _ ->
             imageRequests++
             Err(ToolchainError("offline"))

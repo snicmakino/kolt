@@ -25,6 +25,7 @@ class JvmCompilerProvisionTest {
         requireJvmLibraries = false,
         host = "linuxX64",
         readCpuInfo = { Ok(x86V3CpuInfo()) },
+        readGlibcVersion = { "2.34" },
         provisionImage = { version, _ ->
           assertEquals("2.5.0", version)
           Ok("image")
@@ -52,6 +53,7 @@ class JvmCompilerProvisionTest {
           requireJvmLibraries = false,
           host = "linuxX64",
           readCpuInfo = { Ok(x86V3CpuInfo()) },
+          readGlibcVersion = { "2.34" },
           provisionImage = { _, _ -> Err(ToolchainError(reason)) },
           provisionJvm = { _, _ -> Ok("jvm") },
           warningSink = warnings::add,
@@ -75,6 +77,7 @@ class JvmCompilerProvisionTest {
           requireJvmLibraries = true,
           host = "linuxX64",
           readCpuInfo = { Ok(x86V3CpuInfo()) },
+          readGlibcVersion = { "2.34" },
           provisionImage = { _, _ -> Ok("image") },
           provisionJvm = { _, _ ->
             jvmRequests++

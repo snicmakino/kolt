@@ -7,6 +7,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.config.KotlinSection
 import kolt.infra.OpenFailed
+import kolt.infra.hostGlibcVersion
 import kolt.infra.output.eprintWarning
 import kolt.infra.readFileAsString
 
@@ -21,10 +22,17 @@ internal fun ensureJvmCompilerBin(
   provisionJvm: (String, KoltPaths) -> Result<String, ToolchainError> = ::ensureKotlincBin,
   warningSink: (String) -> Unit = { eprintWarning(it) },
   readCpuInfo: (String) -> Result<String, OpenFailed> = ::readFileAsString,
+  readGlibcVersion: () -> String? = ::hostGlibcVersion,
 ): Result<String, ToolchainError> {
   val version = kotlin.effectiveCompiler
   val reason =
-    nativeImageFallbackReason(host, version, kotlin.plugins.filterValues { it }.keys, readCpuInfo)
+    nativeImageFallbackReason(
+      host,
+      version,
+      kotlin.plugins.filterValues { it }.keys,
+      readCpuInfo,
+      readGlibcVersion,
+    )
   if (reason != null) {
     return provisionJvm(version, paths)
   }

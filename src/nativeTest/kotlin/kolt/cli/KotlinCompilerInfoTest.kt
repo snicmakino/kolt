@@ -30,6 +30,7 @@ class KotlinCompilerInfoTest {
           host = host,
           exists = { true },
           readCpuInfo = { Ok(x86V3CpuInfo()) },
+          readGlibcVersion = { "2.34" },
         )
       val selected = if (image) "native image" else "JVM launcher"
       val expectedPath = if (image) paths.kotlincImageBin("2.5.0") else paths.kotlincBin("2.5.0")
@@ -59,6 +60,7 @@ class KotlinCompilerInfoTest {
           host = host,
           exists = existing::contains,
           readCpuInfo = { Ok(x86V3CpuInfo()) },
+          readGlibcVersion = { "2.34" },
         )
       assertNull(info.path)
       val snapshot = InfoSnapshot("test", null, null, null, info, null, host, null)
@@ -119,6 +121,7 @@ class KotlinCompilerInfoTest {
           requireJvmLibraries = false,
           host = "linuxX64",
           readCpuInfo = readCpuInfo,
+          readGlibcVersion = { "2.34" },
           provisionImage = { _, _ ->
             imageRequests++
             Ok("image")
@@ -138,6 +141,64 @@ class KotlinCompilerInfoTest {
           host = "linuxX64",
           exists = { true },
           readCpuInfo = readCpuInfo,
+          readGlibcVersion = { "2.34" },
+        )
+      assertEquals(
+        "daemon; subprocess: ${if (eligible) "native image" else "JVM launcher"}",
+        info.mode,
+      )
+      val expected = if (eligible) paths.kotlincImageBin("2.5.0") else paths.kotlincBin("2.5.0")
+      assertEquals(abbreviateHomePath(expected, paths.home), info.path)
+    }
+  }
+
+  @Test
+  fun incompatibleLibcSilentlySelectsTheJvmForProvisioningAndInfo() {
+    val paths = KoltPaths("fixture")
+    val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
+    for ((version, eligible) in
+      listOf(
+        null to false,
+        "" to false,
+        "unknown" to false,
+        "2.9" to false,
+        "2.31" to false,
+        "2.33" to false,
+        "2.34" to true,
+        "2.34.1" to true,
+        "2.41" to true,
+        "3.0" to true,
+      )) {
+      var imageRequests = 0
+      val warnings = mutableListOf<String>()
+      val compiler =
+        ensureJvmCompilerBin(
+          config.kotlin,
+          paths,
+          requireJvmLibraries = false,
+          host = "linuxX64",
+          readCpuInfo = { Ok(x86V3CpuInfo()) },
+          readGlibcVersion = { version },
+          provisionImage = { _, _ ->
+            imageRequests++
+            Ok("image")
+          },
+          provisionJvm = { _, _ -> Ok("jvm") },
+          warningSink = warnings::add,
+        )
+      assertEquals(if (eligible) "image" else "jvm", compiler.get(), "glibc=$version")
+      assertEquals(if (eligible) 1 else 0, imageRequests)
+      assertTrue(warnings.isEmpty())
+      val info =
+        kotlinInfoFor(
+          config,
+          paths,
+          paths.home,
+          verbose = true,
+          host = "linuxX64",
+          exists = { true },
+          readCpuInfo = { Ok(x86V3CpuInfo()) },
+          readGlibcVersion = { version },
         )
       assertEquals(
         "daemon; subprocess: ${if (eligible) "native image" else "JVM launcher"}",

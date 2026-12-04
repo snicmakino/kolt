@@ -20,6 +20,7 @@ import kolt.infra.eprintln
 import kolt.infra.fileExists
 import kolt.infra.formatBytes
 import kolt.infra.homeDirectory
+import kolt.infra.hostGlibcVersion
 import kolt.infra.hostUname
 import kolt.infra.output.eprintError
 import kolt.infra.readFileAsString
@@ -269,6 +270,7 @@ internal fun kotlinInfoFor(
   host: String? = detectHostTarget(),
   exists: (String) -> Boolean = ::fileExists,
   readCpuInfo: (String) -> Result<String, OpenFailed> = ::readFileAsString,
+  readGlibcVersion: () -> String? = ::hostGlibcVersion,
 ): KotlinInfo {
   val version = config.kotlin.effectiveCompiler
   val onDaemon = compareVersions(version, KOTLIN_VERSION_FLOOR) >= 0
@@ -280,6 +282,7 @@ internal fun kotlinInfoFor(
       version,
       config.kotlin.plugins.filterValues { it }.keys,
       readCpuInfo,
+      readGlibcVersion,
     )
   val image = jvm && reason == null
   val compiler = if (image) "native image" else "JVM launcher"

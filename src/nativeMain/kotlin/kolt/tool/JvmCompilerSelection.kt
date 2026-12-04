@@ -3,6 +3,7 @@ package kolt.tool
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.infra.OpenFailed
+import kolt.infra.hostGlibcVersion
 import kolt.infra.readFileAsString
 import kolt.resolve.compareVersions
 
@@ -11,6 +12,7 @@ internal fun nativeImageFallbackReason(
   version: String,
   plugins: Set<String>,
   readCpuInfo: (String) -> Result<String, OpenFailed> = ::readFileAsString,
+  readGlibcVersion: () -> String? = ::hostGlibcVersion,
 ): String? =
   when {
     host != "linuxX64" -> "native image is unavailable on ${host ?: "this host"}"
@@ -18,6 +20,7 @@ internal fun nativeImageFallbackReason(
     plugins.any { it !in setOf("serialization", "allopen", "noarg") } ->
       "enabled compiler plugins have not all been verified with the native image"
     !supportsX86V3(readCpuInfo) -> "native image requires x86-64-v3 CPU/OS support"
+    !supportsImageGlibc(readGlibcVersion()) -> "native image requires glibc 2.34 or later"
     else -> null
   }
 
@@ -69,3 +72,8 @@ private fun supportsX86V3(readCpuInfo: (String) -> Result<String, OpenFailed>): 
       flags != null && flags.containsAll(X86_V3_LINUX_FLAGS)
     }
 }
+
+private fun supportsImageGlibc(version: String?): Boolean =
+  version != null &&
+    Regex("[0-9]+\\.[0-9]+(?:\\.[0-9]+)*").matches(version) &&
+    compareVersions(version, "2.34") >= 0

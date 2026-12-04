@@ -380,9 +380,9 @@ kolt toolchain remove kotlinc-native-image 2.5.0
 Toolchains are installed automatically under `~/.kolt/toolchains/` for the configured compiler and JDK versions; kolt does not select a compiler from PATH.
 The JVM launcher lives in `kotlinc/<version>/`, and the optional GraalVM compiler image lives in `kotlinc-native-image/<version>/` with its own listing and removal entry.
 
-On Linux x64 with x86-64-v3 CPU/OS support and Kotlin 2.5.0 or later, subprocess compilation uses the image when the enabled plugins are serialization, allopen, noarg, or none.
+On Linux x64 with x86-64-v3 CPU/OS support, glibc >= 2.34, and Kotlin 2.5.0 or later, subprocess compilation uses the image when the enabled plugins are serialization, allopen, noarg, or none.
 This applies to daemon fallback, `--no-daemon` builds, test compilation, and `kolt check`; the warm daemon is unchanged.
-Other hosts, CPU capabilities, versions, or plugin sets use the JVM launcher silently.
+Other hosts, CPU capabilities, libc versions, compiler versions, or plugin sets use the JVM launcher silently.
 Only failure to provision an eligible image emits a selection warning, explaining why the JVM launcher is used instead; a compilation error from the image is returned directly and is not retried on the JVM.
 The image still needs a JDK, and builds that attempt the daemon also provision the JVM compiler distribution for its compiler libraries.
 `kolt info` identifies the JVM subprocess compiler without downloading it. Missing or incomplete installations are shown as `(not installed)`, and JSON omits `compilerPath` until it is installed; an eligible missing image will be provisioned on the next compile, with JVM fallback if provisioning fails.
