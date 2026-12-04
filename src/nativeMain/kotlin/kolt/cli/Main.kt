@@ -39,7 +39,7 @@ fun main(args: Array<String>) {
     return
   }
   subcommandUsage(filteredArgs)?.let {
-    eprintln(it)
+    println(it)
     return
   }
 

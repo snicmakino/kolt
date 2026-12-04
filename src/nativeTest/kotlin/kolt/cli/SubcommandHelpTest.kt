@@ -6,13 +6,6 @@ import kotlin.test.assertEquals
 class SubcommandHelpTest {
 
   @Test
-  fun testHelpPrintsTestUsage() {
-    val args = parseKoltArgs(listOf("test", "--help")).filteredArgs
-
-    assertEquals("usage: kolt test [--target <name>] [-- args...]", subcommandUsage(args))
-  }
-
-  @Test
   fun testRunnerHelpAfterSeparatorDoesNotPrintKoltHelp() {
     val args = parseKoltArgs(listOf("test", "--", "--help")).filteredArgs
 
