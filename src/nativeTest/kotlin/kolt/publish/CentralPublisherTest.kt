@@ -257,7 +257,7 @@ private fun centralPublisher(
   clock: FakeClock = FakeClock(),
 ): CentralPublisher =
   CentralPublisher(
-    config = testConfig(name = "my-lib"),
+    config = testConfig(name = "my-lib", sources = listOf(stagedSource())),
     publish = publish,
     central = publish.central!!,
     auth = AUTH,
@@ -277,6 +277,17 @@ private fun centralPublishSection(mode: PublishingMode): PublishSection =
 private fun stagedFakeJarPath(): String =
   "$testTempRoot/kolt_publisher_test_input_${platform.posix.getpid()}.jar"
 
+// The default `sources = ["src"]` would resolve against the kolt checkout and
+// zip its whole tree into the sources jar on every assemble (#617).
+private fun stagedSourcePath(): String =
+  "$testTempRoot/kolt_publisher_test_source_${platform.posix.getpid()}.kt"
+
+private fun stagedSource(): String {
+  val path = stagedSourcePath()
+  writeFileAsString(path, "package my.lib\n").getOrElse { fail("could not stage source") }
+  return path
+}
+
 private fun stagedFakeJar(): String {
   val path = stagedFakeJarPath()
   writeFileAsString(path, "PK fake jar bytes").getOrElse { fail("could not stage fake jar") }
@@ -284,9 +295,13 @@ private fun stagedFakeJar(): String {
 }
 
 class CentralPublisherTest {
-  // The fake input jar lives at a fixed per-pid path; remove it after every test
-  // (even on assertion failure) so a failing test never leaks it into /tmp.
-  @AfterTest fun cleanupStagedJar() = kolt.infra.deleteFile(stagedFakeJarPath())
+  // The staged inputs live at fixed per-pid paths; remove them after every test
+  // (even on assertion failure) so a failing test never leaks them into /tmp.
+  @AfterTest
+  fun cleanupStagedFiles() {
+    kolt.infra.deleteFile(stagedFakeJarPath())
+    kolt.infra.deleteFile(stagedSourcePath())
+  }
 
   @Test
   fun precheckFailsWhenGpgUnavailable() {
