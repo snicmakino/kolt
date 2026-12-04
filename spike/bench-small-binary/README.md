@@ -1,8 +1,45 @@
-# smallBinary measurement (#565, Stage 1)
+# smallBinary measurement (#565)
 
-This experiment does not adopt a compiler flag. The production tree stays unchanged.
-`small-binary.patch` adds the flag only to `nativeLinkCommand` under Release.
-It is an experiment input, not a production change to apply when merging this directory.
+**Measured, not adopted as a builder default.** The
+[Decision (2026-12-04)](https://github.com/snicmakino/kolt/issues/565#issuecomment-7403694339)
+supersedes the Stage 1 adoption recommendation. Although kolt's executable
+shrinks by 12.2%, the shared release builder serves every project, there is no
+configuration opt-out, the option is Experimental with a possible runtime cost,
+and these build workloads mostly exercise konanc rather than kolt itself.
+[Issue #635](https://github.com/snicmakino/kolt/issues/635) tracks a configuration
+key through which kolt can opt in for its own release.
+
+The experiment patch is **not applied to the tree**. `small-binary.patch` is an
+experiment input that adds the flag only to `nativeLinkCommand` under Release;
+preparation temporarily applies it to a debug driver and then reverses it.
+Merging this directory does not change `src/` or `docs/adr/`.
+
+## Reading the evidence
+
+Start with [the completed report](results-2026-12-04-resumed.md), which contains
+the authoritative numbers and final decision. The measurements were completed
+in Stage 1; Stage 2 only reconciles the documentation with the decision and
+reviews this spike. No measurements, `kolt build`, or `kolt test` are rerun for
+Stage 2, because the Stage 1 validation already passed and another job shares
+the host.
+
+| Files | Role in the report |
+|---|---|
+| `preflight-blocked.json`, [initial attempt](results-2026-12-04.md) | First invocation stopped before measuring because job 74 was testing; no samples exist in this attempt. |
+| `provenance.json` | Source commit, bootstrap checksum, and driver/subject/daemon hashes shared by the resumed experiment. |
+| `link-subprocess.json`, `link-daemon.json` | Primary release-link and size measurements, three samples per variant per backend. |
+| `cold-daemon.json`, `cold-subprocess.json` | Primary cold Debug self-build wall times, using each saved release binary as kolt. |
+| `noop.json` | Primary no-op comparison, 20 samples per variant after quiet cache-hit priming. |
+| `option-probes.json` | Compiler identity, argv, diagnostics and execution checks for 2.5.0, the 2.3.0 floor, and an additional 2.1.0 probe. |
+| `link-subprocess-discarded.json` | First resumed link sample overlapped foreign formatting; excluded and replaced by the entire `link-subprocess.json` series. |
+| `noop-after-build.json` | Initial no-op series followed its own cold prime at elevated trailing load; retained as a sensitivity check and replaced by `noop.json` in primary statistics, even though its process checks report `valid: true`. |
+| `load-waits.json` | Three refused preflights with empty sample arrays before cold-daemon and the quiet no-op; these are waiting records, not timing observations. |
+
+The excluded attempts remain to make the rerun decisions auditable; none is
+pooled into the primary statistics. All retained result paths use repository or
+home-relative notation or placeholders instead of machine-local absolute paths.
+The commands below document reproduction for a future experiment, not additional
+work required to finish this results-only PR.
 
 ## Preparation
 
@@ -88,7 +125,7 @@ so the timed series does not immediately follow a load-generating cold compile.
 Without that flag the first priming call performs a cold build. The owned compiler daemon
 is then stopped before alternating samples, so its background GC cannot compete
 with millisecond client timings. The no-op fast path never contacts a daemon.
-These samples that must explicitly report `is up to date`. The sample timer excludes
+These samples must explicitly report `is up to date`. The sample timer excludes
 process scans and log writes. The 250 ms monitor normally sleeps throughout
 a no-op sample; tiny timings still need enough samples and cautious interpretation.
 

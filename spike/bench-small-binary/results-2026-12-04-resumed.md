@@ -1,13 +1,20 @@
 # smallBinary Stage 1 results (#565)
 
-Stage 1 is complete. Recommend adopting the flag for linuxX64 Release executable
-links, subject to the issue's Stage 2 decision. The executable is 820,664 bytes
-smaller (12.1972%); no runtime difference exceeds the observed spread in the
-requested workloads. The daemon release-link improvement does exceed the spread
-in this sample. No production flag, ADR change, or PR is included.
+**Decision: measured, not adopted as a builder default.** The
+[Decision (2026-12-04)](https://github.com/snicmakino/kolt/issues/565#issuecomment-7403694339)
+supersedes the Stage 1 recommendation to adopt. The executable is 820,664 bytes
+smaller (12.1972%); the daemon release-link improvement exceeds the observed
+spread at n=3, while subprocess link, no-op and cold self-build differences are
+inside the spread. These measurements do not justify making an Experimental
+size/performance tradeoff mandatory for every project built with kolt.
+[Issue #635](https://github.com/snicmakino/kolt/issues/635) tracks an explicit
+configuration key and kolt's own opt-in instead.
 
-This report supersedes the incomplete status in results-2026-12-04.md, which is
-retained as the record of the first attempt blocked by job 74.
+This report supersedes the incomplete status in
+[the initial attempt](results-2026-12-04.md), retained as the record of the
+preflight blocked by job 74. README.md maps primary, excluded and waiting data.
+The experiment patch remains under spike and is not applied to the tree;
+production sources and ADRs are unchanged.
 
 ## Conditions and provenance
 
@@ -161,33 +168,24 @@ on 2.3.0 and 2.1.0 emitted JDK 25 native-access warnings; those are retained in
 `compiler_identity` and are unrelated to the binary option. Actual compile
 commands use kolt's JDK access switches and have empty stderr.
 
-## Open points: recommendations for the decision comment
+## Final decision
 
-1. **Adopt versus close without adoption:** recommend adoption for linuxX64
-   Release executable links. The repeatable 12.2% executable reduction is the
-   primary benefit; the daemon link also improved in this sample, and neither
-   requested runtime workload showed a difference outside its spread. Do not
-   justify adoption with a universal runtime-speed or download-size claim.
-   A Release-profile default also affects user programs beyond kolt, which were
-   not benchmarked here; that size/performance tradeoff remains part of the
-   explicit Stage 2 decision.
-2. **Executable links versus executable and test links; version gate versus no
-   gate:** recommend executable Release links only. The measured benefit is for
-   the shipped executable, and test-binary optimization/runtime was not measured.
-   No compiler-version gate is indicated by these results: both the supported
-   floor and 2.5.0 accept it, and even 2.1.0 accepts it. This does not establish
-   the feature's first version or promise compatibility with every older release.
-   If a rejecting older compiler is discovered, gate that actual unsupported
-   range to preserve ADR 0022's best-effort subprocess path; do not assume the
-   feature starts at 2.5.0 merely because this experiment used 2.5.0.
-3. **All shipped targets unmeasured versus measured linuxX64 only:** recommend
-   linuxX64 only for initial adoption. A shared builder is not evidence of equal
-   code-size, link-time, or runtime effects on linuxArm64, macosArm64 and mingwX64.
-   Their measurement is out of scope here. Applying the flag to them without
-   measurement would require explicitly accepting that uncertainty.
+The [decision comment](https://github.com/snicmakino/kolt/issues/565#issuecomment-7403694339)
+settles open point 1 as **not adopted in Builder.kt**. The release link builder
+serves every project, not just kolt. There is no kolt.toml key to turn the option
+off, upstream marks it Experimental with a possible runtime cost, and the speed
+measurements here exercise konanc far more than kolt's own code. The smaller
+executable and absence of a detected regression in these particular workloads
+therefore do not justify a builder-wide default.
 
-These are recommendations, not an implementation decision. The production
-Builder, its tests, and ADR 0030 remain unchanged for Stage 1.
+Open points 2 and 3 (test-link scope, compiler-version gate, and unmeasured
+shipped targets) do not apply to this decision. Their Stage 1 recommendations
+at commit 577874f are superseded, not implementation requirements.
+
+[Issue #635](https://github.com/snicmakino/kolt/issues/635) will settle the
+configuration key through which projects can opt in and kolt can enable the
+option for itself. The key and kolt's opt-in are not implemented in this PR.
+No change to Builder, its tests, or ADR 0030 is needed for a measured-only outcome.
 
 ## Validation, limitations, and artifacts
 
@@ -218,4 +216,7 @@ Result files contain no machine-local absolute paths.
 Reproduction commands and reset/ownership rules are in README.md. Raw per-series
 JSON, compatibility probes, provenance hashes, load waits, and excluded attempts
 are committed alongside this report. The earlier job-74 preflight record and
-partial report remain for audit. Stage 1 ends with a pushed branch and no PR.
+initial-attempt report remain for audit. Stage 2 submits only the harness and
+results under this spike, with the measured-not-adopted decision recorded above.
+The Stage 1 builds and tests were not rerun during the documentation-only
+Stage 2 pass; only formatting and any applicable script syntax checks are run.
