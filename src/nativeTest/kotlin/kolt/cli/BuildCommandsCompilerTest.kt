@@ -8,6 +8,7 @@ import kolt.config.KotlinSection
 import kolt.testConfig
 import kolt.tool.ToolchainError
 import kolt.tool.ensureJvmCompilerBin
+import kolt.tool.testfixture.x86V3CpuInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -25,6 +26,7 @@ class BuildCommandsCompilerTest {
           p,
           daemon,
           host = "linuxX64",
+          readCpuInfo = { Ok(x86V3CpuInfo()) },
           provisionImage = { _, _ ->
             imageRequests++
             Err(ToolchainError("offline"))

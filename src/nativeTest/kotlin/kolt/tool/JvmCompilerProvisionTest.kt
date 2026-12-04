@@ -5,6 +5,7 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.get
 import kolt.config.KoltPaths
 import kolt.config.KotlinSection
+import kolt.tool.testfixture.x86V3CpuInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -23,6 +24,7 @@ class JvmCompilerProvisionTest {
         paths,
         requireJvmLibraries = false,
         host = "linuxX64",
+        readCpuInfo = { Ok(x86V3CpuInfo()) },
         provisionImage = { version, _ ->
           assertEquals("2.5.0", version)
           Ok("image")
@@ -49,6 +51,7 @@ class JvmCompilerProvisionTest {
           paths,
           requireJvmLibraries = false,
           host = "linuxX64",
+          readCpuInfo = { Ok(x86V3CpuInfo()) },
           provisionImage = { _, _ -> Err(ToolchainError(reason)) },
           provisionJvm = { _, _ -> Ok("jvm") },
           warningSink = warnings::add,
@@ -71,6 +74,7 @@ class JvmCompilerProvisionTest {
           paths,
           requireJvmLibraries = true,
           host = "linuxX64",
+          readCpuInfo = { Ok(x86V3CpuInfo()) },
           provisionImage = { _, _ -> Ok("image") },
           provisionJvm = { _, _ ->
             jvmRequests++

@@ -17,7 +17,8 @@ internal fun ensureKotlincImageBin(
   warningSink: (String) -> Unit = { eprintWarning(it) },
 ): Result<String, ToolchainError> {
   val binary = paths.kotlincImageBin(version)
-  if (completeKotlincImage(paths.kotlincImagePath(version), deps.exists)) return Ok(binary)
+  val destination = paths.kotlincImagePath(version)
+  if (completeKotlincImage(destination, deps.exists)) return Ok(binary)
   deps.mkdir("${paths.toolchainsDir}/kotlinc-native-image").getOrElse {
     return Err(ToolchainError("could not create native image toolchain directory"))
   }
@@ -77,8 +78,20 @@ internal fun ensureKotlincImageBin(
         ToolchainError("native image archive is missing its launcher, binary, or libraries")
       )
     }
-    if (deps.move("$extract/$top", paths.kotlincImagePath(version)) != 0) {
-      return Err(ToolchainError("could not publish native image installation"))
+    val lock =
+      deps.lock("${paths.toolchainsDir}/kotlinc-native-image").getOrElse {
+        return Err(ToolchainError("could not lock native image installation"))
+      }
+    try {
+      if (completeKotlincImage(destination, deps.exists)) return Ok(binary)
+      if (deps.exists(destination) && deps.move(destination, "$workspace/incomplete") != 0) {
+        return Err(ToolchainError("could not quarantine incomplete native image installation"))
+      }
+      if (deps.move("$extract/$top", destination) != 0) {
+        return Err(ToolchainError("could not publish native image installation"))
+      }
+    } finally {
+      lock.close()
     }
     progressSink("installed native image $version at ${paths.kotlincImagePath(version)}")
     return Ok(binary)

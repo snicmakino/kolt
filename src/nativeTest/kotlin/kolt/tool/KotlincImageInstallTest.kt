@@ -5,6 +5,7 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
+import kolt.concurrency.LockError
 import kolt.config.KoltPaths
 import kolt.infra.DownloadError
 import kolt.infra.ExtractError
@@ -13,12 +14,14 @@ import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.listSubdirectories
 import kolt.infra.removeDirectoryRecursive
+import kolt.infra.renameReplacing
 import kolt.infra.sha256Hex
 import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.writeFileAsString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -169,5 +172,86 @@ class KotlincImageInstallTest {
     assertEquals(paths.kotlincImageBin("2.5.0"), result.get())
     assertEquals(1, warnings.size)
     assertTrue("could not remove temp directory" in warnings.single())
+  }
+
+  @Test
+  fun incompleteDestinationsAreReplacedWithoutDamagingCompleteInstallations() {
+    val destination = paths.kotlincImagePath("2.5.0")
+    for (scenario in
+      listOf(
+        "replace",
+        "lockFailure",
+        "quarantineFailure",
+        "publishFailure",
+        "completedWhileStaging",
+      )) {
+      if (fileExists(destination))
+        removeDirectoryRecursive(destination).getOrElse { fail("reset fixture") }
+      ensureDirectoryRecursive("$destination/bin").getOrElse { fail("mkdir incomplete install") }
+      writeFileAsString(paths.kotlincImageBin("2.5.0"), "incomplete launcher").getOrElse {
+        fail("write incomplete install")
+      }
+      writeFileAsString("$destination/obsolete", "old contents").getOrElse { fail("write marker") }
+      val fixture = deps()
+      var locked = false
+      var moves = 0
+      val io =
+        KotlincImageInstallDeps(
+          download = fixture.download,
+          extract = fixture.extract,
+          lock = {
+            if (scenario == "lockFailure") Err(LockError.IoError(5, "lock unavailable"))
+            else {
+              locked = true
+              if (scenario == "completedWhileStaging") {
+                fixture.extract("unused", "$root/concurrent").getOrElse {
+                  fail("stage concurrent install")
+                }
+                removeDirectoryRecursive(destination).getOrElse { fail("replace fixture") }
+                assertEquals(0, renameReplacing("$root/concurrent/upstream-directory", destination))
+                writeFileAsString("$destination/preserved", "complete install").getOrElse {
+                  fail("write marker")
+                }
+              }
+              Ok(
+                object : AutoCloseable {
+                  override fun close() {
+                    locked = false
+                  }
+                }
+              )
+            }
+          },
+          move = { from, to ->
+            assertTrue(locked, "publication must hold the shared toolchain lock")
+            moves++
+            if (
+              (scenario == "quarantineFailure" && from == destination) ||
+                (scenario == "publishFailure" && to == destination)
+            )
+              -1
+            else renameReplacing(from, to)
+          },
+        )
+      val result = ensureKotlincImageBin("2.5.0", paths, io)
+      assertFalse(locked, "lock released: $scenario")
+      if (scenario.endsWith("Failure")) {
+        assertTrue(result.isErr, scenario)
+        assertFalse(completeKotlincImage(destination), scenario)
+        if (scenario == "publishFailure") assertFalse(fileExists(destination))
+      } else {
+        assertEquals(paths.kotlincImageBin("2.5.0"), result.get(), scenario)
+        assertTrue(completeKotlincImage(destination), scenario)
+        assertFalse(fileExists("$destination/obsolete"), scenario)
+        if (scenario == "completedWhileStaging") {
+          assertEquals(0, moves)
+          assertTrue(fileExists("$destination/preserved"))
+        }
+        requests.clear()
+        assertEquals(result, ensureKotlincImageBin("2.5.0", paths, io))
+        assertTrue(requests.isEmpty(), "complete installs are reused")
+      }
+      assertEquals(emptyList(), listSubdirectories("${paths.toolchainsDir}/.install").get())
+    }
   }
 }

@@ -12,6 +12,7 @@ import kolt.config.KoltPaths
 import kolt.config.parseConfig
 import kolt.config.renderConfigErrorAsLine
 import kolt.config.resolveKoltPaths
+import kolt.infra.OpenFailed
 import kolt.infra.absolutise
 import kolt.infra.currentWorkingDirectory
 import kolt.infra.directorySize
@@ -267,13 +268,19 @@ internal fun kotlinInfoFor(
   verbose: Boolean,
   host: String? = detectHostTarget(),
   exists: (String) -> Boolean = ::fileExists,
+  readCpuInfo: (String) -> Result<String, OpenFailed> = ::readFileAsString,
 ): KotlinInfo {
   val version = config.kotlin.effectiveCompiler
   val onDaemon = compareVersions(version, KOTLIN_VERSION_FLOOR) >= 0
   val daemonMode = if (onDaemon) "daemon" else "subprocess [<$KOTLIN_VERSION_FLOOR]"
   val jvm = config.build.target == "jvm"
   val reason =
-    nativeImageFallbackReason(host, version, config.kotlin.plugins.filterValues { it }.keys)
+    nativeImageFallbackReason(
+      host,
+      version,
+      config.kotlin.plugins.filterValues { it }.keys,
+      readCpuInfo,
+    )
   val image = jvm && reason == null
   val compiler = if (image) "native image" else "JVM launcher"
   val rawPath =

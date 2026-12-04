@@ -1,8 +1,14 @@
 package kolt.cli
 
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.get
 import kolt.config.KoltPaths
 import kolt.config.KotlinSection
+import kolt.infra.OpenFailed
 import kolt.testConfig
+import kolt.tool.ensureJvmCompilerBin
+import kolt.tool.testfixture.x86V3CpuInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -16,7 +22,15 @@ class KotlinCompilerInfoTest {
     val config = testConfig().copy(kotlin = KotlinSection("2.4.0", compiler = "2.5.0"))
     for ((host, image) in listOf("linuxX64" to true, "macosArm64" to false)) {
       val info =
-        kotlinInfoFor(config, paths, paths.home, verbose = true, host = host, exists = { true })
+        kotlinInfoFor(
+          config,
+          paths,
+          paths.home,
+          verbose = true,
+          host = host,
+          exists = { true },
+          readCpuInfo = { Ok(x86V3CpuInfo()) },
+        )
       val selected = if (image) "native image" else "JVM launcher"
       val expectedPath = if (image) paths.kotlincImageBin("2.5.0") else paths.kotlincBin("2.5.0")
       assertEquals("daemon; subprocess: $selected", info.mode)
@@ -44,6 +58,7 @@ class KotlinCompilerInfoTest {
           verbose = true,
           host = host,
           exists = existing::contains,
+          readCpuInfo = { Ok(x86V3CpuInfo()) },
         )
       assertNull(info.path)
       val snapshot = InfoSnapshot("test", null, null, null, info, null, host, null)
@@ -70,5 +85,66 @@ class KotlinCompilerInfoTest {
         exists = { it == paths.konancBin("2.5.0") },
       )
     assertEquals(abbreviateHomePath(paths.konancBin("2.5.0"), paths.home), info.path)
+  }
+
+  @Test
+  fun unsupportedCpuFeaturesSilentlySelectTheJvmForProvisioningAndInfo() {
+    val paths = KoltPaths("fixture")
+    val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
+    val supported = x86V3CpuInfo()
+    val flags = supported.substringAfter("flags : ").trim().split(' ')
+    val missingFeatureCases =
+      flags.map { flag ->
+        Ok("processor : 0\nflags : ${flags.filter { it != flag }.joinToString(" ")}\n")
+      }
+    val cases =
+      listOf(Ok(supported) to true) +
+        (missingFeatureCases +
+            listOf(
+              Ok(""),
+              Ok("processor : 0\n"),
+              Ok(supported + "\nprocessor : 1\nflags : sse sse2\n"),
+              Ok(supported + "\nprocessor : 1\n"),
+              Err(OpenFailed("cpuinfo")),
+            ))
+          .map { it to false }
+    for ((cpuInfo, eligible) in cases) {
+      var imageRequests = 0
+      val warnings = mutableListOf<String>()
+      val readCpuInfo = { _: String -> cpuInfo }
+      val compiler =
+        ensureJvmCompilerBin(
+          config.kotlin,
+          paths,
+          requireJvmLibraries = false,
+          host = "linuxX64",
+          readCpuInfo = readCpuInfo,
+          provisionImage = { _, _ ->
+            imageRequests++
+            Ok("image")
+          },
+          provisionJvm = { _, _ -> Ok("jvm") },
+          warningSink = warnings::add,
+        )
+      assertEquals(if (eligible) "image" else "jvm", compiler.get(), cpuInfo.toString())
+      assertEquals(if (eligible) 1 else 0, imageRequests)
+      assertTrue(warnings.isEmpty())
+      val info =
+        kotlinInfoFor(
+          config,
+          paths,
+          paths.home,
+          verbose = true,
+          host = "linuxX64",
+          exists = { true },
+          readCpuInfo = readCpuInfo,
+        )
+      assertEquals(
+        "daemon; subprocess: ${if (eligible) "native image" else "JVM launcher"}",
+        info.mode,
+      )
+      val expected = if (eligible) paths.kotlincImageBin("2.5.0") else paths.kotlincBin("2.5.0")
+      assertEquals(abbreviateHomePath(expected, paths.home), info.path)
+    }
   }
 }

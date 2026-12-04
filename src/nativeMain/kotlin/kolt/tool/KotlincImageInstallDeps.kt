@@ -1,6 +1,8 @@
 package kolt.tool
 
 import com.github.michaelbull.result.Result
+import kolt.concurrency.LockError
+import kolt.concurrency.ProjectLock
 import kolt.infra.DownloadError
 import kolt.infra.ExtractError
 import kolt.infra.ListFilesFailed
@@ -29,6 +31,7 @@ internal class KotlincImageInstallDeps(
   val mkdir: (String) -> Result<Unit, MkdirFailed> = ::ensureDirectoryRecursive,
   val extract: (String, String) -> Result<Unit, ExtractError> = ::extractArchive,
   val directories: (String) -> Result<List<String>, ListFilesFailed> = ::listSubdirectories,
+  val lock: (String) -> Result<AutoCloseable, LockError> = { ProjectLock.acquire(it, onWait = {}) },
   val move: (String, String) -> Int = ::renameReplacing,
   val remove: (String) -> Result<Unit, RemoveFailed> = ::removeDirectoryRecursive,
 )
