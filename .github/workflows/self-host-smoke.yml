@@ -13,10 +13,20 @@ name: Self-host smoke test
 # below (one-line PR). The tag must be reachable via `gh release
 # download` and ship `kolt-<version>-linux-x64.tar.gz`.
 
+# Docs-only changes reach neither workflow (#591). There are no required
+# checks on main; adding one would need a job that reports for skipped runs.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
 
 # Cancel superseded runs on the same PR. Each push to main gets its own
 # group: a shared group would cancel (or, without cancel-in-progress,
@@ -57,7 +67,7 @@ jobs:
       # libcurl headers are required by the libcurl cinterop binding.
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -183,7 +193,7 @@ jobs:
       - name: Install libcurl dev headers
         run: |
           set -euo pipefail
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -306,10 +316,15 @@ jobs:
           rm -rf "$HOME/.kolt/daemon"
           cd spike/native-ktor-cinterop-smoke
           rm -rf build
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr
+          status=0
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr || status=$?
           echo "--- kolt-run.stderr ---"
           cat kolt-run.stderr
           echo "--- end stderr ---"
+          if [ "$status" -ne 0 ]; then
+            echo "kolt run exited with $status" >&2
+            exit "$status"
+          fi
           CINTEROP="$HOME/.kolt/cache/io/ktor/ktor-utils-linuxx64/3.4.3/ktor-utils-linuxx64-3.4.3-cinterop-threadUtils.klib"
           if [ ! -f "$CINTEROP" ]; then
             echo "#430 regression: cinterop sub-klib was not fetched to $CINTEROP" >&2
