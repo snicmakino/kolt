@@ -52,16 +52,6 @@ class TestBuildCacheTest {
   }
 
   @Test
-  fun runEndedBySignalRecordsNoState() {
-    for (interrupted in listOf(ProcessError.SignalKilled, ProcessError.NonZeroExit(130))) {
-      val stateFile = stateFileInTempDir()
-      runTestsThenRecordState(stateFile, recordedState) { Err(interrupted) }
-      assertFalse(fileExists(stateFile), "state recorded after $interrupted")
-      cleanup()
-    }
-  }
-
-  @Test
   fun passingRunRecordsStateThatMakesTheNextRunUpToDate() {
     val stateFile = stateFileInTempDir()
     runTestsThenRecordState(stateFile, recordedState) { Ok(Unit) }
@@ -70,10 +60,21 @@ class TestBuildCacheTest {
   }
 
   @Test
-  fun runWithFailingTestsStillRecordsState() {
-    val stateFile = stateFileInTempDir()
-    runTestsThenRecordState(stateFile, recordedState) { Err(ProcessError.NonZeroExit(1)) }
-    assertTrue(fileExists(stateFile))
+  fun runThatDidNotPassRecordsNoStateSoTheNextRunRunsTheTests() {
+    val notPassing =
+      listOf(
+        ProcessError.NonZeroExit(1),
+        ProcessError.NonZeroExit(130),
+        ProcessError.SignalKilled,
+        ProcessError.ForkFailed,
+      )
+    for (error in notPassing) {
+      val stateFile = stateFileInTempDir()
+      runTestsThenRecordState(stateFile, recordedState) { Err(error) }
+      val cached = readFileAsString(stateFile).getOrElse { null }?.let { parseTestBuildState(it) }
+      assertFalse(isTestBuildUpToDate(current = recordedState, cached = cached), "after $error")
+      cleanup()
+    }
   }
 
   @Test

@@ -1,7 +1,6 @@
 package kolt.build
 
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltConfig
 import kolt.infra.ProcessError
@@ -61,34 +60,25 @@ fun isTestBuildUpToDate(current: TestBuildState, cached: TestBuildState?): Boole
   return true
 }
 
-// The state is written only once the run has ended on its own. Written
-// earlier, a run killed or interrupted mid-way leaves it behind and the next
-// `kolt test` reports the tests up to date without running them. The write
-// happens after the project lock is released; a stale write only costs the
-// next run a rebuild, because the check compares the test artifact's mtime.
+// The state is written only after a passing run. Written earlier, a run
+// killed or interrupted mid-way leaves it behind and the next `kolt test`
+// reports the tests up to date without running them; written after a failing
+// run, the next `kolt test` exits 0 without running them. The write happens
+// after the project lock is released; a stale write only costs the next run a
+// rebuild, because the check compares the test artifact's mtime.
 internal fun <T> runTestsThenRecordState(
   stateFile: String,
   state: TestBuildState,
   runTests: () -> Result<T, ProcessError>,
 ): Result<T, ProcessError> {
   val result = runTests()
-  if (ranToCompletion(result)) {
+  if (result.isOk) {
     writeFileAsString(stateFile, serializeTestBuildState(state)).getOrElse {
       eprintWarning("could not write test state file")
     }
   }
   return result
 }
-
-// A JVM test runner stopped by SIGINT / SIGTERM exits 128+n through its shutdown
-// path instead of dying by the signal, and `kolt test --watch` survives Ctrl-C,
-// so a code from 128 up is read as an interrupted run.
-private fun ranToCompletion(result: Result<*, ProcessError>): Boolean =
-  when (val error = result.getError()) {
-    null -> true
-    is ProcessError.NonZeroExit -> error.exitCode < 128
-    else -> false
-  }
 
 private val json = Json { prettyPrint = true }
 
