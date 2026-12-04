@@ -3,10 +3,12 @@ package kolt.concurrency
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
+import kolt.infra.deleteFile
 import kolt.infra.executeCommand
 import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.testfixture.createTestTempDir
+import kolt.infra.writeFileAsString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertNull
@@ -35,14 +37,21 @@ class ProjectLockInheritanceTest {
       ProjectLock.acquire(buildDir, timeoutMs = 1_000L).getOrElse {
         error("expected Ok on first acquire but got Err: $it")
       }
-    executeCommand(listOf("sh", "-c", "sleep 2 >/dev/null 2>&1 &")).getOrElse {
+    val keepAlive = "$buildDir/keep-alive"
+    writeFileAsString(keepAlive, "").getOrElse { error("could not write $keepAlive: $it") }
+    val child = "while [ -e '$keepAlive' ]; do sleep 0.1; done >/dev/null 2>&1 &"
+    executeCommand(listOf("sh", "-c", child)).getOrElse {
       error("could not start the lingering child: $it")
     }
-    // Drop the holder's descriptor without LOCK_UN, as a SIGKILL would.
-    close(held.fd)
+    try {
+      // Drop the holder's descriptor without LOCK_UN, as a SIGKILL would.
+      close(held.fd)
 
-    val next = ProjectLock.acquire(buildDir, timeoutMs = 0L)
-    next.get()?.close()
-    assertNull(next.getError(), "a child of the lock holder must not keep the project lock")
+      val next = ProjectLock.acquire(buildDir, timeoutMs = 0L)
+      next.get()?.close()
+      assertNull(next.getError(), "a child of the lock holder must not keep the project lock")
+    } finally {
+      deleteFile(keepAlive)
+    }
   }
 }
