@@ -189,8 +189,8 @@ private constructor(
     // with `'moduleName' is null!` at `IncrementalJvmCompilerRunnerBase.makeServices`.
     // The structured `set(...)` calls therefore come AFTER the
     // passthrough so their values survive into the final compile.
-    // Language/api-version and JVM-target args must ride the same applyArgumentStrings
-    // batch as plugin args — the reset-to-default behavior documented above
+    // Language/api-version, JVM-target, and multiplatform args must ride the same
+    // applyArgumentStrings batch as plugin args — the reset-to-default behavior documented above
     // would wipe whichever translator fed an earlier call.
     val translatedPluginArgs = PluginTranslator.translate(pluginJars)
     val translatedLanguageArgs =
@@ -212,11 +212,15 @@ private constructor(
     // The impl has no Kotlin home, so without these kotlinc warns that it cannot find the
     // stdlib and reflect jars there. The client already puts kotlin-stdlib on the classpath.
     val noKotlinHomeArgs = listOf("-no-stdlib", "-no-reflect")
+    val multiplatformArgs =
+      if (!request.multiPlatform) emptyList()
+      else listOf("-Xmulti-platform") + request.commonSources.map { "-Xcommon-sources=$it" }
     val freeArgs =
       translatedPluginArgs +
         translatedLanguageArgs +
         classpathArgs +
         friendPathArgs +
+        multiplatformArgs +
         noKotlinHomeArgs +
         (jvmTarget?.let { listOf("-jvm-target", it) } ?: emptyList())
     if (freeArgs.isNotEmpty()) {

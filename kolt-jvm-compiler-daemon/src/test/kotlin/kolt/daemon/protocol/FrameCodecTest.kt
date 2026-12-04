@@ -6,7 +6,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.ByteBuffer
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -36,7 +38,24 @@ class FrameCodecTest {
     val out = ByteArrayOutputStream()
     FrameCodec.writeFrame(out, msg)
 
+    assertEquals(
+      """{"type":"Compile","workingDir":"/w","classpath":["a.jar"],"sources":["A.kt"],"outputPath":"out.jar","moduleName":"main"}""",
+      out.toByteArray().drop(4).toByteArray().toString(Charsets.UTF_8),
+    )
     assertEquals(msg, FrameCodec.readFrame(ByteArrayInputStream(out.toByteArray())).get())
+  }
+
+  @Test
+  fun `round-trips explicit split mode and common files without changing their wire keys`() {
+    val body =
+      """{"type":"Compile","workingDir":"/w","classpath":[],"sources":["A.kt","B.kt"],"outputPath":"out","moduleName":"main","commonSources":["A.kt"],"multiPlatform":true}"""
+        .toByteArray()
+    val frame = ByteBuffer.allocate(4 + body.size).putInt(body.size).put(body).array()
+    val decoded = FrameCodec.readFrame(ByteArrayInputStream(frame)).get()
+    assertIs<Message.Compile>(decoded)
+    val out = ByteArrayOutputStream()
+    FrameCodec.writeFrame(out, decoded)
+    assertContentEquals(frame, out.toByteArray())
   }
 
   @Test

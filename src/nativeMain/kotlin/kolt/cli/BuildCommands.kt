@@ -665,6 +665,8 @@ private fun doBuildInner(
           eprintError("could not list Kotlin sources under ${err.path}")
           return Err(EXIT_BUILD_ERROR)
         },
+      commonSources = jvmCommonSourceFiles,
+      multiPlatform = isPlatformSplit(config),
       outputPath = absolutise(CLASSES_DIR, cwd),
       moduleName = config.name,
       extraArgs =

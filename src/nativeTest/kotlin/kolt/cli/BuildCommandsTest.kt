@@ -472,10 +472,8 @@ class NativeIcCacheLocationTest {
 
 // The JVM compile passes FILES as free source args (expandKotlinSources),
 // unlike native which passes dirs. So the gated -Xcommon-sources must be
-// file-granular and a subset of the free-arg files (ADR 0035 §4). The build /
-// test CompileRequest assembly in doBuild / doTest feeds the already-expanded
-// common files to this pure helper, which is the single point asserted here
-// because the inline assembly itself needs a live FS + JDK.
+// file-granular and a subset of the free-arg files (ADR 0035 §4). Only the main
+// CompileRequest uses this helper; JVM test compilation stays single-platform.
 class JvmMultiPlatformArgsTest {
 
   private fun splitConfig() =
