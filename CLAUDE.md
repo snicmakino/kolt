@@ -39,8 +39,8 @@ cd kolt-native-compiler-daemon && kolt build     # Build Native daemon thin jar
 
 Work starts from a GitHub issue. Typos and one-line doc fixes may skip it. Never commit to `main` directly.
 
-- **Branch**: `<issue>/<name>`, cut from `main`.
-- **One issue, one PR.** End the PR body with `Closes #N`.
+- **Branch**: `<issue>/<name>`, cut from `main`. An integration branch is `batch/<name>`.
+- **Batch issues that can be finished and verified locally** on one integration branch and merge them in one PR, because each PR costs a long CI and review round-trip. Keep each issue in its own commit(s), end the PR body with one `Closes #N` line per issue, and merge with a merge commit so the per-issue commits stay revertible. Work that needs its own release or CI-only verification gets its own PR.
 - **Small work** (bug with a reproducing test, one fix direction, a couple of files): TDD on the issue as written.
 - **Large work** (new wire format, cache layout, lockfile schema or public CLI surface; an issue that asks "A or B?"; 3+ files or a new module): settle the open decisions in the issue first, then split it into sub-issues. Each sub-issue is a vertical slice that builds, passes tests and is mergeable on its own. Implement sub-issues, not the parent.
 - **Design decisions** go in an ADR. Fold a contract delta into the closest existing ADR (1-2 lines); open a new ADR only for a new decision. Do not write requirements / design / task documents.
