@@ -1,0 +1,122 @@
+{
+  "series": "link-daemon",
+  "before": {
+    "at": "2026-12-04T14:31:23+0900",
+    "uptime": "14:31:23 up 18 days, 15:08,  2 users,  load average: 0.96, 1.32, 1.38",
+    "bosun_active": "73 snicmakino/kolt#565 running",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "rows": [
+    {
+      "wall_s": 101.987249,
+      "link_s": 68.479295,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 1,
+      "variant": "baseline",
+      "bytes": 6728272,
+      "sha256": "305a59992081b8eacd09d824240058eb6af15ac0d081d08a6c6241e5d936fbc0"
+    },
+    {
+      "wall_s": 91.383102,
+      "link_s": 56.119569,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 1,
+      "variant": "small",
+      "bytes": 5907608,
+      "sha256": "f0bcbf8a52486c5a2aa36c5af5b3e0da4159dfea250aaebec6eb78365246f6e7"
+    },
+    {
+      "wall_s": 93.028005,
+      "link_s": 60.195177,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 2,
+      "variant": "small",
+      "bytes": 5907608,
+      "sha256": "f0bcbf8a52486c5a2aa36c5af5b3e0da4159dfea250aaebec6eb78365246f6e7"
+    },
+    {
+      "wall_s": 106.289045,
+      "link_s": 73.162046,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 2,
+      "variant": "baseline",
+      "bytes": 6728272,
+      "sha256": "305a59992081b8eacd09d824240058eb6af15ac0d081d08a6c6241e5d936fbc0"
+    },
+    {
+      "wall_s": 106.07013,
+      "link_s": 71.075935,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 3,
+      "variant": "baseline",
+      "bytes": 6728272,
+      "sha256": "305a59992081b8eacd09d824240058eb6af15ac0d081d08a6c6241e5d936fbc0"
+    },
+    {
+      "wall_s": 99.887031,
+      "link_s": 62.79878,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 3,
+      "variant": "small",
+      "bytes": 5907608,
+      "sha256": "f0bcbf8a52486c5a2aa36c5af5b3e0da4159dfea250aaebec6eb78365246f6e7"
+    }
+  ],
+  "valid": true,
+  "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+  "record_under_load": false,
+  "preflight_load": [
+    0.96435546875,
+    1.32080078125,
+    1.37548828125
+  ],
+  "after": {
+    "at": "2026-12-04T14:42:20+0900",
+    "uptime": "14:42:20 up 18 days, 15:18,  2 users,  load average: 2.37, 2.58, 2.11",
+    "bosun_active": "68 <other project> running\n73 snicmakino/kolt#565 running",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "summary": {
+    "baseline": {
+      "median": 71.075935,
+      "min": 68.479295,
+      "max": 73.162046,
+      "raw": [
+        68.479295,
+        73.162046,
+        71.075935
+      ]
+    },
+    "small": {
+      "median": 60.195177,
+      "min": 56.119569,
+      "max": 62.79878,
+      "raw": [
+        56.119569,
+        60.195177,
+        62.79878
+      ]
+    }
+  },
+  "owned_daemon_stopped": true
+}

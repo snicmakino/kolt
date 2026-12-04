@@ -1,0 +1,17 @@
+{
+  "series": "link-subprocess",
+  "before": {
+    "at": "2026-12-04T14:06:30+0900",
+    "uptime": "14:06:30 up 18 days, 14:46,  2 users,  load average: 3.91, 2.49, 1.65",
+    "bosun_exit": 0,
+    "foreign_builds": {
+      "3520": "<temporary-path> test --help",
+      "4228": "~/.kolt/toolchains/jdk/25/bin/java --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED -Xmx4G -cp <temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path>:<temporary-path> kolt.nativedaemon.MainKt --socket ~/.kolt/daemon/f29164e008f4dc74/2.5.0/native-compiler-daemon.sock --konanc-jar ~/.kolt/toolchains/konanc/2.5.0/konan/lib/kotlin-native-compiler-embeddable.jar --konan-home ~/.kolt/toolchains/konanc/2.5.0"
+    },
+    "bosun_active": "71 <other project> running\n73 snicmakino/kolt#565 running\n74 snicmakino/kolt#562 running"
+  },
+  "rows": [],
+  "valid": false,
+  "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+  "stop_reason": "Preflight: foreign build, bosun failure, or load1 > 2"
+}

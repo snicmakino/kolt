@@ -1,0 +1,64 @@
+[
+  {
+    "series": "cold-daemon",
+    "before": {
+      "at": "2026-12-04T14:42:26+0900",
+      "uptime": "14:42:26 up 18 days, 15:19,  2 users,  load average: 2.18, 2.54, 2.10",
+      "bosun_active": "68 <other project> running\n73 snicmakino/kolt#565 running",
+      "bosun_exit": 0,
+      "foreign_builds": {}
+    },
+    "rows": [],
+    "valid": false,
+    "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+    "record_under_load": false,
+    "preflight_load": [
+      2.17724609375,
+      2.5380859375,
+      2.0966796875
+    ],
+    "stop_reason": "Preflight: foreign build, existing fixture daemon, bosun failure, or load1 > 2"
+  },
+  {
+    "series": "noop",
+    "before": {
+      "at": "2026-12-04T15:09:58+0900",
+      "uptime": "15:09:58 up 18 days, 15:44,  2 users,  load average: 5.88, 3.07, 2.45",
+      "bosun_active": "73 snicmakino/kolt#565 running",
+      "bosun_exit": 0,
+      "foreign_builds": {}
+    },
+    "rows": [],
+    "valid": false,
+    "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+    "record_under_load": false,
+    "reuse_noop_build": true,
+    "preflight_load": [
+      5.884765625,
+      3.06689453125,
+      2.4462890625
+    ],
+    "stop_reason": "Preflight: foreign build, existing fixture daemon, bosun failure, or load1 > 2"
+  },
+  {
+    "series": "noop",
+    "before": {
+      "at": "2026-12-04T15:11:09+0900",
+      "uptime": "15:11:09 up 18 days, 15:45,  2 users,  load average: 2.04, 2.48, 2.28",
+      "bosun_active": "73 snicmakino/kolt#565 running",
+      "bosun_exit": 0,
+      "foreign_builds": {}
+    },
+    "rows": [],
+    "valid": false,
+    "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+    "record_under_load": false,
+    "reuse_noop_build": true,
+    "preflight_load": [
+      2.0439453125,
+      2.4794921875,
+      2.283203125
+    ],
+    "stop_reason": "Preflight: foreign build, existing fixture daemon, bosun failure, or load1 > 2"
+  }
+]

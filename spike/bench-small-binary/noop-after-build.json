@@ -1,0 +1,491 @@
+{
+  "series": "noop",
+  "before": {
+    "at": "2026-12-04T15:04:28+0900",
+    "uptime": "15:04:28 up 18 days, 15:39,  2 users,  load average: 0.77, 1.59, 1.98",
+    "bosun_active": "73 snicmakino/kolt#565 running",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "rows": [
+    {
+      "wall_s": 0.019084,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 1,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.017248,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 1,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.017352,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 2,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.015113,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 2,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.020004,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 3,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.021747,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 3,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.01679,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 4,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.014753,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 4,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.015036,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 5,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.014659,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 5,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.01467,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 6,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.016841,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 6,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.015963,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 7,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.01614,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 7,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.016301,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 8,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.016402,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 8,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.017571,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 9,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.014719,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 9,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.015253,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 10,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.014596,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 10,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.016923,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 11,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.015524,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 11,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.016533,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 12,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.015843,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 12,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.016014,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 13,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.015258,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 13,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.015849,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 14,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.017856,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 14,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.014442,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 15,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.015437,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 15,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.015523,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 16,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.015715,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 16,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.016392,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 17,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.015081,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 17,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.017773,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 18,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.014163,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 18,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.014337,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 19,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 0.015525,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 19,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.015597,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 20,
+      "variant": "small"
+    },
+    {
+      "wall_s": 0.01503,
+      "link_s": null,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 20,
+      "variant": "baseline"
+    }
+  ],
+  "valid": true,
+  "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+  "record_under_load": false,
+  "preflight_load": [
+    0.77392578125,
+    1.5869140625,
+    1.9765625
+  ],
+  "after_priming": {
+    "at": "2026-12-04T15:06:00+0900",
+    "uptime": "15:06:00 up 18 days, 15:40,  2 users,  load average: 3.17, 2.24, 2.18",
+    "bosun_active": "73 snicmakino/kolt#565 running",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "after": {
+    "at": "2026-12-04T15:06:01+0900",
+    "uptime": "15:06:01 up 18 days, 15:40,  2 users,  load average: 3.00, 2.22, 2.17",
+    "bosun_active": "73 snicmakino/kolt#565 running",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "summary": {
+    "baseline": {
+      "median": 0.015903,
+      "min": 0.014163,
+      "max": 0.020004,
+      "raw": [
+        0.019084,
+        0.015113,
+        0.020004,
+        0.014753,
+        0.015036,
+        0.016841,
+        0.015963,
+        0.016402,
+        0.017571,
+        0.014596,
+        0.016923,
+        0.015843,
+        0.016014,
+        0.017856,
+        0.014442,
+        0.015715,
+        0.016392,
+        0.014163,
+        0.014337,
+        0.01503
+      ]
+    },
+    "small": {
+      "median": 0.015561,
+      "min": 0.014659,
+      "max": 0.021747,
+      "raw": [
+        0.017248,
+        0.017352,
+        0.021747,
+        0.01679,
+        0.014659,
+        0.01467,
+        0.01614,
+        0.016301,
+        0.014719,
+        0.015253,
+        0.015524,
+        0.016533,
+        0.015258,
+        0.015849,
+        0.015437,
+        0.015523,
+        0.015081,
+        0.017773,
+        0.015525,
+        0.015597
+      ]
+    }
+  },
+  "owned_daemon_stopped": true
+}
