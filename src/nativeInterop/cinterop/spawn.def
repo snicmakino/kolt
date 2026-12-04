@@ -1,0 +1,111 @@
+# fork/exec helper for linux and macOS (#583). The child must not run Kotlin
+# code between fork and exec: a runtime lock or GC suspension held by another
+# thread at fork time never gets released in the child. The child below calls
+# only async-signal-safe functions; everything that allocates runs in the
+# parent before fork. mingw does not fork, so the klib is empty there.
+---
+#ifndef _WIN32
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <crt_externs.h>
+#define KOLT_ENVIRON (*_NSGetEnviron())
+#else
+extern char **environ;
+#define KOLT_ENVIRON environ
+#endif
+
+#define KOLT_SPAWN_QUIET 1
+#define KOLT_SPAWN_NEW_PROCESS_GROUP 2
+#define KOLT_SPAWN_DETACH 4
+
+static int kolt_env_key_matches(const char *entry, const char *pair) {
+    const char *eq = strchr(pair, '=');
+    size_t len = eq ? (size_t)(eq - pair) : strlen(pair);
+    return strncmp(entry, pair, len) == 0 && entry[len] == '=';
+}
+
+// The parent's environment with each "KEY=VALUE" in `extra` replacing the
+// entry for KEY. Only the array is allocated; the strings stay owned by the
+// caller and by environ.
+static char **kolt_merge_env(char *const *extra) {
+    char **base = KOLT_ENVIRON;
+    size_t base_count = 0, extra_count = 0;
+    while (base && base[base_count]) base_count++;
+    while (extra[extra_count]) extra_count++;
+    char **out = malloc((base_count + extra_count + 1) * sizeof(char *));
+    if (!out) return NULL;
+    size_t n = 0;
+    for (size_t i = 0; i < base_count; i++) {
+        int overridden = 0;
+        for (size_t j = 0; j < extra_count && !overridden; j++) {
+            overridden = kolt_env_key_matches(base[i], extra[j]);
+        }
+        if (!overridden) out[n++] = base[i];
+    }
+    for (size_t j = 0; j < extra_count; j++) out[n++] = extra[j];
+    out[n] = NULL;
+    return out;
+}
+
+static void kolt_redirect_detached(const char *log_path) {
+    int dev_null = open("/dev/null", O_RDWR);
+    int log_fd = log_path ? open(log_path, O_WRONLY | O_CREAT | O_APPEND, S_IRUSR | S_IWUSR) : -1;
+    int in_fd = dev_null >= 0 ? dev_null : log_fd;
+    int out_fd = log_fd >= 0 ? log_fd : dev_null;
+    if (in_fd >= 0) {
+        dup2(in_fd, STDIN_FILENO);
+    } else {
+        close(STDIN_FILENO);
+    }
+    if (out_fd >= 0) {
+        dup2(out_fd, STDOUT_FILENO);
+        dup2(out_fd, STDERR_FILENO);
+    }
+    if (dev_null > STDERR_FILENO) close(dev_null);
+    if (log_fd > STDERR_FILENO && log_fd != dev_null) close(log_fd);
+}
+
+// Forks and execs argv[0] with a PATH search. Returns the child's pid, or -1
+// when the environment copy or fork fails. With KOLT_SPAWN_DETACH the
+// returned pid is the intermediate child, which exits right after forking
+// the session leader that execs; the caller reaps it.
+static pid_t kolt_spawn(char *const *argv, char *const *extra_env, int flags, const char *log_path) {
+    char **envp = NULL;
+    if (extra_env && extra_env[0]) {
+        envp = kolt_merge_env(extra_env);
+        if (!envp) return -1;
+    }
+    pid_t pid = fork();
+    if (pid != 0) {
+        free(envp);
+        return pid;
+    }
+    if (flags & KOLT_SPAWN_NEW_PROCESS_GROUP) setpgid(0, 0);
+    if (flags & KOLT_SPAWN_DETACH) {
+        if (setsid() < 0) {
+            static const char msg[] = "spawnDetached: setsid() failed\n";
+            write(STDERR_FILENO, msg, sizeof msg - 1);
+        }
+        pid_t grandchild = fork();
+        if (grandchild < 0) _exit(127);
+        if (grandchild > 0) _exit(0);
+        kolt_redirect_detached(log_path);
+    }
+    if (flags & KOLT_SPAWN_QUIET) {
+        int dev_null = open("/dev/null", O_WRONLY);
+        if (dev_null >= 0) {
+            dup2(dev_null, STDOUT_FILENO);
+            dup2(dev_null, STDERR_FILENO);
+            if (dev_null > STDERR_FILENO) close(dev_null);
+        }
+    }
+    if (envp) KOLT_ENVIRON = envp;
+    execvp(argv[0], argv);
+    _exit(127);
+}
+#endif

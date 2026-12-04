@@ -17,10 +17,20 @@ name: Unit tests
 # linux-arm64 tarball. Until that release exists the linuxArm64-test job is
 # skipped (the `if:` guard evaluates to false when the variable is empty).
 
+# Docs-only changes reach neither workflow (#591). There are no required
+# checks on main; adding one would need a job that reports for skipped runs.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
 
 # Cancel superseded runs on the same PR. Each push to main gets its own
 # group: a shared group would cancel (or, without cancel-in-progress,
@@ -34,7 +44,7 @@ permissions:
   contents: read
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.27.0
+  KOLT_BOOTSTRAP_TAG: v0.28.1
   # Run the bootstrap kolt from inside the extracted release tree so
   # `DaemonJarResolver` can find `libexec/<daemon>/*.jar` siblings and
   # spawn the warm daemon. Copying the binary out (as the original
@@ -62,7 +72,7 @@ jobs:
       # compiles as part of the main klib that tests depend on.
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -76,8 +86,9 @@ jobs:
       # tag where one builds. ~/.kolt/daemon stays out: restoring daemon IC
       # state without the matching build/ shipped an empty daemon jar in
       # v0.22.0.
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -106,6 +117,12 @@ jobs:
 
       - name: Check ktest.sh
         run: test/ktest_test.sh
+
+      - name: Check macos-relevant.sh
+        run: test/macos_relevant_test.sh
+
+      - name: Check apt-update.sh
+        run: test/apt_update_test.sh
 
       # scripts/ktest.sh folds the GTest output, names failed and unfinished
       # tests outside the fold, and kills a run that hangs (#578).
@@ -217,6 +234,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   linuxArm64-test:
     name: linuxArm64Test
     # JVM-path smoke only. JetBrains ships no kotlin-native-prebuilt-linux-
@@ -246,15 +275,16 @@ jobs:
 
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
         run: sudo apt-get install -y --no-install-recommends libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -333,11 +363,56 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
+  # Hosted macOS runners are often unavailable (#577), so a PR whose changes
+  # cannot reach the macOS build does not ask for one (#612). Pushes to main
+  # always run it.
+  macos-relevance:
+    name: macOS relevance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Decide from the changed files
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo run=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' > changed-files.txt
+          run=$(scripts/macos-relevant.sh < changed-files.txt)
+          echo "macOS job runs: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   macosArm64-test:
     name: macosArm64Test
+    needs: macos-relevance
     # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
     # repo variable (Settings → Variables) after the first macos release ships.
-    if: vars.KOLT_MACOS_BOOTSTRAP_TAG != ''
+    if: vars.KOLT_MACOS_BOOTSTRAP_TAG != '' && needs.macos-relevance.outputs.run == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -377,8 +452,9 @@ jobs:
           test -f /opt/homebrew/opt/libarchive/include/archive.h
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -531,6 +607,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   mingwX64-cinterop:
     name: mingwX64 cinterop
     runs-on: windows-latest
@@ -586,12 +674,13 @@ jobs:
 
       - name: Install Linux bootstrap build dependencies
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test job (#580).
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -640,6 +729,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   mingwX64-daemon-smoke:
     name: mingwX64 daemon smoke
     needs: [mingwX64-cinterop, mingwX64-cross-build]
@@ -687,6 +788,29 @@ jobs:
           & ./scripts/check-windows-daemon.ps1 -ClientDirectory build/windows-client `
             -KonanHome $env:KONAN_HOME -KotlinVersion $env:KOTLIN_VERSION -RuntimeDllDirectory build/mingw64/bin
 
+      # The daemon logs are the only record of why a daemon did not accept a
+      # connection (#609). .kolt is hidden and holds AF_UNIX sockets that
+      # upload-artifact cannot stat, so the logs are copied out first.
+      - name: Collect kolt daemon logs
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'k/.kolt/daemon'
+          if (-not (Test-Path -LiteralPath $root)) { exit 0 }
+          $root = (Resolve-Path -LiteralPath $root).Path
+          foreach ($log in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.log') {
+            $target = Join-Path (Join-Path $env:RUNNER_TEMP 'daemon-smoke-logs') $log.FullName.Substring($root.Length)
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $log.FullName -Destination $target
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-daemon-smoke-logs
+          path: ${{ runner.temp }}/daemon-smoke-logs/
+          if-no-files-found: ignore
+
   mingwX64-self-host:
     name: Windows self-host and JVM tests
     needs: [mingwX64-cinterop, mingwX64-cross-build]
@@ -705,11 +829,31 @@ jobs:
           name: mingw64-client
           path: build/windows-client
 
+      - name: Check the step deadline watchdog
+        shell: pwsh
+        run: ./test/windows_deadline_test.ps1
+
       - name: Self-host and test with a fresh Windows toolchain cache
         shell: pwsh
         run: |
           & ./scripts/check-windows-self-host.ps1 -ClientDirectory build/windows-client `
             -RuntimeDllDirectory build/mingw64/bin -WorkDirectory (Join-Path $env:RUNNER_TEMP 'w')
+
+      # upload-artifact skips the hidden ~/.kolt, and globbing into it with
+      # include-hidden-files fails on the daemon's Unix socket (EACCES), so
+      # copy the daemon logs out first.
+      - name: Collect kolt daemon logs
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'w/k/.kolt/daemon'
+          if (-not (Test-Path -LiteralPath $root)) { exit 0 }
+          $root = (Resolve-Path -LiteralPath $root).Path
+          foreach ($log in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.log') {
+            $target = Join-Path (Join-Path $env:RUNNER_TEMP 'w/daemon-logs') $log.FullName.Substring($root.Length)
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $log.FullName -Destination $target
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -717,4 +861,5 @@ jobs:
           name: windows-self-host-logs
           path: |
             ${{ runner.temp }}/w/*.log
-            ${{ runner.temp }}/w/k/.kolt/daemon/*/*/*.log
+            ${{ runner.temp }}/w/daemon-logs/
+            ${{ runner.temp }}/w/diagnostics/
