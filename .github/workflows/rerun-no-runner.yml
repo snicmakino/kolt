@@ -1,0 +1,41 @@
+name: Re-run jobs without a runner
+
+# GitHub sometimes cancels a queued macos-latest job after about 15 minutes
+# without assigning a runner, which fails the run (#625). This re-runs such
+# jobs a bounded number of times; scripts/rerun-no-runner.sh decides.
+#
+# workflow_run only fires from the copy of this file on the default branch,
+# so a PR cannot exercise it. test/rerun_no_runner_test.sh covers the
+# decision against recorded job JSON.
+on:
+  workflow_run:
+    workflows: [Unit tests, Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  rerun:
+    name: Re-run jobs without a runner
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Re-run jobs cancelled without a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+        run: scripts/rerun-no-runner.sh
