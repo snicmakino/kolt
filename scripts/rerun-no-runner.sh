@@ -18,10 +18,10 @@ fi
 
 # Re-running a run that shares its concurrency group with a newer run would
 # cancel the newer one. Unit tests gives each push its own group (#579);
-# PR runs and Release runs group by ref.
+# PR runs and Release runs group by ref whatever the triggering event.
 if [ "$WORKFLOW_NAME" != "Unit tests" ] || [ "$EVENT" != push ]; then
   latest=$("$GH" api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
-    -f event="$EVENT" -f branch="$HEAD_BRANCH" -F per_page=20 |
+    -f branch="$HEAD_BRANCH" -F per_page=20 |
     jq -r --arg repo "$HEAD_REPO" '[.workflow_runs[] | select(.head_repository.full_name == $repo)][0].id')
   if [ "$latest" != "$RUN_ID" ]; then
     echo "Run $RUN_ID is superseded by run $latest; not re-running."

@@ -23,7 +23,10 @@ fi
 case "$1" in
   */check-runs/*/annotations) id=${1%/annotations}; cat "$FIXTURE/annotations-${id##*/}.json" ;;
   */attempts/*/jobs*) cat "$FIXTURE/jobs.json" ;;
-  */workflows/*/runs) printf '{"workflow_runs":%s}\n' "$RUNS" ;;
+  */workflows/*/runs)
+    event=$(printf '%s\n' "$@" | sed -n 's/^event=//p')
+    jq -n --argjson runs "$RUNS" --arg event "$event" \
+      '{workflow_runs: [$runs[] | select($event == "" or .event == $event)]}' ;;
   *) echo "unexpected gh api $1" >&2; exit 2 ;;
 esac
 EOF
@@ -32,9 +35,13 @@ export GH="$TESTDIR/gh" CALLS="$TESTDIR/calls"
 export REPO=o/r RUN_ID=100 WORKFLOW_ID=7 HEAD_BRANCH=b HEAD_REPO=o/r
 
 failures=0
-only='[{"id":100,"head_repository":{"full_name":"o/r"}}]'
-newer='[{"id":101,"head_repository":{"full_name":"o/r"}},{"id":100,"head_repository":{"full_name":"o/r"}}]'
-fork_newer='[{"id":101,"head_repository":{"full_name":"fork/r"}},{"id":100,"head_repository":{"full_name":"o/r"}}]'
+run() { printf '{"id":%s,"event":"%s","head_repository":{"full_name":"%s"}}' "$1" "$2" "$3"; }
+only="[$(run 100 pull_request o/r)]"
+newer="[$(run 101 pull_request o/r),$(run 100 pull_request o/r)]"
+fork_newer="[$(run 101 pull_request fork/r),$(run 100 pull_request o/r)]"
+release_newer="[$(run 101 workflow_dispatch o/r),$(run 100 workflow_dispatch o/r)]"
+release_dispatch_after_push="[$(run 101 workflow_dispatch o/r),$(run 100 push o/r)]"
+main_newer="[$(run 101 push o/r),$(run 100 push o/r)]"
 
 # expect <label> <fixture> <run_attempt> <workflow> <event> <runs of the ref> <expected POST or empty>
 expect() {
@@ -64,8 +71,9 @@ expect "attempt limit reached" no-runner 4 "Unit tests" pull_request "$only" ""
 expect "a newer run of the same PR exists" no-runner 1 "Unit tests" pull_request "$newer" ""
 expect "a newer run is from a fork with the same branch name" no-runner 1 "Unit tests" pull_request "$fork_newer" \
   "POST repos/o/r/actions/runs/100/rerun-failed-jobs"
-expect "a newer Release run on the same ref exists" no-runner 1 Release workflow_dispatch "$newer" ""
-expect "main pushes do not share a concurrency group" no-runner 1 "Unit tests" push "$newer" \
+expect "a newer Release run on the same ref exists" no-runner 1 Release workflow_dispatch "$release_newer" ""
+expect "a Release dispatch on the pushed tag is newer" no-runner 1 Release push "$release_dispatch_after_push" ""
+expect "main pushes do not share a concurrency group" no-runner 1 "Unit tests" push "$main_newer" \
   "POST repos/o/r/actions/runs/100/rerun-failed-jobs"
 
 if [ "$failures" -ne 0 ]; then
