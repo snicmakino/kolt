@@ -1,0 +1,105 @@
+# smallBinary measurement (#565, Stage 1)
+
+This experiment does not adopt a compiler flag. The production tree stays unchanged.
+`small-binary.patch` adds the flag only to `nativeLinkCommand` under Release.
+It is an experiment input, not a production change to apply when merging this directory.
+
+## Preparation
+
+Use the existing job worktree on `565/small-binary`, based on
+`origin/568/kotlin-2.5-followups` at e48825a or later.
+Check `uptime`, `bosun ls`, and running compiler/build/test processes first.
+Do not stop another session's processes.
+
+From the repository root, run `bash spike/bench-small-binary/prepare.sh`.
+It downloads the official v0.28.1 linux-x64 tarball, verifies its published SHA256,
+and uses that binary instead of the incompatible kolt 0.23.0 on PATH.
+It builds two debug drivers, temporarily applying the patch to the second,
+then restores the source. Neither driver is a runtime measurement subject.
+It also builds the native daemon from the same repository and exports the
+unchanged committed source into `build/bench-small-binary/project`.
+The export is a disposable benchmark fixture, not another Git worktree.
+
+Both drivers compile that identical source export. Only the patched driver
+adds `-Xbinary=smallBinary=true` when linking the release measurement subject.
+The resulting `baseline.kexe` and `small.kexe` therefore contain identical
+application source, including the original unpatched command builder.
+An experiment that instead measured a binary containing the patched builder
+would confound the runtime comparison with changed build behavior.
+
+The preparation script requires a fresh fixture directory and a clean production
+tree. Preserve earlier results before resetting its ignored scratch directory.
+The initial run used the same operations interactively; see the results for
+exact provenance and the point at which execution stopped.
+
+## Measurement
+
+Run each command separately, after verifying the preceding output is valid:
+
+```sh
+python3 -B spike/bench-small-binary/run.py link-subprocess --rounds 3 --output spike/bench-small-binary/link-subprocess.json
+python3 -B spike/bench-small-binary/run.py link-daemon --rounds 3 --output spike/bench-small-binary/link-daemon.json
+python3 -B spike/bench-small-binary/run.py cold-daemon --rounds 3 --output spike/bench-small-binary/cold-daemon.json
+python3 -B spike/bench-small-binary/run.py cold-subprocess --rounds 3 --output spike/bench-small-binary/cold-subprocess.json
+python3 -B spike/bench-small-binary/run.py noop --rounds 20 --output spike/bench-small-binary/noop.json
+python3 -B spike/bench-small-binary/probe-options.py
+```
+
+The harness records `uptime` and active `bosun ls` rows before and after each
+series. It refuses to start when a foreign build/test is found, bosun fails,
+a fixture daemon already exists, or the one-minute load exceeds 2.0.
+The load threshold is deliberately conservative for this 16-logical-CPU host;
+a high value left by preparation needs time to settle, not an override.
+During samples it checks Linux processes every 250 ms, plus checks outside
+each timed interval. Recognized foreign compilers, build tools and test
+runners invalidate the entire series. Very short foreign tasks can escape
+sampling; inspect the host independently as well. WSL cannot reveal all
+Windows-side CPU activity. Stop and discard suspect series.
+
+Rounds alternate baseline/small, small/baseline, baseline/small to balance
+position as well as time drift. Each non-no-op run removes only the fixture's
+`build/` and stops only daemon PIDs observed by this invocation with the exact
+fixture socket and private daemon jar. Global toolchains, Maven cache, compiler
+downloads, and OS page cache remain warm. No shared cache is removed.
+No source `touch` is used, avoiding the WSL2 same-second mtime problem.
+
+Release samples run a full cold build but time the link separately using
+`perf_counter` from the flushed `linking kolt (native)...` line to process exit.
+This includes the link request, compiler/JVM startup on the subprocess path,
+and the small final artifact/state bookkeeping cost; it is not LLVM-only CPU
+time. The daemon starts fresh per sample and has compiled the library before
+linking. Its JIT state is therefore consistent with a cold full build, not a
+long-lived daemon serving many releases. Fallback or failure invalidates a run.
+The subprocess launcher uses a 3 GiB heap limit; the native daemon uses 4 GiB.
+
+Runtime samples execute each saved release binary as the build tool on the
+unchanged self-build fixture. Plain `kolt build` means Debug per ADR 0030.
+Cold means no local build artifacts, cinterop outputs, IC cache or live fixture
+daemon; dependency/toolchain and OS caches remain warm. No-op means preserved
+Debug output after five untimed priming invocations, followed by alternating
+samples that must explicitly report `is up to date`. The sample timer excludes
+process scans and log writes. The 250 ms monitor normally sleeps throughout
+a no-op sample; tiny timings still need enough samples and cautious interpretation.
+
+JSON is saved after each sample so interrupted work is reviewable. Only a series
+with `valid: true`, successful daemon cleanup, and no suspect host load is usable.
+Report median, minimum, maximum and raw values; do not classify a median difference
+inside the observed run-to-run spread as a performance gain or regression.
+Review binary sizes and hashes across all release samples before selecting the
+runtime subjects. Compiler option probes compile and execute a tiny program,
+with a no-flag control at both Kotlin 2.5.0 and the ADR 0022 floor, 2.3.0.
+They are compatibility checks, not timing measurements.
+
+## Checks
+
+```sh
+python3 -B spike/bench-small-binary/check.py
+bash -n spike/bench-small-binary/prepare.sh
+KOLT="$PWD/build/bench-small-binary/driver-baseline.kexe" scripts/fmt.sh
+```
+
+The safety checks cover foreign daemon isolation, owned compiler descendants,
+foreign build/test detection, temporary-path redaction, and refusal to signal
+a matching daemon that this invocation did not observe starting.
+Use the same `KOLT` override when committing so the existing pre-commit formatter
+hook uses the built branch binary. Do not bypass the hook.

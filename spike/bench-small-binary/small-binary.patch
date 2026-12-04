@@ -1,0 +1,14 @@
+--- a/src/nativeMain/kotlin/kolt/build/Builder.kt
++++ b/src/nativeMain/kotlin/kolt/build/Builder.kt
+@@ -208,7 +208,10 @@
+     }
+     when (profile) {
+       Profile.Debug -> add("-g")
+-      Profile.Release -> add("-opt")
++      Profile.Release -> {
++        add("-opt")
++        add("-Xbinary=smallBinary=true")
++      }
+     }
+     add("-Xinclude=$klibPath")
+     add("-Xenable-incremental-compilation")
