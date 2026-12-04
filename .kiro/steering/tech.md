@@ -7,7 +7,7 @@ Kotlin/Native (`kolt.kexe`, linuxX64); compilation work is delegated to JVM daem
 processes over Unix sockets to amortize kotlinc startup cost.
 
 Self-host closed as of v0.14.0 (#97 / #228): both the native binary and the daemon
-JARs build from their own `kolt.toml`s. The `self-host-post` CI job exercises this
+JARs build from their own `kolt.toml`s. The `self-host-dist` CI job exercises this
 path end-to-end (3× `kolt build` + `scripts/assemble-dist.sh` stitch + tarball
 install + fixture smoke).
 
