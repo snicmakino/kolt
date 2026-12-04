@@ -112,6 +112,8 @@ Daemon-owned: the daemon is the sole writer, reader, and invalidation authority.
 
 `BuildSession` is JVM-local and `AutoCloseable`. The daemon opens one at the start of each `Message.Compile` dispatch and closes it on completion. `ProjectId` = `sha256(projectRoot)`. Neither appears on the wire. No `previousBuildId` field is added to `Message.Compile`; `SourcesChanges.ToBeCalculated` handles change detection from on-disk state.
 
+Kotlin 2.5.0 BTA keeps compiler caches for a session's lifetime, so a daemon-lifetime session was measured against per-request (#561, `spike/bench-session/`, jvm-50 fixture, median `ic.wall_ms`): full rebuild 1165.5 vs 1124.5 ms, inside the spread; incremental edit 234 vs 251 ms, -17 ms, under 1% of the ~2.2 s client time, with per-round medians interleaving. Per-request stays: the gain does not pay for a session that self-heal and the desync guard would have to drop. A project of Ktor's size was not measured.
+
 ### §7 Failure classification and self-healing
 
 | BTA outcome | Adapter reports | Daemon action |

@@ -67,6 +67,8 @@ Lifecycle config (initial values, tunable later):
 | Heap watermark | 2 GB | Stage 2 linking uses significant LLVM backend memory |
 | `-Xmx` | 4 GB | Stress test ran cleanly at this limit; pinned as `NativeDaemonBackend.HEAP_CEILING_XMX` |
 
+Measured on a cold release build of kolt itself on Kotlin 2.5.0 (#561, `spike/bench-native-rss/`, 3 runs per path): link-phase RSS peak 1831–1889 MiB on the daemon (-Xmx4G) and 1375–1490 MiB on the subprocess path; largest observed pre-GC heap occupancy over the JVM's lifetime 764–797 MiB and 707–812 MiB. On Linux that subprocess 3G comes from upstream `run_konan`; kolt's `-Xmx3G` in `NativeSubprocessBackend.kt` is only in the Windows argv.
+
 The daemon is spawned on demand by the native client and exits cleanly when any threshold is reached.
 
 ### §4 Wire protocol: new NativeCompile message, same frame format
