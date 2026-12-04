@@ -68,7 +68,7 @@ internal fun resolveJarBinPath(version: String, paths: KoltPaths): String? {
   return if (fileExists(binPath)) binPath else null
 }
 
-private fun formatDownloadError(
+internal fun formatDownloadError(
   tool: String,
   version: String,
   writePath: String,

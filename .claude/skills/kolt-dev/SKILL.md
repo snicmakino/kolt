@@ -44,7 +44,7 @@ Rows are per-package. Files are only called out when the nuance is load-bearing;
 | `resolve` | Maven coordinate parsing + path construction (`Dependency`), pure BFS resolution (`Resolution`, ADR 0004), transitive I/O orchestration (`Resolver` → `TransitiveResolver`), POM parsing (`PomParser`), Gradle module metadata (`GradleMetadata` — KMP redirect detection), Maven version comparison (`VersionCompare`), `kolt.lock` v1/v2 (`Lockfile`), `maven-metadata.xml` (`Metadata`), TOML mutation for `deps add` (`AddDependency`), dep-tree rendering (`DepsTree`). |
 | `infra` | POSIX-facing I/O: filesystem (`FileSystem` — includes `listFiles` / `listSubdirectories`), process exec via fork/execvp + double-fork `spawnDetached` for daemons (`Process`), HTTP via libcurl cinterop (`Downloader`), SHA-256 (`Sha256`), inotify recursive watch (`Inotify`), duration formatting (`Format`), self-exe path lookup (`SelfExe`). Raw cinterop types stay confined to this package; all entry points return `Result<_, …>`. |
 | `infra.net` | AF_UNIX stream socket client (`UnixSocket` — `connect` / `sendAll` / `recvExact` / `shutdownWrite` / `close`; all entry points return `Result<_, UnixSocketError>`). Shared by both daemon clients. |
-| `tool` | External tool download + caching (`ToolManager` — ktfmt, JUnit Console Launcher), kotlinc / konanc / JDK toolchain management under `~/.kolt/toolchains/` (`ToolchainManager`). |
+| `tool` | External tool download + caching (`ToolManager` — ktfmt, JUnit Console Launcher), kotlinc / JVM compiler image / konanc / JDK toolchain management under `~/.kolt/toolchains/` (`ToolchainManager`). |
 
 ### JVM compiler daemon — `kolt-jvm-compiler-daemon/src/main/kotlin/kolt/`
 

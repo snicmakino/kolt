@@ -26,11 +26,13 @@ internal fun ensureKotlincImageBin(
         "kotlin-compiler-graalvm-native-image-linux-x86_64-$version.tar.gz"
     val archive = "$workspace/archive.tar.gz"
     deps.download(url, archive, null).getOrElse {
-      return Err(ToolchainError("could not download native image $version: $it"))
+      return Err(ToolchainError(formatDownloadError("native image", version, archive, it)))
     }
     val checksumFile = "$workspace/checksum"
     deps.download("$url.sha256", checksumFile, null).getOrElse {
-      return Err(ToolchainError("could not download native image checksum: $it"))
+      return Err(
+        ToolchainError(formatDownloadError("native image checksum", version, checksumFile, it))
+      )
     }
     val expected =
       deps

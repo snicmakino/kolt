@@ -70,7 +70,7 @@ kolt publish                Publish a kind = "lib" project to a Maven repository
 kolt self update            Update kolt to the latest GitHub release (linuxX64)
 kolt self update --check    Report whether a newer release exists (no install)
 
-kolt toolchain install      Install kotlinc version defined in kolt.toml
+kolt toolchain install      Preinstall toolchains defined in kolt.toml
 
 kolt daemon stop            Stop the compiler daemon for this project
 kolt daemon stop --all      Stop all compiler daemons
@@ -367,14 +367,16 @@ kolt test -- <extra runner args>
 ## Toolchain Management
 
 ```sh
-kolt toolchain install   # Download kotlinc version from kolt.toml
+kolt toolchain install   # Preinstall configured toolchains
+kolt toolchain list      # List installed toolchains
+kolt toolchain remove kotlinc-native-image 2.5.0
 ```
 
-Stored at `~/.kolt/toolchains/kotlinc/{version}/`. Used automatically when available, falls back to system `kotlinc`.
+Toolchains are installed automatically under `~/.kolt/toolchains/`; kolt does not select a compiler from PATH. The JVM launcher lives in `kotlinc/<version>/`, and the GraalVM compiler image has a separate `kotlinc-native-image/<version>/` listing and removal entry. On linuxX64 with compiler versions 2.5.0 or later and only serialization, allopen, noarg, or no plugins, subprocess compilation uses the image. Other configurations and image provisioning failures use the managed JVM launcher. Image compilation errors are not retried on the JVM. Image-only compilation needs a JDK but skips the JVM compiler distribution; daemon-enabled builds also provision its compiler libraries.
 
 ### CI cache
 
-`~/.kolt/toolchains/` is a stable cache target across the 1.x line (per ADR 0028 §3): the `jdk/<version>/`, `kotlinc/<version>/`, and `konanc/<version>/` subpaths will not be reorganised without a major release. Cache the directory on a key derived from `kolt.toml` (so a Kotlin/JDK pin bump invalidates) and you'll keep hits across patch and minor upgrades. The bootstrap JDK that powers the warm compiler daemon (ADR 0017) lives in the same directory, so a single cache step also avoids re-downloading the daemon JDK on every run.
+`~/.kolt/toolchains/` is a stable cache target across the 1.x line (per ADR 0028 §3): the `jdk/<version>/`, `kotlinc/<version>/`, `kotlinc-native-image/<version>/`, and `konanc/<version>/` subpaths will not be reorganised without a major release. Cache the directory on a key derived from `kolt.toml` (so a Kotlin/JDK pin bump invalidates) and you'll keep hits across patch and minor upgrades. The bootstrap JDK that powers the warm compiler daemon (ADR 0017) lives in the same directory, so a single cache step also avoids re-downloading the daemon JDK on every run.
 
 GitHub Actions:
 

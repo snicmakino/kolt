@@ -3,8 +3,10 @@ package kolt.tool
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.get
+import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
+import kolt.infra.DownloadError
 import kolt.infra.ExtractError
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
@@ -94,5 +96,32 @@ class KotlincImageInstallTest {
     assertTrue(ensureKotlincImageBin("2.5.0", paths, deps()).isErr)
     assertTrue(!fileExists(paths.kotlincImagePath("2.5.0")))
     assertEquals(emptyList(), listSubdirectories("${paths.toolchainsDir}/.install").get())
+  }
+
+  @Test
+  fun archiveAndChecksumDownloadFailuresUseReadableMessages() {
+    val failures =
+      listOf(
+        DownloadError.HttpFailed("https://example.test/image", 404) to "HTTP 404",
+        DownloadError.NetworkError("https://example.test/image", "offline") to
+          "network error downloading",
+        DownloadError.WriteFailed("archive") to "could not write",
+      )
+    for (checksumStep in listOf(false, true)) {
+      for ((failure, expected) in failures) {
+        val fixture = deps()
+        val io =
+          KotlincImageInstallDeps(
+            download = { url, destination, headers ->
+              if (url.endsWith(".sha256") == checksumStep) Err(failure)
+              else fixture.download(url, destination, headers)
+            }
+          )
+        val message =
+          ensureKotlincImageBin("2.5.0", paths, io).getError()?.message
+            ?: fail("expected download failure")
+        assertTrue(expected in message, message)
+      }
+    }
   }
 }
