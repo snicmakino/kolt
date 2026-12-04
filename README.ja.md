@@ -31,17 +31,29 @@ macOS では、kolt のバイナリが Homebrew の `curl` と `libarchive` を�
 brew install snicmakino/kolt/kolt
 ```
 
+Windows x64 では、`install.ps1` をダウンロードして PowerShell で実行します。[install.ps1](https://github.com/snicmakino/kolt/blob/main/install.ps1)
+
+```powershell
+.\install.ps1
+kolt --version
+```
+
+インストーラーは Windows 版アーカイブの SHA-256 を検証し、`~/.local/share/kolt/` に展開して `~/.local/bin` をユーザーの `PATH` に追加します。インストール後は `kolt self update` で更新できます。
+
+手動で使う場合は、Windows 版アーカイブとチェックサムをダウンロードし、`Get-FileHash -Algorithm SHA256` で検証してから展開し、`bin\kolt.exe` を実行します。[GitHub Releases](https://github.com/snicmakino/kolt/releases)
+
 ### 環境変数
 
-- `KOLT_VERSION=<v>` — 最新版ではなく特定 version をインストール
+- `KOLT_VERSION=<v>` (`install.sh`) — 最新版ではなく特定 version をインストール
 - `KOLT_ALLOW_YANKED=1` — yank された version でも強制インストール (デフォルトでは推奨される replacement を表示して refuse)
 
 ### サポート対象 platform
 
-installer は **linux-x64**・**linux-arm64**・**macos-arm64** に対応し、ホストのアーキテクチャで自動選択されます。
+シェル版インストーラーは **linux-x64**・**linux-arm64**・**macos-arm64** を自動選択します。PowerShell 版は **windows-x64** に対応します。
 
 - **linux-x64** — フル対応。
 - **macos-arm64** (Apple Silicon) — フル対応。
+- **windows-x64** — JVM と `mingwX64` のビルド・テストに対応し、どちらもコンパイラデーモンとサブプロセスへのフォールバックが使えます。外部 C ライブラリを使う Native プロジェクトには、その開発用ヘッダーとインポートライブラリが必要です。
 - **linux-arm64** — JVM のみ。JetBrains が linux-aarch64 向けの Kotlin/Native コンパイラ (`konanc`) を配布していないため、linux-arm64 ホスト上では native target (`linuxArm64` 等) をコンパイルできません。`[build] target = "jvm"` のプロジェクトは build / test / run とも通常どおり動作します。配布される arm64 バイナリ自体は x64 上でクロスコンパイルしています。
 
 macOS x64 (Intel) は [#82](https://github.com/snicmakino/kolt/issues/82) で track 中。それ以外の platform は [ソースからビルド](#ソースからビルド) を参照。
@@ -419,7 +431,9 @@ kolt は Go における `go build`、Rust における `cargo build` に相当�
 
 ## ソースからビルド
 
-contributor やインストーラー未対応 platform の利用者向け。事前に kolt のインストールが必要 (linux-x64・linux-arm64・macos-arm64 — [Installation](#installation) 参照):
+ソースからビルドするには、事前に kolt をインストールしてください。[インストール手順](#インストール)
+
+Linux x64 では次のようにビルドします。
 
 ```sh
 git clone https://github.com/snicmakino/kolt.git
@@ -427,10 +441,19 @@ cd kolt
 kolt build
 ```
 
-バイナリは `build/debug/<target>/kolt.kexe` (例: `build/debug/linuxX64/kolt.kexe` や `build/debug/macosArm64/kolt.kexe`) に生成されます。PATH 上のディレクトリにコピーしてください:
+Linux と macOS では、バイナリが `build/debug/<target>/kolt.kexe` に生成されます。Linux x64 で `PATH` から使うには、インストーラーと同じディレクトリにコピーします。
 
 ```sh
 cp build/debug/linuxX64/kolt.kexe ~/.local/bin/kolt
+```
+
+Windows x64 では、MSYS2 に `mingw-w64-x86_64-curl` と `mingw-w64-x86_64-libarchive` をインストールします。リポジトリのルートから開発用ファイルを配置し、現在の PowerShell セッションの `PATH` に DLL のディレクトリを追加します。最初のコマンドのパスは MSYS2 のインストール先に合わせてください。
+
+```powershell
+.\scripts\stage-mingw-imports.ps1 -MingwPrefix C:\msys64\mingw64
+$env:Path = "$(Resolve-Path .\build\mingw64\bin);$env:Path"
+kolt build --target=mingwX64
+.\build\debug\mingwX64\kolt.exe --version
 ```
 
 ## Claude Code 連携

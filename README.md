@@ -44,7 +44,7 @@ The installer verifies the Windows archive's SHA-256, installs it under `~/.loca
 
 ### Environment variables
 
-- `KOLT_VERSION=<v>` — install a specific version instead of the latest stable.
+- `KOLT_VERSION=<v>` (`install.sh`) — install a specific version instead of the latest stable.
 - `KOLT_ALLOW_YANKED=1` — install a yanked version anyway (otherwise the installer refuses and prints the recommended replacement).
 
 ### Supported platforms
@@ -442,7 +442,9 @@ See [docs/architecture.md](docs/architecture.md) ([日本語](docs/architecture.
 
 ## Building from source
 
-Contributors and platforms not yet covered by the installer can build kolt from source. Requires kolt to be installed first (linux-x64, linux-arm64, or macos-arm64 — see [Installation](#installation)):
+Install kolt before building it from source. [Installation](#installation)
+
+On Linux x64, clone the repository and build it with kolt.
 
 ```sh
 git clone https://github.com/snicmakino/kolt.git
@@ -450,10 +452,19 @@ cd kolt
 kolt build
 ```
 
-The binary is produced at `build/debug/<target>/kolt.kexe` (e.g. `build/debug/linuxX64/kolt.kexe` or `build/debug/macosArm64/kolt.kexe`). Copy it to a directory on your PATH:
+The binary is produced at `build/debug/<target>/kolt.kexe` on Linux and macOS. To put the Linux x64 build on your PATH, copy it to the directory used by the installer.
 
 ```sh
 cp build/debug/linuxX64/kolt.kexe ~/.local/bin/kolt
+```
+
+On Windows x64, install the `mingw-w64-x86_64-curl` and `mingw-w64-x86_64-libarchive` packages in MSYS2. From the repository root, stage the development files and add the runtime DLL directory to the current PowerShell session's PATH. Use your MSYS2 installation path in the first command.
+
+```powershell
+.\scripts\stage-mingw-imports.ps1 -MingwPrefix C:\msys64\mingw64
+$env:Path = "$(Resolve-Path .\build\mingw64\bin);$env:Path"
+kolt build --target=mingwX64
+.\build\debug\mingwX64\kolt.exe --version
 ```
 
 ## Claude Code Integration
