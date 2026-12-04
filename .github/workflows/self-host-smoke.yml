@@ -302,7 +302,7 @@ jobs:
       # alone, so the JVM daemon tests run here too, the same way as in
       # self-host-jvm-daemon.
       - name: Fetch the other self-host jobs' dependencies before saving
-        if: github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        if: true
         env:
           KOLT_DAEMON_JAR: ${{ github.workspace }}/kolt-jvm-compiler-daemon/build/debug/kolt-jvm-compiler-daemon.jar
         run: |
