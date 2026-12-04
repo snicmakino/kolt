@@ -627,22 +627,59 @@ jobs:
     name: mingwX64 cinterop
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      MINGW_PACKAGES: mingw-w64-x86_64-curl mingw-w64-x86_64-libarchive
     steps:
       - uses: actions/checkout@v4
 
+      # build/mingw64 is staged from whatever `update: true` installs today, so
+      # the key holds the package versions the mingw64 repository would serve
+      # now, resolved with the image's preinstalled pacman, plus every file and
+      # the Kotlin version the smoke test reads. A hit skips the smoke test:
+      # these inputs already passed it, and the cross-build and Windows
+      # self-host regenerate and link the same bindings on every run.
+      - name: Compute the build/mingw64 cache key
+        id: key
+        shell: pwsh
+        run: |
+          try {
+            $resolved = @(./scripts/resolve-mingw-packages.ps1 -Pacman 'C:/msys64/usr/bin/pacman.exe' `
+              -WorkDirectory $env:RUNNER_TEMP -Packages ($env:MINGW_PACKAGES -split ' '))
+          } catch {
+            Write-Output "::warning::Not using the build/mingw64 cache: $_"
+            exit 0
+          }
+          $resolved
+          $resolved | Set-Content -LiteralPath "$env:RUNNER_TEMP/mingw-packages.txt"
+          $kotlin = [regex]::Match((Get-Content -Raw kolt.toml), '(?m)^\[kotlin\]\r?\nversion = "([^"]+)"').Groups[1].Value
+          $bytes = [Text.Encoding]::UTF8.GetBytes((($resolved + "kotlin $kotlin") -join "`n"))
+          $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLower()
+          "packages=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Restore build/mingw64
+        id: cache
+        if: steps.key.outputs.packages != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: build/mingw64
+          key: mingw64-libraries-${{ steps.key.outputs.packages }}-${{ hashFiles('scripts/stage-mingw-imports.ps1', 'scripts/check-mingw-cinterop.ps1', 'scripts/setup-windows-konanc.ps1', 'scripts/resolve-mingw-packages.ps1', 'src/nativeInterop/cinterop/**', 'test/fixtures/mingw-cinterop/**') }}
+
       - uses: actions/setup-java@v4
+        if: steps.cache.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: '25'
 
       - uses: msys2/setup-msys2@v2
         id: msys2
+        if: steps.cache.outputs.cache-hit != 'true'
         with:
           msystem: MINGW64
           update: true
-          install: mingw-w64-x86_64-curl mingw-w64-x86_64-libarchive
+          install: ${{ env.MINGW_PACKAGES }}
 
       - name: Generate Windows bindings and run the link smoke test
+        if: steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         env:
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
@@ -651,11 +688,37 @@ jobs:
           $mingw = Join-Path $env:MSYS2_LOCATION 'mingw64'
           & ./scripts/check-mingw-cinterop.ps1 -KonanHome $konan -MingwPrefix $mingw
 
+      # The repository can publish between the key and the install; saving
+      # newer packages under the older versions' key would misdescribe them.
+      - name: Check the installed packages match the cache key
+        id: installed
+        if: steps.key.outputs.packages != '' && steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $expected = Get-Content -LiteralPath "$env:RUNNER_TEMP/mingw-packages.txt"
+          $installed = & "$env:MSYS2_LOCATION/usr/bin/pacman.exe" -Q @($expected | ForEach-Object { ($_ -split ' ')[0] }) | Sort-Object
+          if ($LASTEXITCODE -eq 0 -and ($installed -join "`n") -ceq ($expected -join "`n")) {
+            'match=true' >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Output "::warning::Installed MSYS2 packages differ from the cache key; not saving build/mingw64"
+            $installed
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: mingw64-libraries
           path: build/mingw64
           if-no-files-found: error
+
+      # Only pushes to main save (#593).
+      - name: Save build/mingw64
+        if: success() && github.event_name == 'push' && steps.installed.outputs.match == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/mingw64
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   mingwX64-cross-build:
     name: mingwX64 cross-build
