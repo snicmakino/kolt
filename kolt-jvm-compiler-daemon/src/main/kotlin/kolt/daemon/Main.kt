@@ -60,6 +60,7 @@ internal data class CliArgs(
   // native client. Either may be null when the user did not declare it.
   val kotlinLanguageVersion: String?,
   val kotlinCompilerVersion: String?,
+  val jvmTarget: String?,
 )
 
 internal sealed interface CliError {
@@ -107,6 +108,7 @@ fun main(args: Array<String>) {
         pluginJars = cli.pluginJars,
         kotlinLanguageVersion = cli.kotlinLanguageVersion,
         kotlinCompilerVersion = cli.kotlinCompilerVersion,
+        jvmTarget = cli.jvmTarget,
         metrics = metrics,
         classpathSnapshotsDir =
           IcStateLayout.classpathSnapshotsDirFor(cli.icRoot, KOLT_DAEMON_KOTLIN_VERSION),
@@ -173,6 +175,7 @@ internal fun parseArgs(args: Array<String>): Result<CliArgs, CliError> {
   val pluginJarsRaw = mutableListOf<String>()
   var kotlinLanguageVersion: String? = null
   var kotlinCompilerVersion: String? = null
+  var jvmTarget: String? = null
   var i = 0
   while (i < args.size) {
     when (args[i]) {
@@ -194,6 +197,10 @@ internal fun parseArgs(args: Array<String>): Result<CliArgs, CliError> {
       }
       "--plugin-jar" -> {
         pluginJarsRaw.add(args.getOrNull(i + 1) ?: return Err(CliError.MalformedPluginJars("")))
+        i += 2
+      }
+      "--jvm-target" -> {
+        jvmTarget = args.getOrNull(i + 1)
         i += 2
       }
       "--kotlin-language-version" -> {
@@ -232,6 +239,7 @@ internal fun parseArgs(args: Array<String>): Result<CliArgs, CliError> {
       pluginJars = pluginJars,
       kotlinLanguageVersion = kotlinLanguageVersion,
       kotlinCompilerVersion = kotlinCompilerVersion,
+      jvmTarget = jvmTarget,
     )
   )
 }

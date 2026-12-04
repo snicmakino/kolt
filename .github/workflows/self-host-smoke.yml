@@ -534,6 +534,7 @@ jobs:
       - name: Assemble tarball
         run: |
           set -euo pipefail
+          bash scripts/test-assemble-dist.sh
           KOLT="$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" ./scripts/assemble-dist.sh
 
       - name: Read kolt.toml version

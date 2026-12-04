@@ -1688,7 +1688,7 @@ internal fun resolveCompilerBackend(
   pluginJars: Map<String, List<String>> = emptyMap(),
   daemonDirCreator: (String) -> Result<Unit, MkdirFailed> = ::ensureDirectoryRecursive,
   daemonBackendFactory:
-    (DaemonSetup, Map<String, List<String>>, String?, String?) -> CompilerBackend =
+    (DaemonSetup, Map<String, List<String>>, String?, String?, String) -> CompilerBackend =
     ::createDaemonBackend,
   warningSink: (String) -> Unit = ::eprintln,
   preconditionResolver:
@@ -1726,7 +1726,13 @@ internal fun resolveCompilerBackend(
 
   return FallbackCompilerBackend(
     primary =
-      daemonBackendFactory(setup, pluginJars, config.kotlin.version, config.kotlin.compiler),
+      daemonBackendFactory(
+        setup,
+        pluginJars,
+        config.kotlin.version,
+        config.kotlin.compiler,
+        config.build.jvmTarget,
+      ),
     fallback = subprocessBackend,
     onFallback = ::reportFallback,
   )
@@ -1790,13 +1796,15 @@ internal fun createDaemonBackend(
   pluginJars: Map<String, List<String>>,
   kotlinLanguageVersion: String?,
   kotlinCompilerVersion: String?,
+  jvmTarget: String,
 ): CompilerBackend {
-  // Plugin jars and the user's `[kotlin]` version pair are baked into the
-  // daemon at spawn time. A fingerprint in the socket name forces a new
-  // daemon when any of those inputs change so a stale daemon does not
-  // emit obsolete `-Xplugin=` / `-language-version` args for a refreshed
+  // Plugin jars, the user's `[kotlin]` version pair, and the JVM target are baked
+  // into the daemon at spawn time. A fingerprint in the socket name forces a new
+  // daemon when any of those inputs change so a stale daemon does not emit
+  // obsolete `-Xplugin=` / `-language-version` / `-jvm-target` args for a refreshed
   // request.
-  val fp = daemonInputsFingerprint(pluginJars, kotlinLanguageVersion, kotlinCompilerVersion)
+  val fp =
+    daemonInputsFingerprint(pluginJars, kotlinLanguageVersion, kotlinCompilerVersion, jvmTarget)
   val socketPath = applyDaemonInputsFingerprintToFile(setup.socketPath, fp)
   val logPath = applyDaemonInputsFingerprintToFile(setup.logPath, fp)
   return DaemonCompilerBackend(
@@ -1809,6 +1817,7 @@ internal fun createDaemonBackend(
     pluginJars = pluginJars,
     kotlinLanguageVersion = kotlinLanguageVersion,
     kotlinCompilerVersion = kotlinCompilerVersion,
+    jvmTarget = jvmTarget,
     onSpawn = { eprintln("starting compiler daemon...") },
   )
 }
@@ -1820,13 +1829,14 @@ internal fun daemonInputsFingerprint(
   pluginJars: Map<String, List<String>>,
   kotlinLanguageVersion: String?,
   kotlinCompilerVersion: String?,
+  jvmTarget: String,
 ): String {
   val pluginsCanonical =
     pluginJars.entries
       .sortedBy { it.key }
       .joinToString(";") { (alias, cp) -> "$alias=${cp.joinToString(":")}" }
   val canonical =
-    "plugins=$pluginsCanonical|lang=${kotlinLanguageVersion ?: ""}|cc=${kotlinCompilerVersion ?: ""}"
+    "plugins=$pluginsCanonical|lang=${kotlinLanguageVersion ?: ""}|cc=${kotlinCompilerVersion ?: ""}|jvm=$jvmTarget"
   return kolt.infra.sha256Hex(canonical.encodeToByteArray()).take(JVM_DAEMON_FINGERPRINT_LENGTH)
 }
 

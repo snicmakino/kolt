@@ -11,6 +11,7 @@ import kotlin.io.path.extension
 import kotlin.io.path.walk
 import kotlin.io.path.writeText
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -164,6 +165,7 @@ class BtaSerializationPluginTest {
           pluginJars = mapOf("serialization" to serializationPluginJars),
           kotlinLanguageVersion = "2.3.0",
           kotlinCompilerVersion = "2.5.0",
+          jvmTarget = "17",
         )
         .getOrElse { fail("failed to load BTA toolchain: $it") }
 
@@ -190,6 +192,8 @@ class BtaSerializationPluginTest {
       "plugin freeArgs must survive alongside language-version freeArgs in one batch; " +
         "missing `$serializerName` signals a reset; classFiles=$classFileNames",
     )
+    val bytes = Files.readAllBytes(outputDir.resolve("fixture/Payload.class"))
+    assertEquals(61, ((bytes[6].toInt() and 255) shl 8) or (bytes[7].toInt() and 255))
   }
 
   private fun systemClasspath(key: String): List<Path> {

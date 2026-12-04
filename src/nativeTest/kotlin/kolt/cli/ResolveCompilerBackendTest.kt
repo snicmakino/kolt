@@ -18,6 +18,7 @@ import kolt.config.KotlinSection
 import kolt.infra.MkdirFailed
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -56,7 +57,7 @@ class ResolveCompilerBackendTest {
           error("must not resolve preconditions when useDaemon=false")
         },
         daemonDirCreator = { error("must not create daemon dir when useDaemon=false") },
-        daemonBackendFactory = { _, _, _, _ ->
+        daemonBackendFactory = { _, _, _, _, _ ->
           error("must not construct daemon backend when useDaemon=false")
         },
         warningSink = { warnings.add(it) },
@@ -91,7 +92,7 @@ class ResolveCompilerBackendTest {
           )
         },
         daemonDirCreator = { error("must not create daemon dir after precondition failure") },
-        daemonBackendFactory = { _, _, _, _ ->
+        daemonBackendFactory = { _, _, _, _, _ ->
           error("must not construct daemon backend after precondition failure")
         },
         warningSink = { warnings.add(it) },
@@ -124,7 +125,7 @@ class ResolveCompilerBackendTest {
           Ok(okSetup)
         },
         daemonDirCreator = { Ok(Unit) },
-        daemonBackendFactory = { _, _, _, _ -> daemonSentinel },
+        daemonBackendFactory = { _, _, _, _, _ -> daemonSentinel },
         warningSink = { error("happy path must not warn") },
       )
 
@@ -144,7 +145,7 @@ class ResolveCompilerBackendTest {
         absProjectPath = absProject,
         preconditionResolver = { _, _, _, _ -> Err(DaemonPreconditionError.DaemonJarMissing) },
         daemonDirCreator = { error("must not create daemon dir after precondition failure") },
-        daemonBackendFactory = { _, _, _, _ ->
+        daemonBackendFactory = { _, _, _, _, _ ->
           error("must not construct daemon backend after precondition failure")
         },
         warningSink = { warnings.add(it) },
@@ -178,7 +179,7 @@ class ResolveCompilerBackendTest {
           )
         },
         daemonDirCreator = { error("must not create daemon dir after precondition failure") },
-        daemonBackendFactory = { _, _, _, _ ->
+        daemonBackendFactory = { _, _, _, _, _ ->
           error("must not construct daemon backend after precondition failure")
         },
         warningSink = { warnings.add(it) },
@@ -213,7 +214,7 @@ class ResolveCompilerBackendTest {
         absProjectPath = absProject,
         preconditionResolver = { _, _, _, _ -> Ok(okSetup) },
         daemonDirCreator = { Err(MkdirFailed(okSetup.daemonDir)) },
-        daemonBackendFactory = { _, _, _, _ ->
+        daemonBackendFactory = { _, _, _, _, _ ->
           error("must not construct daemon backend after mkdir failure")
         },
         warningSink = { warnings.add(it) },
@@ -241,7 +242,7 @@ class ResolveCompilerBackendTest {
         pluginJars = pluginJars,
         preconditionResolver = { _, _, _, _ -> Ok(okSetup) },
         daemonDirCreator = { Ok(Unit) },
-        daemonBackendFactory = { _, jars, _, _ ->
+        daemonBackendFactory = { _, jars, _, _, _ ->
           capturedPluginJars = jars
           daemonSentinel
         },
@@ -273,7 +274,7 @@ class ResolveCompilerBackendTest {
           assertEquals(okSetup.daemonDir, dir)
           Ok(Unit)
         },
-        daemonBackendFactory = { setup, _, _, _ ->
+        daemonBackendFactory = { setup, _, _, _, _ ->
           createdFrom = setup
           daemonSentinel
         },
@@ -290,41 +291,78 @@ class ResolveCompilerBackendTest {
   @Test
   fun daemonInputsFingerprintIsStableForSameInputs() {
     val a =
-      daemonInputsFingerprint(mapOf("serialization" to listOf("/k/lib/ser.jar")), "2.1.0", "2.3.20")
+      daemonInputsFingerprint(
+        mapOf("serialization" to listOf("/k/lib/ser.jar")),
+        "2.1.0",
+        "2.3.20",
+        "25",
+      )
     val b =
-      daemonInputsFingerprint(mapOf("serialization" to listOf("/k/lib/ser.jar")), "2.1.0", "2.3.20")
+      daemonInputsFingerprint(
+        mapOf("serialization" to listOf("/k/lib/ser.jar")),
+        "2.1.0",
+        "2.3.20",
+        "25",
+      )
     assertEquals(a, b)
   }
 
   @Test
   fun daemonInputsFingerprintIsOrderInsensitiveOnAliases() {
     val a =
-      daemonInputsFingerprint(linkedMapOf("a" to listOf("/x"), "b" to listOf("/y")), null, null)
+      daemonInputsFingerprint(
+        linkedMapOf("a" to listOf("/x"), "b" to listOf("/y")),
+        null,
+        null,
+        "25",
+      )
     val b =
-      daemonInputsFingerprint(linkedMapOf("b" to listOf("/y"), "a" to listOf("/x")), null, null)
+      daemonInputsFingerprint(
+        linkedMapOf("b" to listOf("/y"), "a" to listOf("/x")),
+        null,
+        null,
+        "25",
+      )
     assertEquals(a, b)
   }
 
   @Test
   fun daemonInputsFingerprintChangesWhenAClasspathChanges() {
     val a =
-      daemonInputsFingerprint(mapOf("serialization" to listOf("/k/lib/ser-2.0.jar")), null, null)
+      daemonInputsFingerprint(
+        mapOf("serialization" to listOf("/k/lib/ser-2.0.jar")),
+        null,
+        null,
+        "25",
+      )
     val b =
-      daemonInputsFingerprint(mapOf("serialization" to listOf("/k/lib/ser-2.1.jar")), null, null)
+      daemonInputsFingerprint(
+        mapOf("serialization" to listOf("/k/lib/ser-2.1.jar")),
+        null,
+        null,
+        "25",
+      )
     assertTrue(a != b, "plugin classpath change should change fingerprint, both=$a")
   }
 
   @Test
   fun daemonInputsFingerprintChangesWhenLanguageVersionChanges() {
-    val a = daemonInputsFingerprint(emptyMap(), "2.0.0", "2.3.20")
-    val b = daemonInputsFingerprint(emptyMap(), "2.1.0", "2.3.20")
+    val a = daemonInputsFingerprint(emptyMap(), "2.0.0", "2.3.20", "25")
+    val b = daemonInputsFingerprint(emptyMap(), "2.1.0", "2.3.20", "25")
     assertTrue(a != b, "language version change must spawn a new daemon, both=$a")
   }
 
   @Test
+  fun daemonInputsFingerprintChangesWhenJvmTargetChanges() {
+    val a = daemonInputsFingerprint(emptyMap(), "2.5.0", null, "25")
+    val b = daemonInputsFingerprint(emptyMap(), "2.5.0", null, "17")
+    assertNotEquals(a, b)
+  }
+
+  @Test
   fun daemonInputsFingerprintChangesWhenCompilerVersionChanges() {
-    val a = daemonInputsFingerprint(emptyMap(), "2.1.0", "2.3.10")
-    val b = daemonInputsFingerprint(emptyMap(), "2.1.0", "2.3.20")
+    val a = daemonInputsFingerprint(emptyMap(), "2.1.0", "2.3.10", "25")
+    val b = daemonInputsFingerprint(emptyMap(), "2.1.0", "2.3.20", "25")
     assertTrue(a != b, "compiler version change must spawn a new daemon, both=$a")
   }
 
@@ -333,8 +371,8 @@ class ResolveCompilerBackendTest {
     // Defensive: an empty-string version field must not collide with the
     // null (unset) case. Both serialise into the canonical string but the
     // hash should differ once either grows a value.
-    val nullPair = daemonInputsFingerprint(emptyMap(), null, null)
-    val withLang = daemonInputsFingerprint(emptyMap(), "2.1.0", null)
+    val nullPair = daemonInputsFingerprint(emptyMap(), null, null, "25")
+    val withLang = daemonInputsFingerprint(emptyMap(), "2.1.0", null, "25")
     assertTrue(nullPair != withLang, "presence of language version must perturb the fingerprint")
   }
 
