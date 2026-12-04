@@ -808,6 +808,18 @@ jobs:
           path: ${{ runner.temp }}/daemon-smoke-logs/
           if-no-files-found: ignore
 
+  # Off the critical path: needs nothing the cross-build produces.
+  windows-deadline-test:
+    name: Windows step deadline watchdog
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the step deadline watchdog
+        shell: pwsh
+        run: ./test/windows_deadline_test.ps1
+
   mingwX64-self-host:
     name: Windows self-host and JVM tests
     needs: [mingwX64-cinterop, mingwX64-cross-build]
@@ -825,10 +837,6 @@ jobs:
         with:
           name: mingw64-client
           path: build/windows-client
-
-      - name: Check the step deadline watchdog
-        shell: pwsh
-        run: ./test/windows_deadline_test.ps1
 
       - name: Self-host and test with a fresh Windows toolchain cache
         shell: pwsh
