@@ -1,6 +1,15 @@
 package kolt.build
 
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.getOrElse
+import kolt.infra.ProcessError
+import kolt.infra.fileExists
+import kolt.infra.readFileAsString
+import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.testConfig
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,6 +18,64 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TestBuildCacheTest {
+
+  private var tempDir: String? = null
+
+  @AfterTest
+  fun cleanup() {
+    tempDir?.let { removeDirectoryRecursive(it) }
+  }
+
+  private fun stateFileInTempDir(): String {
+    val dir = createTestTempDir("kolt-test-state-")
+    tempDir = dir
+    return "$dir/.kolt-test-state.json"
+  }
+
+  private val recordedState =
+    TestBuildState(
+      configMtime = 1000L,
+      sourcesNewestMtime = 2000L,
+      testSourcesNewestMtime = 2500L,
+      testArtifactMtime = 3000L,
+    )
+
+  @Test
+  fun stateFileIsAbsentWhileTestsRun() {
+    val stateFile = stateFileInTempDir()
+    var existedDuringRun: Boolean? = null
+    runTestsThenRecordState(stateFile, recordedState) {
+      existedDuringRun = fileExists(stateFile)
+      Ok(Unit)
+    }
+    assertEquals(false, existedDuringRun)
+  }
+
+  // A JVM test runner stopped by SIGINT / SIGTERM exits 128+n instead of dying by the signal.
+  @Test
+  fun runEndedBySignalRecordsNoState() {
+    for (interrupted in listOf(ProcessError.SignalKilled, ProcessError.NonZeroExit(130))) {
+      val stateFile = stateFileInTempDir()
+      runTestsThenRecordState(stateFile, recordedState) { Err(interrupted) }
+      assertFalse(fileExists(stateFile), "state recorded after $interrupted")
+      cleanup()
+    }
+  }
+
+  @Test
+  fun passingRunRecordsStateThatMakesTheNextRunUpToDate() {
+    val stateFile = stateFileInTempDir()
+    runTestsThenRecordState(stateFile, recordedState) { Ok(Unit) }
+    val cached = readFileAsString(stateFile).getOrElse { null }?.let { parseTestBuildState(it) }
+    assertTrue(isTestBuildUpToDate(current = recordedState, cached = cached))
+  }
+
+  @Test
+  fun runWithFailingTestsStillRecordsState() {
+    val stateFile = stateFileInTempDir()
+    runTestsThenRecordState(stateFile, recordedState) { Err(ProcessError.NonZeroExit(1)) }
+    assertTrue(fileExists(stateFile))
+  }
 
   @Test
   fun upToDateWhenAllMtimesMatch() {

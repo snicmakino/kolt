@@ -1,6 +1,12 @@
 package kolt.build
 
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getError
+import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltConfig
+import kolt.infra.ProcessError
+import kolt.infra.output.eprintWarning
+import kolt.infra.writeFileAsString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -54,6 +60,33 @@ fun isTestBuildUpToDate(current: TestBuildState, cached: TestBuildState?): Boole
   if ((current.lockfileMtime ?: 0L) > artifact) return false
   return true
 }
+
+// The state is written only once the run has ended on its own. Written
+// earlier, a run killed or interrupted mid-way leaves it behind and the next
+// `kolt test` reports the tests up to date without running them. The write
+// happens after the project lock is released; a stale write only costs the
+// next run a rebuild, because the check compares the test artifact's mtime.
+internal fun <T> runTestsThenRecordState(
+  stateFile: String,
+  state: TestBuildState,
+  runTests: () -> Result<T, ProcessError>,
+): Result<T, ProcessError> {
+  val result = runTests()
+  if (ranToCompletion(result)) {
+    writeFileAsString(stateFile, serializeTestBuildState(state)).getOrElse {
+      eprintWarning("could not write test state file")
+    }
+  }
+  return result
+}
+
+// Exit codes from 128 up follow the shell convention for "terminated by signal n".
+private fun ranToCompletion(result: Result<*, ProcessError>): Boolean =
+  when (val error = result.getError()) {
+    null -> true
+    is ProcessError.NonZeroExit -> error.exitCode < 128
+    else -> false
+  }
 
 private val json = Json { prettyPrint = true }
 
