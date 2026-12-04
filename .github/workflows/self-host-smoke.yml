@@ -316,10 +316,15 @@ jobs:
           rm -rf "$HOME/.kolt/daemon"
           cd spike/native-ktor-cinterop-smoke
           rm -rf build
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr
+          status=0
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr || status=$?
           echo "--- kolt-run.stderr ---"
           cat kolt-run.stderr
           echo "--- end stderr ---"
+          if [ "$status" -ne 0 ]; then
+            echo "kolt run exited with $status" >&2
+            exit "$status"
+          fi
           CINTEROP="$HOME/.kolt/cache/io/ktor/ktor-utils-linuxx64/3.4.3/ktor-utils-linuxx64-3.4.3-cinterop-threadUtils.klib"
           if [ ! -f "$CINTEROP" ]; then
             echo "#430 regression: cinterop sub-klib was not fetched to $CINTEROP" >&2
