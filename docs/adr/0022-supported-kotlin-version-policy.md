@@ -7,9 +7,8 @@ date: 2026-04-18
 
 ## Summary
 
-- **Native-image subprocess compiler:** linuxX64 and compiler >= 2.5.0 with verified plugins; ineligibility silently selects the JVM launcher, while eligible-image provisioning failure warns. (§1)
-
 - **Soft floor: Kotlin 2.3.0.** 2.3+ is first-class (daemon path); `< 2.3` routes to the subprocess fallback with a single warning per cache-miss build. Not a hard reject. (§1, §2)
+- **Native-image subprocess compiler:** linuxX64 and compiler >= 2.5.0 with verified plugins; ineligibility silently selects the JVM launcher, while eligible-image provisioning failure warns. (§1)
 - **Forward policy: event-driven at each language release.** On each new `x.y.0` stable, re-run `spike/bta-compat-138/`. GREEN extends the supported range; RED holds and defers to the next release. No pre-commitment to future Kotlin versions. (§3)
 - **Backward policy: event-driven at Kotlin 2.6.0 stable** (projected ~summer 2027). Apply a `(subprocess still functional × observed < 2.3 user base)` matrix to decide soft-floor continuation vs. migration to a hard floor. (§4, §5)
 - **Forward-backward coupling.** If 2.4.0 and 2.5.0 forward spikes both go RED, defer the backward evaluation one language release. Every deferral names the next concrete trigger; never open-ended. (§6)

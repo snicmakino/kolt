@@ -52,4 +52,23 @@ class KotlinCompilerInfoTest {
       assertFalse("compilerPath" in formatInfoJson(snapshot))
     }
   }
+
+  @Test
+  fun nativeProjectsReportKonancWithoutRequiringTheJvmToolchain() {
+    val paths = KoltPaths("fixture")
+    val config =
+      testConfig().let {
+        it.copy(kotlin = KotlinSection("2.5.0"), build = it.build.copy(target = "linuxX64"))
+      }
+    val info =
+      kotlinInfoFor(
+        config,
+        paths,
+        paths.home,
+        verbose = true,
+        host = "linuxX64",
+        exists = { it == paths.konancBin("2.5.0") },
+      )
+    assertEquals(abbreviateHomePath(paths.konancBin("2.5.0"), paths.home), info.path)
+  }
 }

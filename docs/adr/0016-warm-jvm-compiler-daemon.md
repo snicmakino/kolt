@@ -7,13 +7,12 @@ date: 2026-04-14
 
 ## Summary
 
-- Use the compiler native image for eligible linuxX64 subprocess compiles; static ineligibility is silent and provisioning failure warns before using the JVM launcher. (§5)
-
 - Ship `kolt-compiler-daemon`, a sidecar JVM that loads `kotlin-compiler-embeddable` via `URLClassLoader` and holds `K2JVMCompiler` for its lifetime. Compiler jars are passed on the CLI (`--compiler-jars`), not linked into the daemon's own classpath. (§1)
 - Reuse the same `URLClassLoader` and `K2JVMCompiler` instance across every compile. Fresh-classloader-per-compile (scenario B) measured 2857 ms warm average — 2.6× over the 1000 ms budget — and is rejected. (§2)
 - Transport is a Unix domain socket at `~/.kolt/daemon/<projectHash>/daemon.sock`. Frame format: big-endian u32 length prefix + UTF-8 JSON body; `classDiscriminator = "type"`; max body 64 MiB. One connection at a time (Phase A contract). (§3)
 - Bound leaks with periodic restart: thresholds are 1000 compiles, 30 min idle, 1.5 GiB heap (live set via `MemoryMXBean`). `ExitReason` tags the cause on exit. (§4)
 - The daemon is the default compile backend from day one (`FallbackCompilerBackend(DaemonCompilerBackend, SubprocessCompilerBackend)`). `--no-daemon` bypasses it per invocation. Only `BackendUnavailable` / `InternalMisuse` trigger fallback; `CompilationFailed` does not. (§5)
+- Use the compiler native image for eligible linuxX64 subprocess compiles; static ineligibility is silent and provisioning failure warns before using the JVM launcher. (§5)
 - Cold-spawn connect budget is 10s (was 3s through 2026-04-30). Budget covers cold spawn only — warm reconnects short-circuit before the retry loop and are unaffected. (§5)
 - `kolt-compiler-daemon/` is an independent Gradle build included via `includeBuild`, not a subproject, to allow separate distribution per ADR 0018. (§6)
 - A reply the client cannot decode (`FrameError.*`, payload deserialize failure, or unexpected reply variant) raises `BackendUnavailable.WireMismatch`; the client sends `Message.Shutdown` best-effort, prints one stderr line via `StaleDaemonNotice`, falls back to subprocess for the in-flight compile, and lets the next invocation spawn a fresh daemon (introduced in #379). (§7)

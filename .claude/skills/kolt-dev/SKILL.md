@@ -46,6 +46,8 @@ Rows are per-package. Files are only called out when the nuance is load-bearing;
 | `infra.net` | AF_UNIX stream socket client (`UnixSocket` — `connect` / `sendAll` / `recvExact` / `shutdownWrite` / `close`; all entry points return `Result<_, UnixSocketError>`). Shared by both daemon clients. |
 | `tool` | External tool download + caching (`ToolManager` — ktfmt, JUnit Console Launcher), kotlinc / JVM compiler image / konanc / JDK toolchain management under `~/.kolt/toolchains/` (`ToolchainManager`). |
 
+For JVM subprocess compilation, linuxX64 with compiler >= 2.5.0 and verified plugins selects the native image. Static host, version, or plugin ineligibility selects the JVM launcher silently; only eligible-image provisioning failure emits a selection warning through the shared warning writer. Main and test compilation share one selection per invocation. `--no-daemon` silences the separate below-floor daemon warning (ADR 0016 §5, ADR 0022 §1).
+
 ### JVM compiler daemon — `kolt-jvm-compiler-daemon/src/main/kotlin/kolt/`
 
 | Package | Role |
@@ -65,8 +67,6 @@ BTA integration lives outside the daemon's own package tree (it's loaded via a s
 | `nativedaemon.server` | Accept loop + lifecycle (`DaemonServer` — idle 10 min / max 500 / 2 GB heap watermark per ADR 0024 §3), config (`DaemonConfig`). Single-threaded — `K2Native.exec` is not safe under concurrent calls. |
 | `nativedaemon.protocol` | Wire types and frame codec. Same 4-byte length + JSON framing as the JVM daemon; distinct `Message` sealed interface. |
 | `nativedaemon.compiler` | `NativeCompiler` interface + `ReflectiveK2NativeCompiler` — loads `kotlin-native-compiler-embeddable.jar` via `URLClassLoader(arrayOf(url), null)` (bootstrap parent, ADR 0024 §2) and invokes `K2Native.exec(PrintStream, String[])` reflectively. The instance is held for the daemon's lifetime. |
-
-For JVM subprocess compilation, linuxX64 with compiler >= 2.5.0 and verified plugins selects the native image. Static host, version, or plugin ineligibility selects the JVM launcher silently; only eligible-image provisioning failure emits a selection warning through the shared warning writer. Main and test compilation share one selection per invocation. `--no-daemon` silences the separate below-floor daemon warning (ADR 0016 §5, ADR 0022 §1).
 
 ## Error Handling Policy
 

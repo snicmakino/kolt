@@ -278,7 +278,8 @@ internal fun kotlinInfoFor(
   val compiler = if (image) "native image" else "JVM launcher"
   val rawPath =
     paths?.let { p ->
-      if (image)
+      if (!jvm) p.konancBin(version).takeIf(exists)
+      else if (image)
         p.kotlincImageBin(version).takeIf {
           completeKotlincImage(p.kotlincImagePath(version), exists)
         }
