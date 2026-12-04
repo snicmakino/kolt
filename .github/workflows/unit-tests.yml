@@ -402,7 +402,7 @@ jobs:
             echo run=true >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' > changed-files.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' > changed-files.txt
           run=$(scripts/macos-relevant.sh < changed-files.txt)
           echo "macOS job runs: $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
