@@ -38,6 +38,16 @@ fun main(args: Array<String>) {
     printUsage()
     return
   }
+  validateSubcommandArgs(filteredArgs)?.let { error ->
+    val hint =
+      closestMatch(error.token, subcommandSpec(filteredArgs)?.knownFlags.orEmpty())?.let {
+        "Did you mean `$it`?"
+      }
+    val kind = if (error.token.startsWith("-")) "flag" else "argument"
+    eprintError("unknown $kind '${error.token}'", hint = hint)
+    eprintln(error.usage)
+    exitProcess(EXIT_COMMAND_NOT_FOUND)
+  }
   subcommandUsage(filteredArgs)?.let {
     println(it)
     return
@@ -308,17 +318,73 @@ private fun printUsage() {
 }
 
 internal fun subcommandUsage(args: List<String>): String? {
-  val usage =
-    when (args.firstOrNull()) {
-      "build" -> "usage: kolt build [--target <name>]"
-      "check" -> "usage: kolt check"
-      "run" -> "usage: kolt run [-- args...]"
-      "test" -> "usage: kolt test [--target <name>] [-- args...]"
-      else -> return null
-    }
+  val usage = subcommandSpec(args)?.usage ?: return null
   val flags = args.drop(1).takeWhile { it != "--" }
   if (flags.none { it == "--help" || it == "-h" }) return null
   return usage
+}
+
+internal data class SubcommandArgError(val token: String, val usage: String)
+
+internal fun validateSubcommandArgs(args: List<String>): SubcommandArgError? {
+  val spec = subcommandSpec(args) ?: return null
+  val beforeSeparator = args.drop(spec.argStart).takeWhile { it != "--" }
+  val remaining =
+    if (spec.acceptsTarget) {
+      parseTargetFlag(beforeSeparator)
+        .getOrElse {
+          return null
+        }
+        .remainingArgs
+    } else {
+      beforeSeparator
+    }
+  val unknown = remaining.firstOrNull { it !in spec.knownFlags } ?: return null
+  return SubcommandArgError(unknown, spec.usage)
+}
+
+private data class SubcommandSpec(
+  val usage: String,
+  val knownFlags: List<String> = emptyList(),
+  val acceptsTarget: Boolean = false,
+  val argStart: Int = 1,
+)
+
+private fun subcommandSpec(args: List<String>): SubcommandSpec? {
+  val help = listOf("--help", "-h")
+  return when (args.firstOrNull()) {
+    "build" ->
+      SubcommandSpec("usage: kolt build [--target <name>]", help + "--target", acceptsTarget = true)
+    "check" -> SubcommandSpec("usage: kolt check", help)
+    "clean" -> SubcommandSpec("usage: kolt clean", help)
+    "fetch" -> SubcommandSpec("usage: kolt fetch", help)
+    "fmt" -> SubcommandSpec("usage: kolt fmt [--check]", help + "--check")
+    "publish" -> SubcommandSpec("usage: kolt publish", help)
+    "run" -> SubcommandSpec("usage: kolt run [-- args...]", help)
+    "test" ->
+      SubcommandSpec(
+        "usage: kolt test [--target <name>] [-- args...]",
+        help + "--target",
+        acceptsTarget = true,
+      )
+    "tree" -> SubcommandSpec("usage: kolt tree", help)
+    "update" -> SubcommandSpec("usage: kolt update", help)
+    "version",
+    "--version" -> SubcommandSpec("usage: kolt version", help)
+    "toolchain" ->
+      when (args.getOrNull(1)) {
+        "install" -> SubcommandSpec("usage: kolt toolchain install", help, argStart = 2)
+        "list" -> SubcommandSpec("usage: kolt toolchain list", help, argStart = 2)
+        else -> null
+      }
+    "daemon" ->
+      when (args.getOrNull(1)) {
+        "stop" -> SubcommandSpec("usage: kolt daemon stop [--all]", help + "--all", argStart = 2)
+        "reap" -> SubcommandSpec("usage: kolt daemon reap", help, argStart = 2)
+        else -> null
+      }
+    else -> null
+  }
 }
 
 // `testArgs == null` means the caller's argv did not contain a `--`
