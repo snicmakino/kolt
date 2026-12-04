@@ -205,12 +205,12 @@ jobs:
           fi
           echo "Canary OK: daemon engaged"
 
-      - name: Verify daemon JVM targets against subprocess builds
+      - name: Verify JVM daemon compiler arguments against subprocess builds
         run: |
           "$BOOTSTRAP_KOLT" build
           KOLT_DAEMON_JAR="$PWD/kolt-jvm-compiler-daemon/build/debug/kolt-jvm-compiler-daemon.jar" \
             scripts/ktest.sh daemon-jvm-target 300 build/debug/linuxX64/kolt-test.kexe \
-            '--ktest_filter=kolt.cli.DaemonJvmTargetIT.*'
+            '--ktest_filter=kolt.cli.DaemonJvmTargetIT.*:kolt.cli.DaemonMultiplatformIT.*'
 
       - name: Verify Kotlin 2.3 subprocess fallback
         run: bash scripts/test-jvm-daemon-floor.sh build/debug/linuxX64/kolt.kexe

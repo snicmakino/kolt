@@ -24,6 +24,7 @@ sealed interface Message {
     // test compile can see `internal` symbols from the main compile's
     // classes directory. Empty for the main compile.
     val friendPaths: List<String> = emptyList(),
+    val commonSources: List<String> = emptyList(),
   ) : Message
 
   // `diagnostics` stays empty; `stderr` carries kotlinc-style text (ADR 0019 §7).

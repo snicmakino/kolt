@@ -665,6 +665,7 @@ private fun doBuildInner(
           eprintError("could not list Kotlin sources under ${err.path}")
           return Err(EXIT_BUILD_ERROR)
         },
+      commonSources = jvmCommonSourceFiles,
       outputPath = absolutise(CLASSES_DIR, cwd),
       moduleName = config.name,
       extraArgs =
@@ -1414,6 +1415,18 @@ private fun doTestInner(
         },
       compileScope = kolt.daemon.wire.CompileScope.Test,
       friendPaths = listOf(absMainClassesDir),
+      commonSources =
+        if (isPlatformSplit(config))
+          expandKotlinSources(
+              existingTestSources
+                .filter { it in config.build.testSources }
+                .map { absolutise(it, cwd) }
+            )
+            .getOrElse { err ->
+              eprintError("could not list Kotlin sources under ${err.path}")
+              return Err(EXIT_TEST_ERROR)
+            }
+        else emptyList(),
     )
   println("compiling tests...")
   val testOutcome =

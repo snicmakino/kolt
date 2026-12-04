@@ -36,6 +36,10 @@ class FrameCodecTest {
     val out = ByteArrayOutputStream()
     FrameCodec.writeFrame(out, msg)
 
+    assertEquals(
+      """{"type":"Compile","workingDir":"/w","classpath":["a.jar"],"sources":["A.kt"],"outputPath":"out.jar","moduleName":"main"}""",
+      out.toByteArray().drop(4).toByteArray().toString(Charsets.UTF_8),
+    )
     assertEquals(msg, FrameCodec.readFrame(ByteArrayInputStream(out.toByteArray())).get())
   }
 

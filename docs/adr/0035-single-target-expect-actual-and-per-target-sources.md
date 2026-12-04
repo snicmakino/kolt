@@ -84,7 +84,7 @@ The per-target table vocabulary is `sources` and `test_sources`. Per-target `dep
 **Positive**
 - #459 can place `inotify` and `kqueue` in mutually exclusive leaves behind a common `expect`, compiling cleanly for whichever target is active.
 - `kolt.toml` remains the single source of truth; release cross-compile (#82/#83) needs only the existing scalar-`target` swap.
-- Cache and daemon need no new fields; non-split projects are provably unchanged.
+- Cache and native daemon need no new fields; non-split projects are provably unchanged. The JVM daemon carries common files per request (ADR 0019 §4 / §9, #658).
 
 **Negative**
 - ADR 0023 §3's reserved semantics change; its parse tests are replaced (not deleted).

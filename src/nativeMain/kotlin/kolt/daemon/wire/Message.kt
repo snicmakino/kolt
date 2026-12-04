@@ -23,6 +23,7 @@ sealed interface Message {
     // #376: forwarded as `-Xfriend-paths=<dir>` so the test compile
     // sees `internal` symbols from the main classes.
     val friendPaths: List<String> = emptyList(),
+    val commonSources: List<String> = emptyList(),
   ) : Message
 
   @Serializable

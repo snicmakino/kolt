@@ -5,6 +5,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.infra.net.UnixSocket
 import kolt.infra.net.testfixture.UnixEchoServer
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -24,7 +25,11 @@ class FrameCodecTest {
         extraArgs = listOf("-Xfoo", "-Xbar"),
       )
 
-    val decoded = roundTripViaByteEcho(message)
+    val decoded =
+      roundTripViaByteEcho(
+        message,
+        """{"type":"Compile","workingDir":"/tmp/project","classpath":["/tmp/a.jar","/tmp/b.jar"],"sources":["src/Main.kt","src/Util.kt"],"outputPath":"build/out.jar","moduleName":"main","extraArgs":["-Xfoo","-Xbar"]}""",
+      )
 
     assertEquals(message, decoded)
   }
@@ -165,8 +170,14 @@ class FrameCodecTest {
       .let { err -> assertIs<FrameError.Malformed>(err) }
   }
 
-  private fun roundTripViaByteEcho(message: Message): Message {
-    UnixEchoServer.start()
+  private fun roundTripViaByteEcho(message: Message, expectedBody: String? = null): Message {
+    var received = byteArrayOf()
+    UnixEchoServer.start(
+        handler = {
+          received = it
+          it
+        }
+      )
       .getOrElse { fail("start failed: $it") }
       .use { server ->
         UnixSocket.connect(server.socketPath)
@@ -174,7 +185,12 @@ class FrameCodecTest {
           .use { client ->
             FrameCodec.writeFrame(client, message).getOrElse { fail("writeFrame failed: $it") }
             client.shutdownWrite().getOrElse { fail("shutdownWrite failed: $it") }
-            return FrameCodec.readFrame(client).getOrElse { fail("readFrame failed: $it") }
+            val decoded = FrameCodec.readFrame(client).getOrElse { fail("readFrame failed: $it") }
+            if (expectedBody != null) {
+              val body = expectedBody.encodeToByteArray()
+              assertContentEquals(encodeBigEndianU32(body.size) + body, received)
+            }
+            return decoded
           }
       }
   }

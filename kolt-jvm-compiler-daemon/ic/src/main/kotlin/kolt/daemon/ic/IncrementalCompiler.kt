@@ -29,6 +29,7 @@ data class IcRequest(
   // BTA emits `-Xfriend-paths=<dir>` and grants `internal` access from
   // test sources to main classes. Empty for the main compile.
   val friendPaths: List<Path> = emptyList(),
+  val commonSources: List<Path> = emptyList(),
 )
 
 // Success-only payload. Before B-2b the type carried a `status: Status`

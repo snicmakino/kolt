@@ -212,11 +212,15 @@ private constructor(
     // The impl has no Kotlin home, so without these kotlinc warns that it cannot find the
     // stdlib and reflect jars there. The client already puts kotlin-stdlib on the classpath.
     val noKotlinHomeArgs = listOf("-no-stdlib", "-no-reflect")
+    val multiplatformArgs =
+      if (request.commonSources.isEmpty()) emptyList()
+      else listOf("-Xmulti-platform") + request.commonSources.map { "-Xcommon-sources=$it" }
     val freeArgs =
       translatedPluginArgs +
         translatedLanguageArgs +
         classpathArgs +
         friendPathArgs +
+        multiplatformArgs +
         noKotlinHomeArgs +
         (jvmTarget?.let { listOf("-jvm-target", it) } ?: emptyList())
     if (freeArgs.isNotEmpty()) {
