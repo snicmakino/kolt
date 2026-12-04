@@ -266,7 +266,7 @@ class DaemonServer(
     // - language/API versions flow through `--kotlin-language-version` /
     //   `--kotlin-compiler-version` into that batch as well.
     // - per-request friendPaths and commonSources reach that batch through
-    //   IcRequest; commonSources derives the multiplatform flags (#658).
+    //   IcRequest; commonSources derives the multiplatform flags (ADR 0019 §9).
     // Honouring `extraArgs` here would re-attach `-Xplugin=` as a
     // free-text compiler arg on top of the translated startup plugin args,
     // double-loading the plugin classpath. If a future change
