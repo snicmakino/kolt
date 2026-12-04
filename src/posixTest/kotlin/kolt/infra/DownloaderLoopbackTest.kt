@@ -7,8 +7,11 @@ import kolt.infra.testfixture.testTempRoot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.posix.rmdir
 
@@ -60,6 +63,33 @@ class DownloaderLoopbackTest {
     assertEquals(sentinel, readFileAsString(destPath).getOrElse { fail("$it") })
     val temps = listDirEntries(dir).filter { it.contains(".tmp.") }
     assertTrue(temps.isEmpty(), "expected no .tmp.* leftover, found $temps")
+  }
+
+  // A transfer that stops moving fails within the low-speed window instead of
+  // waiting for the 300 s total timeout, so the caller can fall through to the
+  // next repository (#602).
+  @Test
+  fun stalledTransferFailsWithinTheLowSpeedWindow() = withDir("stall") { dir ->
+    val destPath = "$dir/stalled.jar"
+    val started = TimeSource.Monotonic.markNow()
+    val error =
+      LoopbackHttpServer.startStalled(
+          LoopbackHttpServer.Response.Stalled(body = "abc", declaredLength = 1_000_000),
+          holdOpenMillis = 20_000,
+        )
+        .getOrElse { fail("LoopbackHttpServer.startStalled failed: $it") }
+        .use { server ->
+          downloadFile(
+              "http://127.0.0.1:${server.port}/stalled.jar",
+              destPath,
+              lowSpeedWindowSeconds = 1,
+            )
+            .getError()
+        }
+    val elapsed = started.elapsedNow()
+    assertIs<DownloadError.NetworkError>(error, "expected a network error, got $error")
+    assertTrue(elapsed < 10.seconds, "a stalled transfer took $elapsed to fail")
+    assertFalse(fileExists(destPath), "a stalled transfer must not produce destPath")
   }
 
   // Temps older than 24 h, left by a crashed process, are swept on the next
