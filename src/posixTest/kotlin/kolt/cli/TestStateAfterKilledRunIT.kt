@@ -1,5 +1,3 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-
 package kolt.cli
 
 import com.github.michaelbull.result.getOrElse
@@ -11,7 +9,10 @@ import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.allocArray
@@ -64,10 +65,11 @@ class TestStateAfterKilledRunIT {
             sleep 6
             "$kolt" test > t2.stdout 2> t2.stderr
             echo $D? > t2.exit
+            "$kolt" test > t3.stdout 2> t3.stderr
             """
         .trimIndent()
     executeCommand(listOf("bash", "-c", script)).getOrElse { err ->
-      error("harness bash failed: $err — script was:\n$script")
+      fail("harness bash failed: $err — script was:\n$script")
     }
     val stdout1 = read(fixture, "t1.stdout")
     val stdout2 = read(fixture, "t2.stdout")
@@ -80,34 +82,43 @@ class TestStateAfterKilledRunIT {
       stdout2.contains("running tests...") && !stdout2.contains("tests are up to date"),
       "run after a killed run must run the tests; stdout=$stdout2 stderr=$stderr2",
     )
+    assertEquals("0", read(fixture, "t2.exit").trim(), "rerun must pass; stderr=$stderr2")
+    val stdout3 = read(fixture, "t3.stdout")
+    assertTrue(
+      stdout3.contains("tests are up to date") && !stdout3.contains("running tests..."),
+      "unchanged run after a passing run must be up to date; stdout=$stdout3",
+    )
   }
 
+  @OptIn(ExperimentalForeignApi::class)
   private fun locateKoltKexe(): String {
     val cwd = memScoped {
       val buf = allocArray<ByteVar>(PATH_MAX)
       getcwd(buf, PATH_MAX.toULong())?.toKString()
-    } ?: error("could not determine the working directory")
+    } ?: fail("could not determine the working directory")
     val candidates =
       listOf("$cwd/build/debug/linuxX64/kolt.kexe", "$cwd/build/release/linuxX64/kolt.kexe")
     return candidates.firstOrNull { fileExists(it) }
-      ?: error("KOLT_INTEGRATION=1 but kolt.kexe is not built. Looked under: $candidates")
+      ?: fail("KOLT_INTEGRATION=1 but kolt.kexe is not built. Looked under: $candidates")
   }
 
+  @OptIn(ExperimentalForeignApi::class)
   private fun createFixture(prefix: String, toml: String, test: String): String {
     val template = "/tmp/${prefix}XXXXXX"
     val buf = template.encodeToByteArray().copyOf(template.length + 1)
-    val dir = buf.usePinned { mkdtemp(it.addressOf(0))?.toKString() } ?: error("mkdtemp failed")
+    val dir = buf.usePinned { mkdtemp(it.addressOf(0))?.toKString() } ?: fail("mkdtemp failed")
     createdDirs.add(dir)
-    executeCommand(listOf("mkdir", "-p", "$dir/src", "$dir/test")).getOrElse { error("mkdir: $it") }
-    writeFileAsString("$dir/kolt.toml", toml).getOrElse { error("write kolt.toml: $it") }
-    writeFileAsString("$dir/src/Main.kt", MAIN).getOrElse { error("write Main.kt: $it") }
-    writeFileAsString("$dir/test/KillTest.kt", test).getOrElse { error("write KillTest.kt: $it") }
+    executeCommand(listOf("mkdir", "-p", "$dir/src", "$dir/test")).getOrElse { fail("mkdir: $it") }
+    writeFileAsString("$dir/kolt.toml", toml).getOrElse { fail("write kolt.toml: $it") }
+    writeFileAsString("$dir/src/Main.kt", MAIN).getOrElse { fail("write Main.kt: $it") }
+    writeFileAsString("$dir/test/KillTest.kt", test).getOrElse { fail("write KillTest.kt: $it") }
     return dir
   }
 
   private fun read(dir: String, name: String): String =
     readFileAsString("$dir/$name").getOrElse { "" }
 
+  @OptIn(ExperimentalForeignApi::class)
   private fun enabled(): Boolean {
     val on = getenv("KOLT_INTEGRATION")?.toKString() == "1"
     if (!on && !skipNoticePrinted) {

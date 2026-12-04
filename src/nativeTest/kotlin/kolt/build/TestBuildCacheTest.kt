@@ -51,7 +51,6 @@ class TestBuildCacheTest {
     assertEquals(false, existedDuringRun)
   }
 
-  // A JVM test runner stopped by SIGINT / SIGTERM exits 128+n instead of dying by the signal.
   @Test
   fun runEndedBySignalRecordsNoState() {
     for (interrupted in listOf(ProcessError.SignalKilled, ProcessError.NonZeroExit(130))) {

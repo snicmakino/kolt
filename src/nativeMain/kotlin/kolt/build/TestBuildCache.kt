@@ -80,7 +80,9 @@ internal fun <T> runTestsThenRecordState(
   return result
 }
 
-// Exit codes from 128 up follow the shell convention for "terminated by signal n".
+// A JVM test runner stopped by SIGINT / SIGTERM exits 128+n through its shutdown
+// path instead of dying by the signal, and `kolt test --watch` survives Ctrl-C,
+// so a code from 128 up is read as an interrupted run.
 private fun ranToCompletion(result: Result<*, ProcessError>): Boolean =
   when (val error = result.getError()) {
     null -> true
