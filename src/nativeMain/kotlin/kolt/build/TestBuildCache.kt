@@ -1,6 +1,11 @@
 package kolt.build
 
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltConfig
+import kolt.infra.ProcessError
+import kolt.infra.output.eprintWarning
+import kolt.infra.writeFileAsString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -53,6 +58,26 @@ fun isTestBuildUpToDate(current: TestBuildState, cached: TestBuildState?): Boole
   if ((current.defNewestMtime ?: 0L) > artifact) return false
   if ((current.lockfileMtime ?: 0L) > artifact) return false
   return true
+}
+
+// The state is written only after a passing run. Written earlier, a run
+// killed or interrupted mid-way leaves it behind and the next `kolt test`
+// reports the tests up to date without running them; written after a failing
+// run, the next `kolt test` exits 0 without running them. The write happens
+// after the project lock is released; a stale write only costs the next run a
+// rebuild, because the check compares the test artifact's mtime.
+internal fun <T> runTestsThenRecordState(
+  stateFile: String,
+  state: TestBuildState,
+  runTests: () -> Result<T, ProcessError>,
+): Result<T, ProcessError> {
+  val result = runTests()
+  if (result.isOk) {
+    writeFileAsString(stateFile, serializeTestBuildState(state)).getOrElse {
+      eprintWarning("could not write test state file")
+    }
+  }
+  return result
 }
 
 private val json = Json { prettyPrint = true }

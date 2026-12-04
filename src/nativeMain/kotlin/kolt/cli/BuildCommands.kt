@@ -1438,9 +1438,6 @@ private fun doTestInner(
       testArtifactMtime =
         if (fileExists(TEST_CLASSES_DIR)) newestMtimeAll(TEST_CLASSES_DIR) else null
     )
-  writeFileAsString(testStateFile, serializeTestBuildState(newState)).getOrElse {
-    eprintWarning("could not write test state file")
-  }
 
   val existingTestResourceDirs = filterExistingDirs(config.build.testResources, "test resource")
   val runArgs =
@@ -1463,16 +1460,17 @@ private fun doTestInner(
   // would deadlock nested kolt invocations from inside the test (#303).
   lock.close()
   println("running tests...")
-  executeCommand(runArgs).getOrElse { error ->
-    when (error) {
-      is ProcessError.NonZeroExit -> {
-        val elapsed = testStartMark.elapsedNow()
-        eprintln("tests failed in ${formatDuration(elapsed)}")
+  runTestsThenRecordState(testStateFile, newState) { executeCommand(runArgs) }
+    .getOrElse { error ->
+      when (error) {
+        is ProcessError.NonZeroExit -> {
+          val elapsed = testStartMark.elapsedNow()
+          eprintln("tests failed in ${formatDuration(elapsed)}")
+        }
+        else -> eprintError("failed to run tests")
       }
-      else -> eprintError("failed to run tests")
+      return Err(EXIT_TEST_ERROR)
     }
-    return Err(EXIT_TEST_ERROR)
-  }
   val elapsed = testStartMark.elapsedNow()
   println("tests passed in ${formatDuration(elapsed)}")
   return Ok(Unit)
@@ -1630,28 +1628,26 @@ private fun doNativeTest(
   }
 
   val newState = currentState.copy(testArtifactMtime = fileMtime(linkCmd.outputPath))
-  writeFileAsString(testStateFile, serializeTestBuildState(newState)).getOrElse {
-    eprintWarning("could not write test state file")
-  }
 
   val runCmd = nativeTestRunCommand(testConfig, testArgs, profile)
   // Release the project lock before spawning the test child. The build
-  // / link / state-file write above ran under the lock; the test kexe
+  // / link above ran under the lock; the test kexe
   // run is a pure child spawn that does not need lock-protected state,
   // and a held lock would deadlock nested kolt invocations from inside
   // the test (#303).
   lock.close()
   println("running tests...")
-  executeCommand(runCmd.args).getOrElse { error ->
-    when (error) {
-      is ProcessError.NonZeroExit -> {
-        val elapsed = testStartMark.elapsedNow()
-        eprintln("tests failed in ${formatDuration(elapsed)}")
+  runTestsThenRecordState(testStateFile, newState) { executeCommand(runCmd.args) }
+    .getOrElse { error ->
+      when (error) {
+        is ProcessError.NonZeroExit -> {
+          val elapsed = testStartMark.elapsedNow()
+          eprintln("tests failed in ${formatDuration(elapsed)}")
+        }
+        else -> eprintError("failed to run tests")
       }
-      else -> eprintError("failed to run tests")
+      return Err(EXIT_TEST_ERROR)
     }
-    return Err(EXIT_TEST_ERROR)
-  }
   val elapsed = testStartMark.elapsedNow()
   println("tests passed in ${formatDuration(elapsed)}")
   return Ok(Unit)
