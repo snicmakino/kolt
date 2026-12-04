@@ -4,8 +4,9 @@
 #
 # Runs `kolt build` serially in three projects (root, kolt-jvm-compiler-daemon,
 # kolt-native-compiler-daemon), fetches the `kotlin-build-tools-impl`
-# classpath from Maven Central or its GCS mirror with sha256 pins, populates the ADR 0018 §1
-# tarball layout under `dist/kolt-<version>-linux-x64/`, and packs it into
+# classpath from Maven Central or its GCS mirror with sha256 pins,
+# populates the ADR 0018 §1 tarball layout under
+# `dist/kolt-<version>-linux-x64/`, and packs it into
 # `dist/kolt-<version>-linux-x64.tar.gz`.
 #
 # Fail-fast: any non-zero build, sha mismatch, or copy failure aborts the
@@ -77,7 +78,8 @@ MAVEN_MIRROR_BASE="https://maven-central.storage-download.googleapis.com/maven2"
 
 # fetch_bta_impl — download the pinned `-impl` classpath into
 # `${DIST_ROOT}/libexec/kolt-bta-impl/` and verify sha256s. Non-zero exit on
-# failure from both sources or a sha mismatch (set -e carries the sha256sum -c failure).
+# failure from both sources or a sha mismatch (set -e carries the
+# sha256sum -c failure).
 fetch_bta_impl() {
   local target_dir="$DIST_ROOT/libexec/kolt-bta-impl"
   mkdir -p "$target_dir"
@@ -90,6 +92,7 @@ fetch_bta_impl() {
     # Maven Central answers 429 or resets connections under shared-IP rate
     # limiting. `--retry-all-errors` because plain `--retry` skips resets.
     if ! curl -fsSL --retry 5 --retry-all-errors -o "${target_dir}/${filename}" "$url"; then
+      echo "assemble-dist: Maven Central failed for ${filename}; retrying from GCS mirror" >&2
       curl -fsSL --retry 5 --retry-all-errors -o "${target_dir}/${filename}" \
         "${MAVEN_MIRROR_BASE}/${group_path}/${artifact}/${version}/${filename}"
     fi
