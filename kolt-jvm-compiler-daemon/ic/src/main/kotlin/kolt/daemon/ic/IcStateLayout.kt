@@ -23,11 +23,9 @@ import java.security.MessageDigest
 // the next test compile (#376 root cause). Per-scope segmentation
 // matches Gradle KGP's one-task-one-workingDir model.
 //
-// The version segment is the Kotlin compiler version the daemon is
-// currently pinned to. ADR §5 requires it so that bumping the compiler
-// invalidates the cache in a single move: the daemon simply starts
-// writing under the new version segment, leaving the old one for a
-// future reaper (ADR §Negative) to clean up.
+// The version segment is the bundled baseline, shared by all loaded impls.
+// Project compiler changes reuse the working dir and rely on BTA configuration-
+// input tracking; only baseline upgrades separate it (ADR 0022 §7).
 object IcStateLayout {
 
   // On-disk names under `<icRoot>/<kotlinVersion>/<projectId>/`.

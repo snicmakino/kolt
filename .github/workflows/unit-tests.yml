@@ -212,6 +212,9 @@ jobs:
             scripts/ktest.sh daemon-jvm-target 300 build/debug/linuxX64/kolt-test.kexe \
             '--ktest_filter=kolt.cli.DaemonJvmTargetIT.*'
 
+      - name: Verify Kotlin 2.3 subprocess fallback
+        run: bash scripts/test-jvm-daemon-floor.sh build/debug/linuxX64/kolt.kexe
+
       # #336 observability: bootstrap kolt redirects daemon stdio to
       # ~/.kolt/daemon/<hash>/<ver>/*-compiler-daemon[-<fp>].log via
       # spawnDetached. When the daemon fails to bind on cold-cache CI

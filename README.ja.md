@@ -375,25 +375,31 @@ v1.0 以降で対応予定：
 
 ## Kotlin バージョンサポート
 
-kolt は **Kotlin 2.3.0 から 2.5.x まで** を daemon のファーストクラス対象としてサポートします。`kolt.toml` の `[kotlin] version` がこの範囲にあれば、`[kotlin.plugins]` を使うプロジェクトも含め常に warm compiler daemon を通ります。Kotlin 2.5.0 はバンドル済みなので初回ビルドでダウンロードは発生しません。他のバージョンは初回使用時に Maven Central から取得され `~/.kolt/cache/` にキャッシュされます。
+kolt は **Kotlin 2.4.0 から 2.5.x まで**を daemon の対象としてサポートします。
+判定には実際のコンパイラ版（`compiler`、未指定時は `version`）を使うため、言語版が 2.3.x でもコンパイラが対応範囲内なら daemon を利用できます。
+`[kotlin.plugins]` を使うプロジェクトも対象です。
+Kotlin 2.5.0 はバンドル済みで、他のコンパイラ版は初回使用時に取得してキャッシュします。
 
-2.3.0 未満は soft floor です：`kolt build` は subprocess で動作し、該当ビルドごとに 1 行の警告が出ます。`--no-daemon` を渡すと警告は消え、Kotlin バージョンによらず常に利用できます。
+2.4.0 未満のコンパイラでは subprocess を使い、キャッシュミスしたコンパイル単位ごとに警告を出します。
+`kolt test` では main と test の両方で警告が出る場合があります。
+2.3.x の BTA 実装は設定変更を追跡せず、古い出力を成功として返す可能性があるためです。
+キャッシュヒット時と `--no-daemon` を指定した場合は、この警告を出しません。
 
 将来の Kotlin 言語リリース（2.6.0 …）のサポート範囲は事前に約束せず、各リリース時点で再評価します。ポリシーの詳細は [ADR 0022](docs/adr/0022-supported-kotlin-version-policy.md) を参照してください。
 
 ### language バージョンと切り離して compiler を固定する
 
-古い言語バージョン（例：Kotlin 2.1）のままで daemon の恩恵を受けたい場合、
+古い言語バージョン（例：Kotlin 2.3）のままで daemon の恩恵を受けたい場合、
 `compiler` を daemon サポート対象のバージョンに固定します：
 
 ```toml
 [kotlin]
-version = "2.1.0"      # 言語 / API バージョン
-compiler = "2.3.20"    # kotlinc + daemon バージョン（未指定時は version と同じ）
+version = "2.3.20"     # Language / API version
+compiler = "2.4.0"     # Compiler version; defaults to version
 ```
 
-`compiler > version` の場合、kolt は 2.3.20 の daemon / kotlinc を使いつつ
-コンパイル時に `-language-version 2.1` / `-api-version 2.1` を渡します
+`compiler > version` の場合、kolt は 2.4.0 の daemon / kotlinc を使いつつ
+コンパイル時に `-language-version 2.3` / `-api-version 2.3` を渡します
 （`major.minor` のみ — kotlinc は patch 付きの値を拒否します）。
 `compiler < version` はパース時にエラーとなります。`version` のみを指定した
 場合は従来どおりの挙動です。
