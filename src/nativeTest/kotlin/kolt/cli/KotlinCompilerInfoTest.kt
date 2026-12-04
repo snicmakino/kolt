@@ -90,6 +90,20 @@ class KotlinCompilerInfoTest {
   }
 
   @Test
+  fun nativeCompiler23KeepsItsOwnDaemonBaseline() {
+    val paths = KoltPaths("fixture")
+    val config =
+      testConfig().let {
+        it.copy(kotlin = KotlinSection("2.3.20"), build = it.build.copy(target = "linuxX64"))
+      }
+    val info =
+      kotlinInfoFor(config, paths, paths.home, verbose = true, host = "linuxX64", exists = { true })
+    assertEquals("daemon", info.mode)
+    assertEquals("2.3.0", info.daemonBaseline)
+    assertNull(info.subprocessFallbackReason)
+  }
+
+  @Test
   fun unsupportedCpuFeaturesSilentlySelectTheJvmForProvisioningAndInfo() {
     val paths = KoltPaths("fixture")
     val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
