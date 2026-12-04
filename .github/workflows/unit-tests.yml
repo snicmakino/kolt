@@ -72,7 +72,7 @@ jobs:
       # compiles as part of the main klib that tests depend on.
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -120,6 +120,9 @@ jobs:
 
       - name: Check macos-relevant.sh
         run: test/macos_relevant_test.sh
+
+      - name: Check apt-update.sh
+        run: test/apt_update_test.sh
 
       # scripts/ktest.sh folds the GTest output, names failed and unfinished
       # tests outside the fold, and kills a run that hangs (#578).
@@ -272,7 +275,7 @@ jobs:
 
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -670,7 +673,7 @@ jobs:
 
       - name: Install Linux bootstrap build dependencies
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test job (#580).

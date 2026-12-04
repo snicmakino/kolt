@@ -67,7 +67,7 @@ jobs:
       # libcurl headers are required by the libcurl cinterop binding.
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -193,7 +193,7 @@ jobs:
       - name: Install libcurl dev headers
         run: |
           set -euo pipefail
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers

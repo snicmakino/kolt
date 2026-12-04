@@ -145,7 +145,7 @@ jobs:
 
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -204,7 +204,7 @@ jobs:
             "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${codename}-updates main restricted universe multiverse" \
             "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${codename}-security main restricted universe multiverse" \
             | sudo tee /etc/apt/sources.list.d/arm64-ports.list >/dev/null
-          sudo apt-get update
+          scripts/apt-update.sh
           # The :amd64 -dev packages are already installed (the x64 dist was assembled
           # above). Their :arm64 counterparts ship arch-independent files such as
           # /usr/bin/curl-config that are not co-installable across architectures, so
