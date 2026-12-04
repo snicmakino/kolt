@@ -20,7 +20,7 @@ import platform.posix.open
 import platform.posix.strerror
 import platform.posix.usleep
 
-class LockHandle internal constructor(private val fd: Int, private val path: String) :
+class LockHandle internal constructor(internal val fd: Int, private val path: String) :
   AutoCloseable {
   private var closed = false
 
@@ -57,7 +57,7 @@ object ProjectLock {
   ): Result<LockHandle, LockError> {
     val path = "$buildDir/$LOCK_FILE_NAME"
     val mode = (S_IRUSR or S_IWUSR or S_IRGRP or S_IROTH).toUInt()
-    val fd = open(path, O_CREAT or O_RDWR, mode)
+    val fd = open(path, O_CREAT or O_RDWR or NO_INHERIT_OPEN_FLAG, mode)
     if (fd < 0) {
       val e = errno
       return Err(LockError.IoError(e, strerrorMessage(e)))
