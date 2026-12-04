@@ -6,6 +6,34 @@ import kotlin.test.assertEquals
 class SubcommandHelpTest {
 
   @Test
+  fun publishHelpPrintsUsageBeforePublishing() {
+    assertEquals("usage: kolt publish", subcommandUsage(listOf("publish", "--help")))
+  }
+
+  @Test
+  fun cleanHelpPrintsUsageBeforeDeletingArtifacts() {
+    assertEquals("usage: kolt clean", subcommandUsage(listOf("clean", "--help")))
+  }
+
+  @Test
+  fun remainingCommandsThatIgnoredHelpPrintUsageBeforeTheirActions() {
+    val cases =
+      listOf(
+        listOf("fetch", "--help") to "usage: kolt fetch",
+        listOf("update", "-h") to "usage: kolt update",
+        listOf("tree", "--help") to "usage: kolt tree",
+        listOf("toolchain", "install", "--help") to "usage: kolt toolchain install",
+        listOf("toolchain", "list", "-h") to "usage: kolt toolchain list",
+        listOf("daemon", "stop", "--help") to "usage: kolt daemon stop [--all]",
+        listOf("daemon", "reap", "-h") to "usage: kolt daemon reap",
+        listOf("fmt", "--help") to "usage: kolt fmt [--check]",
+      )
+    for ((args, usage) in cases) {
+      assertEquals(usage, subcommandUsage(args))
+    }
+  }
+
+  @Test
   fun testRunnerHelpAfterSeparatorDoesNotPrintKoltHelp() {
     val args = parseKoltArgs(listOf("test", "--", "--help")).filteredArgs
 
