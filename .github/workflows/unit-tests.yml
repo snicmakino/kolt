@@ -10,7 +10,8 @@ name: Unit tests
 # trail HEAD by at least one published release. If a build fails because
 # the pinned tag is broken, roll back to the previous working tag in the
 # env below (one-line PR). The tag must be reachable via `gh release
-# download` and ship `kolt-<version>-linux-x64.tar.gz`.
+# download` and ship `kolt-<version>-linux-x64.tar.gz` and
+# `kolt-<version>-windows-x64.tar.gz` (the Windows self-host job).
 #
 # arm64 bootstrap policy: KOLT_ARM64_BOOTSTRAP_TAG is a repository variable
 # (Settings → Variables). Set it to the first kolt release that ships a
@@ -72,11 +73,11 @@ jobs:
       # compiles as part of the main klib that tests depend on.
       - name: Install libcurl dev headers
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # Every job that resolves a different dependency set has its own key: an
       # exact hit is never re-saved, so a shared key leaves whichever job did
@@ -121,8 +122,11 @@ jobs:
       - name: Check macos-relevant.sh
         run: test/macos_relevant_test.sh
 
-      - name: Check apt-update.sh
-        run: test/apt_update_test.sh
+      - name: Check apt-get.sh
+        run: test/apt_get_test.sh
+
+      - name: Check rerun-no-runner.sh
+        run: test/rerun_no_runner_test.sh
 
       # scripts/ktest.sh folds the GTest output, names failed and unfinished
       # tests outside the fold, and kills a run that hangs (#578).
@@ -275,11 +279,11 @@ jobs:
 
       - name: Install libcurl dev headers
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
       - name: Restore kolt toolchains, tools and Maven artifacts
@@ -623,22 +627,59 @@ jobs:
     name: mingwX64 cinterop
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      MINGW_PACKAGES: mingw-w64-x86_64-curl mingw-w64-x86_64-libarchive
     steps:
       - uses: actions/checkout@v4
 
+      # build/mingw64 is staged from whatever `update: true` installs today, so
+      # the key holds the package versions the mingw64 repository would serve
+      # now, resolved with the image's preinstalled pacman, plus every file and
+      # the Kotlin version the smoke test reads. A hit skips the smoke test:
+      # these inputs already passed it, and the cross-build and Windows
+      # self-host regenerate and link the same bindings on every run.
+      - name: Compute the build/mingw64 cache key
+        id: key
+        shell: pwsh
+        run: |
+          try {
+            $resolved = @(./scripts/resolve-mingw-packages.ps1 -Pacman 'C:/msys64/usr/bin/pacman.exe' `
+              -WorkDirectory $env:RUNNER_TEMP -Packages ($env:MINGW_PACKAGES -split ' '))
+          } catch {
+            Write-Output "::warning::Not using the build/mingw64 cache: $_"
+            exit 0
+          }
+          $resolved
+          $resolved | Set-Content -LiteralPath "$env:RUNNER_TEMP/mingw-packages.txt"
+          $kotlin = [regex]::Match((Get-Content -Raw kolt.toml), '(?m)^\[kotlin\]\r?\nversion = "([^"]+)"').Groups[1].Value
+          $bytes = [Text.Encoding]::UTF8.GetBytes((($resolved + "kotlin $kotlin") -join "`n"))
+          $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLower()
+          "packages=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Restore build/mingw64
+        id: cache
+        if: steps.key.outputs.packages != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: build/mingw64
+          key: mingw64-libraries-${{ steps.key.outputs.packages }}-${{ hashFiles('scripts/stage-mingw-imports.ps1', 'scripts/check-mingw-cinterop.ps1', 'scripts/setup-windows-konanc.ps1', 'scripts/resolve-mingw-packages.ps1', 'src/nativeInterop/cinterop/**', 'test/fixtures/mingw-cinterop/**') }}
+
       - uses: actions/setup-java@v4
+        if: steps.cache.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: '25'
 
       - uses: msys2/setup-msys2@v2
         id: msys2
+        if: steps.cache.outputs.cache-hit != 'true'
         with:
           msystem: MINGW64
           update: true
-          install: mingw-w64-x86_64-curl mingw-w64-x86_64-libarchive
+          install: ${{ env.MINGW_PACKAGES }}
 
       - name: Generate Windows bindings and run the link smoke test
+        if: steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         env:
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
@@ -647,11 +688,37 @@ jobs:
           $mingw = Join-Path $env:MSYS2_LOCATION 'mingw64'
           & ./scripts/check-mingw-cinterop.ps1 -KonanHome $konan -MingwPrefix $mingw
 
+      # The repository can publish between the key and the install; saving
+      # newer packages under the older versions' key would misdescribe them.
+      - name: Check the installed packages match the cache key
+        id: installed
+        if: steps.key.outputs.packages != '' && steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $expected = Get-Content -LiteralPath "$env:RUNNER_TEMP/mingw-packages.txt"
+          $installed = & "$env:MSYS2_LOCATION/usr/bin/pacman.exe" -Q @($expected | ForEach-Object { ($_ -split ' ')[0] }) | Sort-Object
+          if ($LASTEXITCODE -eq 0 -and ($installed -join "`n") -ceq ($expected -join "`n")) {
+            'match=true' >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Output "::warning::Installed MSYS2 packages differ from the cache key; not saving build/mingw64"
+            $installed
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: mingw64-libraries
           path: build/mingw64
           if-no-files-found: error
+
+      # Only pushes to main save (#593).
+      - name: Save build/mingw64
+        if: success() && github.event_name == 'push' && steps.installed.outputs.match == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/mingw64
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   mingwX64-cross-build:
     name: mingwX64 cross-build
@@ -673,8 +740,8 @@ jobs:
 
       - name: Install Linux bootstrap build dependencies
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test job (#580).
       - name: Restore kolt toolchains, tools and Maven artifacts
@@ -820,9 +887,11 @@ jobs:
         shell: pwsh
         run: ./test/windows_deadline_test.ps1
 
+  # Builds HEAD with the bootstrap release's Windows kolt.exe instead of
+  # waiting for the cross-build's client: this job is the run's critical path.
   mingwX64-self-host:
-    name: Windows self-host and JVM tests
-    needs: [mingwX64-cinterop, mingwX64-cross-build]
+    name: Windows self-host
+    needs: mingwX64-cinterop
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -833,15 +902,29 @@ jobs:
           name: mingw64-libraries
           path: build/mingw64
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: mingw64-client
-          path: build/windows-client
+      - name: Download the bootstrap kolt for Windows
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $directory = Join-Path $env:RUNNER_TEMP 'kolt-bootstrap'
+          gh release download $env:KOLT_BOOTSTRAP_TAG --repo snicmakino/kolt `
+            --pattern 'kolt-*-windows-x64.tar.gz*' --dir $directory
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = (Get-ChildItem -LiteralPath $directory -File -Filter 'kolt-*-windows-x64.tar.gz').FullName
+          if ((Get-Content -LiteralPath "$archive.sha256" -Raw) -notmatch '\A\s*([0-9a-fA-F]{64})(?:\s|\z)' -or
+              (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $Matches[1]) {
+            throw "SHA-256 verification failed for $archive"
+          }
+          & tar.exe -xzf $archive -C $directory --strip-components=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$directory/bin/kolt.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Self-host and test with a fresh Windows toolchain cache
         shell: pwsh
         run: |
-          & ./scripts/check-windows-self-host.ps1 -ClientDirectory build/windows-client `
+          & ./scripts/check-windows-self-host.ps1 -BootstrapDirectory (Join-Path $env:RUNNER_TEMP 'kolt-bootstrap') `
             -RuntimeDllDirectory build/mingw64/bin -WorkDirectory (Join-Path $env:RUNNER_TEMP 'w')
 
       # upload-artifact skips the hidden ~/.kolt, and globbing into it with
@@ -864,6 +947,52 @@ jobs:
         if: always()
         with:
           name: windows-self-host-logs
+          path: |
+            ${{ runner.temp }}/w/*.log
+            ${{ runner.temp }}/w/daemon-logs/
+            ${{ runner.temp }}/w/diagnostics/
+
+  mingwX64-jvm-daemon:
+    name: Windows JVM daemon tests
+    needs: [mingwX64-cinterop, mingwX64-cross-build]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mingw64-libraries
+          path: build/mingw64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mingw64-client
+          path: build/windows-client
+
+      - name: Build and test a JVM fixture with a fresh Windows toolchain cache
+        shell: pwsh
+        run: |
+          & ./scripts/check-windows-self-host.ps1 -ClientDirectory build/windows-client `
+            -RuntimeDllDirectory build/mingw64/bin -WorkDirectory (Join-Path $env:RUNNER_TEMP 'w')
+
+      - name: Collect kolt daemon logs
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'w/k/.kolt/daemon'
+          if (-not (Test-Path -LiteralPath $root)) { exit 0 }
+          $root = (Resolve-Path -LiteralPath $root).Path
+          foreach ($log in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.log') {
+            $target = Join-Path (Join-Path $env:RUNNER_TEMP 'w/daemon-logs') $log.FullName.Substring($root.Length)
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $log.FullName -Destination $target
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-jvm-daemon-logs
           path: |
             ${{ runner.temp }}/w/*.log
             ${{ runner.temp }}/w/daemon-logs/

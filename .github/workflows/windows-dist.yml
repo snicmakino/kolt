@@ -48,8 +48,8 @@ jobs:
           path: build/mingw64
       - name: Install Linux cross-build dependencies
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
       # Maven Central rate-limits per IP and hosted runners share egress, so
       # a cold resolve on every run invites a 429. `~/.kolt/daemon` is left
       # out on purpose: restoring daemon IC state without the matching

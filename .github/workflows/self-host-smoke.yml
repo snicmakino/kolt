@@ -67,11 +67,11 @@ jobs:
       # libcurl headers are required by the libcurl cinterop binding.
       - name: Install libcurl dev headers
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # Every job that resolves a different dependency set has its own key: an
       # exact hit is never re-saved, so a shared key leaves whichever job did
@@ -141,7 +141,7 @@ jobs:
           echo "$version"
           echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'
 
-      # Upload the HEAD-built kexe so the self-host-post job exercises
+      # Upload the HEAD-built kexe so the self-host-* jobs below exercise
       # current HEAD (not the bootstrap tag) against the 3-daemon build +
       # assemble-dist + install.sh chain.
       - name: Upload kolt kexe artifact
@@ -168,13 +168,18 @@ jobs:
             ~/.kolt/tools
           key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
 
-  # Companion job — exercises the full self-host path end to end on top of the
-  # kolt.kexe that the `self-host` job just uploaded: 3 × `kolt build` + the
-  # assemble-dist stitcher + a tarball install + a fixture smoke build via the
-  # installed `bin/kolt`. A failure in any step fails the job (and therefore
-  # the workflow) by GHA default + `set -euo pipefail` in each shell block.
-  self-host-post:
-    name: Self-host post-migration path
+  # The kolt.kexe that `self-host` built from HEAD drives three parallel jobs:
+  # Native builds, the JVM daemon test, and the dist chain (assemble-dist,
+  # tarball guards, install.sh, a fixture build with the installed kolt). Steps
+  # that share build/ outputs, daemon state or an installed kolt stay in one
+  # job.
+  #
+  # The three jobs restore one cache entry, and only self-host-native saves it:
+  # an exact hit is never re-saved, so whichever job saved first would leave
+  # the others downloading their difference on every run (#580). Before saving,
+  # self-host-native fetches what the other two resolve and it does not.
+  self-host-native:
+    name: Self-host native builds
     needs: self-host
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -193,14 +198,15 @@ jobs:
       - name: Install libcurl dev headers
         run: |
           set -euo pipefail
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
-      # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580). No
-      # bootstrap tag: this job runs the kolt.kexe built from HEAD.
+      # One entry serves all three self-host-* jobs; see the note above
+      # self-host-native, the only job that saves it. No bootstrap tag: these
+      # jobs run the kolt.kexe built from HEAD.
       - name: Restore kolt toolchains, tools and Maven artifacts
         id: kolt-cache
         uses: actions/cache/restore@v4
@@ -232,6 +238,156 @@ jobs:
         run: |
           set -euo pipefail
           "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build
+
+      - name: kolt build at kolt-native-compiler-daemon
+        run: |
+          set -euo pipefail
+          cd kolt-native-compiler-daemon
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build
+
+      # #430 regression guard: a Kotlin/Native variant can publish multiple
+      # `.klib` files (platform klib + cinterop sub-klibs). Pre-#430, the
+      # resolver fetched only the first file and dropped the cinterop
+      # sub-klib; konanc then emitted stubs that failed at runtime with
+      # `IrLinkageError`. The fixture under spike/native-ktor-cinterop-smoke
+      # depends on io.ktor:ktor-utils:3.4.3, whose linuxX64 variant ships
+      # a `cinterop-threadUtils` sub-klib alongside the main klib. The
+      # io.ktor:ktor-io transitive adds a second sub-klib pair (mutex).
+      #
+      # `~/.kolt/cache/io/ktor` is wiped first so a stale pre-#430 single-
+      # klib cache from prior CI runs (the toolchain cache restores all of
+      # ~/.kolt) cannot mask a regression. `~/.kolt/daemon` is wiped so the
+      # daemon spawn path runs cold. The daemon canary uses positive +
+      # negative grep per memory's daemon canary pattern; the cinterop
+      # file-exists check is the actual #430 assertion.
+      - name: Ktor cinterop sub-klib smoke (#430)
+        env:
+          KOLT_NATIVE_DAEMON_JAR: ${{ github.workspace }}/kolt-native-compiler-daemon/build/debug/kolt-native-compiler-daemon.jar
+        run: |
+          set -euo pipefail
+          rm -rf "$HOME/.kolt/cache/io/ktor"
+          rm -rf "$HOME/.kolt/daemon"
+          cd spike/native-ktor-cinterop-smoke
+          rm -rf build
+          status=0
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr || status=$?
+          echo "--- kolt-run.stderr ---"
+          cat kolt-run.stderr
+          echo "--- end stderr ---"
+          if [ "$status" -ne 0 ]; then
+            echo "kolt run exited with $status" >&2
+            exit "$status"
+          fi
+          CINTEROP="$HOME/.kolt/cache/io/ktor/ktor-utils-linuxx64/3.4.3/ktor-utils-linuxx64-3.4.3-cinterop-threadUtils.klib"
+          if [ ! -f "$CINTEROP" ]; then
+            echo "#430 regression: cinterop sub-klib was not fetched to $CINTEROP" >&2
+            exit 1
+          fi
+          if ! grep -q 'starting native compiler daemon' kolt-run.stderr; then
+            echo "Canary failed: native daemon spawn path not reached" >&2
+            exit 1
+          fi
+          if grep -q 'falling back to subprocess' kolt-run.stderr; then
+            echo "Canary failed: native daemon fell back to subprocess" >&2
+            exit 1
+          fi
+          echo "#430 smoke OK: cinterop sub-klib fetched, daemon engaged"
+
+      # Runs only when this job is about to save a new entry. The fixture is
+      # built through the JVM daemon, which fetches its Kotlin 2.3.20 BTA
+      # impl the way the installed kolt in self-host-dist does, and once
+      # without it, which fetches the 2.3.20 compiler. `kolt update` fetches
+      # the `[classpaths.*]` bundles, which `kolt build` skips (see the #376
+      # guard). kolt has no command that fetches the JUnit console launcher
+      # alone, so the JVM daemon tests run here too, the same way as in
+      # self-host-jvm-daemon.
+      - name: Fetch the other self-host jobs' dependencies before saving
+        if: github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        env:
+          KOLT_DAEMON_JAR: ${{ github.workspace }}/kolt-jvm-compiler-daemon/build/debug/kolt-jvm-compiler-daemon.jar
+        run: |
+          set -euo pipefail
+          KOLT="$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe"
+          (cd kolt-jvm-compiler-daemon && env -u KOLT_DAEMON_JAR "$KOLT" build)
+          (
+            cd spike/daemon-self-host-smoke
+            "$KOLT" build 2> kolt-build.stderr || { cat kolt-build.stderr >&2; exit 1; }
+            cat kolt-build.stderr >&2
+            if grep -q 'falling back to subprocess' kolt-build.stderr; then
+              echo "warm-up: fixture build did not go through the daemon" >&2
+              exit 1
+            fi
+            rm -rf build
+            env -u KOLT_DAEMON_JAR "$KOLT" build
+          )
+          cd kolt-jvm-compiler-daemon
+          "$KOLT" update
+          "$KOLT" test
+
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
+
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
+  self-host-jvm-daemon:
+    name: Self-host JVM daemon test
+    needs: self-host
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # No apt install: this job compiles no cinterop binding, and the
+      # runner image already ships the libcurl / libarchive runtime libraries
+      # kolt.kexe loads (Prepare kolt.kexe fails fast if it does not).
+
+      # One entry serves all three self-host-* jobs; see the note above
+      # self-host-native, the only job that saves it. No bootstrap tag: these
+      # jobs run the kolt.kexe built from HEAD.
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-self-host-post-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
+          restore-keys: |
+            kolt-self-host-post-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
+
+      - name: Download kolt.kexe artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: kolt-kexe
+          path: ./bootstrap-kexe
+
+      - name: Prepare kolt.kexe
+        run: |
+          set -euo pipefail
+          chmod +x ./bootstrap-kexe/kolt.kexe
+          ./bootstrap-kexe/kolt.kexe --version
 
       - name: kolt build at kolt-jvm-compiler-daemon
         run: |
@@ -286,59 +442,65 @@ jobs:
           fi
           echo "#376 smoke OK: test compile went via the daemon, build/classes/ intact"
 
-      - name: kolt build at kolt-native-compiler-daemon
-        run: |
-          set -euo pipefail
-          cd kolt-native-compiler-daemon
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build
+      - name: Report what the kolt cache did not provide
+        if: always()
+        run: scripts/kolt-home-delta.sh report
 
-      # #430 regression guard: a Kotlin/Native variant can publish multiple
-      # `.klib` files (platform klib + cinterop sub-klibs). Pre-#430, the
-      # resolver fetched only the first file and dropped the cinterop
-      # sub-klib; konanc then emitted stubs that failed at runtime with
-      # `IrLinkageError`. The fixture under spike/native-ktor-cinterop-smoke
-      # depends on io.ktor:ktor-utils:3.4.3, whose linuxX64 variant ships
-      # a `cinterop-threadUtils` sub-klib alongside the main klib. The
-      # io.ktor:ktor-io transitive adds a second sub-klib pair (mutex).
-      #
-      # `~/.kolt/cache/io/ktor` is wiped first so a stale pre-#430 single-
-      # klib cache from prior CI runs (the toolchain cache restores all of
-      # ~/.kolt) cannot mask a regression. `~/.kolt/daemon` is wiped for the
-      # same reason as the JVM canary step above. The daemon canary uses
-      # positive + negative grep per memory's daemon canary pattern; the
-      # cinterop file-exists check is the actual #430 assertion.
-      - name: Ktor cinterop sub-klib smoke (#430)
-        env:
-          KOLT_NATIVE_DAEMON_JAR: ${{ github.workspace }}/kolt-native-compiler-daemon/build/debug/kolt-native-compiler-daemon.jar
+  self-host-dist:
+    name: Self-host dist and install
+    needs: self-host
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # libcurl headers are required by the libcurl cinterop binding; kolt.kexe
+      # links against the runner's libcurl at load time.
+      - name: Install libcurl dev headers
         run: |
           set -euo pipefail
-          rm -rf "$HOME/.kolt/cache/io/ktor"
-          rm -rf "$HOME/.kolt/daemon"
-          cd spike/native-ktor-cinterop-smoke
-          rm -rf build
-          status=0
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr || status=$?
-          echo "--- kolt-run.stderr ---"
-          cat kolt-run.stderr
-          echo "--- end stderr ---"
-          if [ "$status" -ne 0 ]; then
-            echo "kolt run exited with $status" >&2
-            exit "$status"
-          fi
-          CINTEROP="$HOME/.kolt/cache/io/ktor/ktor-utils-linuxx64/3.4.3/ktor-utils-linuxx64-3.4.3-cinterop-threadUtils.klib"
-          if [ ! -f "$CINTEROP" ]; then
-            echo "#430 regression: cinterop sub-klib was not fetched to $CINTEROP" >&2
-            exit 1
-          fi
-          if ! grep -q 'starting native compiler daemon' kolt-run.stderr; then
-            echo "Canary failed: native daemon spawn path not reached" >&2
-            exit 1
-          fi
-          if grep -q 'falling back to subprocess' kolt-run.stderr; then
-            echo "Canary failed: native daemon fell back to subprocess" >&2
-            exit 1
-          fi
-          echo "#430 smoke OK: cinterop sub-klib fetched, daemon engaged"
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
+
+      - name: Install libarchive dev headers
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
+
+      # One entry serves all three self-host-* jobs; see the note above
+      # self-host-native, the only job that saves it. No bootstrap tag: these
+      # jobs run the kolt.kexe built from HEAD.
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: kolt-self-host-post-${{ hashFiles('**/kolt.toml', '**/kolt.lock', 'src/nativeMain/kotlin/kolt/build/daemon/BootstrapJdk.kt', 'src/nativeMain/kotlin/kolt/tool/ToolManager.kt', 'src/nativeMain/kotlin/kolt/publish/DokkaToolchain.kt') }}
+          restore-keys: |
+            kolt-self-host-post-
+
+      - name: Snapshot restored kolt cache
+        run: scripts/kolt-home-delta.sh snapshot
+
+      - name: Download kolt.kexe artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: kolt-kexe
+          path: ./bootstrap-kexe
+
+      - name: Prepare kolt.kexe
+        run: |
+          set -euo pipefail
+          chmod +x ./bootstrap-kexe/kolt.kexe
+          ./bootstrap-kexe/kolt.kexe --version
 
       - name: Assemble tarball
         run: |
@@ -665,7 +827,7 @@ jobs:
       #
       # `~/.kolt/daemon/` is wiped first so the smoke always exercises the
       # cold spawn-and-bind path: `~/.kolt` is restored from the toolchain
-      # cache (line ~128) and any stale daemon state files there could let
+      # cache and any stale daemon state files there could let
       # the spawn rail short-circuit before the bind path that #287 broke.
       - name: Smoke-build fixture with installed kolt
         run: |
@@ -708,15 +870,3 @@ jobs:
       - name: Report what the kolt cache did not provide
         if: always()
         run: scripts/kolt-home-delta.sh report
-
-      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
-      # that PR's re-runs and evicts main's entries from the 10 GB budget.
-      - name: Save kolt cache
-        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.kolt/cache
-            ~/.kolt/toolchains
-            ~/.kolt/tools
-          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
