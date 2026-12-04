@@ -83,4 +83,26 @@ class JvmCompilerProvisionTest {
       assertEquals(if (available) 0 else 1, warnings.size)
     }
   }
+
+  @Test
+  fun anIneligibleHostUsesTheJvmWithoutImageProvisioningOrWarnings() {
+    var imageRequests = 0
+    val warnings = mutableListOf<String>()
+    val result =
+      ensureJvmCompilerBin(
+        KotlinSection("2.5.0"),
+        paths,
+        requireJvmLibraries = false,
+        host = "macosArm64",
+        provisionImage = { _, _ ->
+          imageRequests++
+          Ok("image")
+        },
+        provisionJvm = { _, _ -> Ok("jvm") },
+        warningSink = warnings::add,
+      )
+    assertEquals("jvm", result.get())
+    assertEquals(0, imageRequests)
+    assertTrue(warnings.isEmpty())
+  }
 }

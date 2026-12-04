@@ -449,9 +449,14 @@ jobs:
           rm -rf "$HOME/.kolt/daemon"
           cd kolt-jvm-compiler-daemon
           "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" update
-          compiler_version=$(awk '/^\[kotlin\]$/ { getline; gsub(/"/, "", $3); print $3 }' kolt.toml)
+          compiler_version=$(python3 -c 'import tomllib; k = tomllib.load(open("kolt.toml", "rb"))["kotlin"]; print(k.get("compiler", k["version"]))')
+          image_compiler="$HOME/.kolt/toolchains/kotlinc-native-image/$compiler_version/bin/kotlinc-native-image.sh"
+          if [ ! -x "$image_compiler" ]; then
+            echo "Native image diagnostics parity compiler is missing or not executable" >&2
+            exit 1
+          fi
           "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" test \
-            -Dkolt.ic.nativeImageCompiler="$HOME/.kolt/toolchains/kotlinc-native-image/$compiler_version/bin/kotlinc-native-image.sh" \
+            -Dkolt.ic.nativeImageCompiler="$image_compiler" \
             2> kolt-test.stderr
           echo "--- kolt-test.stderr ---"
           cat kolt-test.stderr || true

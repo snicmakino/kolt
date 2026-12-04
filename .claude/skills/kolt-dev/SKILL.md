@@ -66,6 +66,8 @@ BTA integration lives outside the daemon's own package tree (it's loaded via a s
 | `nativedaemon.protocol` | Wire types and frame codec. Same 4-byte length + JSON framing as the JVM daemon; distinct `Message` sealed interface. |
 | `nativedaemon.compiler` | `NativeCompiler` interface + `ReflectiveK2NativeCompiler` — loads `kotlin-native-compiler-embeddable.jar` via `URLClassLoader(arrayOf(url), null)` (bootstrap parent, ADR 0024 §2) and invokes `K2Native.exec(PrintStream, String[])` reflectively. The instance is held for the daemon's lifetime. |
 
+For JVM subprocess compilation, linuxX64 with compiler >= 2.5.0 and verified plugins selects the native image. Static host, version, or plugin ineligibility selects the JVM launcher silently; only eligible-image provisioning failure emits a selection warning through the shared warning writer. Main and test compilation share one selection per invocation. `--no-daemon` silences the separate below-floor daemon warning (ADR 0016 §5, ADR 0022 §1).
+
 ## Error Handling Policy
 
 **Exception throwing is prohibited.** Use kotlin-result `Result<V, E>` for error representation.

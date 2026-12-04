@@ -6,7 +6,7 @@ import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.config.KotlinSection
-import kolt.infra.eprintln
+import kolt.infra.output.eprintWarning
 
 internal fun ensureJvmCompilerBin(
   kotlin: KotlinSection,
@@ -17,24 +17,23 @@ internal fun ensureJvmCompilerBin(
     ensureKotlincImageBin(version, p)
   },
   provisionJvm: (String, KoltPaths) -> Result<String, ToolchainError> = ::ensureKotlincBin,
-  warningSink: (String) -> Unit = ::eprintln,
+  warningSink: (String) -> Unit = { eprintWarning(it) },
 ): Result<String, ToolchainError> {
   val version = kotlin.effectiveCompiler
   val reason = nativeImageFallbackReason(host, version, kotlin.plugins.filterValues { it }.keys)
   if (reason != null) {
-    warningSink("warning: subprocess compiler uses JVM launcher: $reason")
     return provisionJvm(version, paths)
   }
   val image =
     provisionImage(version, paths).getOrElse {
       val message = it.message.replace('\n', ' ').replace('\r', ' ')
-      warningSink("warning: subprocess compiler uses JVM launcher: $message")
+      warningSink("subprocess compiler uses JVM launcher: $message")
       return provisionJvm(version, paths)
     }
   if (requireJvmLibraries) {
     provisionJvm(version, paths).getError()?.let {
       val message = it.message.replace('\n', ' ').replace('\r', ' ')
-      warningSink("warning: could not provision daemon compiler libraries: $message")
+      warningSink("could not provision daemon compiler libraries: $message")
     }
   }
   return Ok(image)

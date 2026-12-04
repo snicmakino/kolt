@@ -7,6 +7,8 @@ date: 2026-04-14
 
 ## Summary
 
+- Use the compiler native image for eligible linuxX64 subprocess compiles; static ineligibility is silent and provisioning failure warns before using the JVM launcher. (§5)
+
 - Ship `kolt-compiler-daemon`, a sidecar JVM that loads `kotlin-compiler-embeddable` via `URLClassLoader` and holds `K2JVMCompiler` for its lifetime. Compiler jars are passed on the CLI (`--compiler-jars`), not linked into the daemon's own classpath. (§1)
 - Reuse the same `URLClassLoader` and `K2JVMCompiler` instance across every compile. Fresh-classloader-per-compile (scenario B) measured 2857 ms warm average — 2.6× over the 1000 ms budget — and is rejected. (§2)
 - Transport is a Unix domain socket at `~/.kolt/daemon/<projectHash>/daemon.sock`. Frame format: big-endian u32 length prefix + UTF-8 JSON body; `classDiscriminator = "type"`; max body 64 MiB. One connection at a time (Phase A contract). (§3)
@@ -93,7 +95,7 @@ Client action: exit 0 → spawn fresh daemon next build; exit 64 → kolt bug, f
 The daemon is the default backend from PR3 of #14. `kolt build` wires `FallbackCompilerBackend(DaemonCompilerBackend, SubprocessCompilerBackend)`. `BackendUnavailable` (missing JDK, unwritable daemon dir, stale socket, connect refused) and `InternalMisuse` (kolt bug) trigger fallback. `CompilationFailed` (user code errors) does not — the daemon's verdict is the build's verdict.
 
 On linuxX64 with Kotlin 2.5.0 or later and only verified plugins (serialization, allopen, noarg), the shared subprocess selection uses the GraalVM compiler image for fallback, `--no-daemon`, test compiles, and `kolt check` (#566).
-Unsupported hosts, versions, or plugins, and image provisioning failures select the managed JVM launcher with a reason; image compilation errors are not retried, and the image backend stays inside `DaemonIcInvalidatingBackend`.
+Unsupported hosts, versions, or plugins select the managed JVM launcher silently; only failure to provision an eligible image emits a selection warning explaining the JVM fallback (Decision 2026-12-04, review round 1 of #648). Selection is shared by main and test compilation within one invocation. Image compilation errors are not retried, and the image backend stays inside `DaemonIcInvalidatingBackend`.
 
 On Windows the subprocess backend starts the bundled Kotlin preloader directly with the managed Java executable.
 

@@ -10,7 +10,9 @@ parser.add_argument("--kolt", required=True, type=Path)
 parser.add_argument("--strace", default="strace")
 args = parser.parse_args()
 kolt = args.kolt.resolve()
-version = tomllib.loads(Path("kolt.toml").read_text())["kotlin"]["version"]
+kotlin = tomllib.loads(Path("kolt.toml").read_text())["kotlin"]
+version = kotlin["version"]
+compiler = kotlin.get("compiler", version)
 
 with tempfile.TemporaryDirectory(prefix="kolt-image-smoke-") as directory:
     root = Path(directory)
@@ -19,6 +21,7 @@ with tempfile.TemporaryDirectory(prefix="kolt-image-smoke-") as directory:
 version = "0.0.1"
 [kotlin]
 version = "{version}"
+compiler = "{compiler}"
 [kotlin.plugins]
 serialization = true
 [build]

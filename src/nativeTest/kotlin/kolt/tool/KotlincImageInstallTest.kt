@@ -8,6 +8,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
 import kolt.infra.DownloadError
 import kolt.infra.ExtractError
+import kolt.infra.RemoveFailed
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.listSubdirectories
@@ -123,5 +124,50 @@ class KotlincImageInstallTest {
         assertTrue(expected in message, message)
       }
     }
+  }
+
+  @Test
+  fun aNewInstallationReportsProgressBeforeBlockingIoAndAReusedImageIsQuiet() {
+    val events = mutableListOf<String>()
+    val fixture = deps()
+    val io =
+      KotlincImageInstallDeps(
+        download = { url, destination, headers ->
+          events.add("download")
+          fixture.download(url, destination, headers)
+        },
+        extract = { archive, destination ->
+          events.add("extract")
+          fixture.extract(archive, destination)
+        },
+      )
+    assertTrue(ensureKotlincImageBin("2.5.0", paths, io, progressSink = events::add).isOk)
+    assertEquals("downloading native image 2.5.0...", events.first())
+    assertTrue(
+      events.indexOf("extracting native image 2.5.0...") in 0 until events.indexOf("extract")
+    )
+    assertEquals(
+      "installed native image 2.5.0 at ${paths.kotlincImagePath("2.5.0")}",
+      events.last(),
+    )
+    events.clear()
+    assertTrue(ensureKotlincImageBin("2.5.0", paths, io, progressSink = events::add).isOk)
+    assertTrue(events.isEmpty())
+  }
+
+  @Test
+  fun cleanupFailureWarnsWithoutDiscardingAnInstalledCompiler() {
+    val warnings = mutableListOf<String>()
+    val fixture = deps()
+    val io =
+      KotlincImageInstallDeps(
+        download = fixture.download,
+        extract = fixture.extract,
+        remove = { Err(RemoveFailed(it)) },
+      )
+    val result = ensureKotlincImageBin("2.5.0", paths, io, warningSink = warnings::add)
+    assertEquals(paths.kotlincImageBin("2.5.0"), result.get())
+    assertEquals(1, warnings.size)
+    assertTrue("could not remove temp directory" in warnings.single())
   }
 }

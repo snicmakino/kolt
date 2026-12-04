@@ -24,6 +24,9 @@ import kolt.infra.output.eprintError
 import kolt.infra.readFileAsString
 import kolt.infra.readSelfExe
 import kolt.resolve.compareVersions
+import kolt.tool.completeKotlincImage
+import kolt.tool.detectHostTarget
+import kolt.tool.nativeImageFallbackReason
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -45,7 +48,7 @@ internal data class HomeBreakdown(
 internal data class KotlinInfo(
   val version: String,
   val mode: String,
-  val path: String,
+  val path: String?,
   val requestedVersion: String? = null,
   val daemonBaseline: String? = null,
   val subprocessFallbackReason: String? = null,
@@ -115,7 +118,9 @@ private fun formatInfoDefault(snap: InfoSnapshot): String =
         }
       appendLine(labeled("kolt home", homeValue))
 
-      snap.kotlin?.let { appendLine(labeled("kotlin", "${it.version} (${it.mode}, ${it.path})")) }
+      snap.kotlin?.let {
+        appendLine(labeled("kotlin", "${it.version} (${it.mode}, ${it.path ?: "(not installed)"})"))
+      }
       snap.jdk?.let { appendLine(labeled("jdk", "${it.version} (${it.path})")) }
       appendLine(labeled("host", snap.host))
 
@@ -171,7 +176,7 @@ private fun formatInfoVerbose(snap: InfoSnapshot): String =
         appendLine(labeled("kotlin", "${k.version} (${k.mode})", VERBOSE_LABEL_WIDTH))
         k.requestedVersion?.let { appendLine(subLabeled("requested", it)) }
         appendLine(subLabeled("resolved", k.version))
-        appendLine(subLabeled("compiler", k.path))
+        appendLine(subLabeled("compiler", k.path ?: "(not installed)"))
         k.daemonBaseline?.let { appendLine(subLabeled("daemon base", it)) }
         k.subprocessFallbackReason?.let { appendLine(subLabeled("fallback", it)) }
       }
@@ -255,6 +260,49 @@ internal fun doInfo(args: List<String>): Result<Unit, Int> {
   return if (snap.parseError != null) Err(EXIT_CONFIG_ERROR) else Ok(Unit)
 }
 
+internal fun kotlinInfoFor(
+  config: KoltConfig,
+  paths: KoltPaths?,
+  home: String,
+  verbose: Boolean,
+  host: String? = detectHostTarget(),
+  exists: (String) -> Boolean = ::fileExists,
+): KotlinInfo {
+  val version = config.kotlin.effectiveCompiler
+  val onDaemon = compareVersions(version, KOTLIN_VERSION_FLOOR) >= 0
+  val daemonMode = if (onDaemon) "daemon" else "subprocess [<$KOTLIN_VERSION_FLOOR]"
+  val jvm = config.build.target == "jvm"
+  val reason =
+    nativeImageFallbackReason(host, version, config.kotlin.plugins.filterValues { it }.keys)
+  val image = jvm && reason == null
+  val compiler = if (image) "native image" else "JVM launcher"
+  val rawPath =
+    paths?.let { p ->
+      if (image)
+        p.kotlincImageBin(version).takeIf {
+          completeKotlincImage(p.kotlincImagePath(version), exists)
+        }
+      else p.kotlincBin(version).takeIf(exists)
+    }
+  return KotlinInfo(
+    version = version,
+    mode = if (jvm) "$daemonMode; subprocess: $compiler" else daemonMode,
+    path = rawPath?.let { abbreviateHomePath(it, home) },
+    requestedVersion = if (verbose) config.kotlin.version else null,
+    daemonBaseline = if (verbose) KOTLIN_VERSION_FLOOR else null,
+    subprocessFallbackReason =
+      if (!verbose) null
+      else
+        when {
+          !onDaemon -> "compiler $version is below daemon baseline $KOTLIN_VERSION_FLOOR"
+          image && rawPath == null ->
+            "native image will be provisioned on compilation; provisioning failure uses the JVM launcher"
+          jvm -> reason
+          else -> null
+        },
+  )
+}
+
 @OptIn(ExperimentalForeignApi::class)
 private fun gatherInfo(verbose: Boolean): InfoSnapshot {
   val koltPath = readSelfExe().getOrElse { null }
@@ -271,24 +319,7 @@ private fun gatherInfo(verbose: Boolean): InfoSnapshot {
   val project = (load as? ProjectLoad.Loaded)?.config
   val parseError = (load as? ProjectLoad.ParseFailed)?.message
 
-  val kotlinInfo =
-    project?.let { config ->
-      val version = config.kotlin.effectiveCompiler
-      val onDaemon = compareVersions(version, KOTLIN_VERSION_FLOOR) >= 0
-      val mode = if (onDaemon) "daemon" else "subprocess [<$KOTLIN_VERSION_FLOOR]"
-      val rawPath = paths?.kotlincBin(version) ?: ""
-      KotlinInfo(
-        version = version,
-        mode = mode,
-        path = abbreviateHomePath(rawPath, home),
-        requestedVersion = if (verbose) config.kotlin.version else null,
-        daemonBaseline = if (verbose) KOTLIN_VERSION_FLOOR else null,
-        subprocessFallbackReason =
-          if (verbose && !onDaemon) {
-            "compiler $version is below daemon baseline $KOTLIN_VERSION_FLOOR"
-          } else null,
-      )
-    }
+  val kotlinInfo = project?.let { kotlinInfoFor(it, paths, home, verbose) }
 
   // JDK only surfaces for JVM builds. Native targets don't invoke `java`,
   // so reporting a "system" JDK there would mislead users — the field has
@@ -418,7 +449,7 @@ private data class InfoKotlinJson(
   val requestedVersion: String,
   val resolvedVersion: String,
   val mode: String,
-  val compilerPath: String,
+  val compilerPath: String? = null,
   val daemonBaseline: String,
   val subprocessFallbackReason: String? = null,
 )

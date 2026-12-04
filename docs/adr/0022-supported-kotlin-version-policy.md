@@ -7,6 +7,8 @@ date: 2026-04-18
 
 ## Summary
 
+- **Native-image subprocess compiler:** linuxX64 and compiler >= 2.5.0 with verified plugins; ineligibility silently selects the JVM launcher, while eligible-image provisioning failure warns. (§1)
+
 - **Soft floor: Kotlin 2.3.0.** 2.3+ is first-class (daemon path); `< 2.3` routes to the subprocess fallback with a single warning per cache-miss build. Not a hard reject. (§1, §2)
 - **Forward policy: event-driven at each language release.** On each new `x.y.0` stable, re-run `spike/bta-compat-138/`. GREEN extends the supported range; RED holds and defers to the next release. No pre-commitment to future Kotlin versions. (§3)
 - **Backward policy: event-driven at Kotlin 2.6.0 stable** (projected ~summer 2027). Apply a `(subprocess still functional × observed < 2.3 user base)` matrix to decide soft-floor continuation vs. migration to a hard floor. (§4, §5)
@@ -62,7 +64,7 @@ Below 2.3.0, kolt does not refuse to run. `config.kotlin.version < 2.3.0` routes
 Hard-rejecting 2.2.x would cut off users trying kolt against existing projects before they discover whether it works; permissive silence would leave users guessing why their build behaves differently from the documented one. A single warning on the unsupported path threads the needle.
 
 The native-image subprocess compiler is eligible only on linuxX64 for compiler versions >= 2.5.0, with serialization, allopen, noarg, or no plugins; all other combinations retain the managed JVM launcher (#566).
-This is independent of daemon eligibility, and image download, checksum, or extraction failure falls back to the JVM launcher without failing compilation merely because the image is unavailable.
+This is independent of daemon eligibility. Static host, version, or plugin ineligibility is silent; only failure to provision an eligible image emits a selection warning before falling back to the JVM launcher, without failing compilation merely because the image is unavailable (Decision 2026-12-04, review round 1 of #648).
 
 ### §2 Warning frequency: cache-miss only
 

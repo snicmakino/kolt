@@ -83,7 +83,19 @@ internal data class BuildResult(
   val javaHome: String? = null,
   val testClasspath: String? = null,
   val bundleClasspaths: Map<String, String> = emptyMap(),
+  val jvmCompilerBin: String? = null,
 )
+
+internal fun ensureTestCompilerBin(
+  built: BuildResult,
+  paths: KoltPaths,
+  useDaemon: Boolean,
+  provision: (KotlinSection, KoltPaths, Boolean) -> Result<String, ToolchainError> =
+    { kotlin, p, daemon ->
+      ensureJvmCompilerBin(kotlin, p, requireJvmLibraries = daemon)
+    },
+): Result<String, ToolchainError> =
+  built.jvmCompilerBin?.let { Ok(it) } ?: provision(built.config.kotlin, paths, useDaemon)
 
 // Pure JVM-test argv builder: resolves declared `[test.sys_props]` against
 // `projectRoot` and `bundleClasspaths`, then produces the `java ...`
@@ -727,6 +739,7 @@ private fun doBuildInner(
       javaHome = managedJdkBins.home,
       testClasspath = testClasspath,
       bundleClasspaths = resolutionOutcome.bundleClasspaths,
+      jvmCompilerBin = managedKotlincBin,
     )
   )
 }
@@ -1313,7 +1326,7 @@ private fun doTestInner(
       return Err(EXIT_TEST_ERROR)
     }
   val managedKotlincBin =
-    ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = useDaemon).getOrElse {
+    ensureTestCompilerBin(buildResult, paths, useDaemon).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_TEST_ERROR)
     }

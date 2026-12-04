@@ -3,16 +3,21 @@ package kolt.tool
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
+import kolt.infra.fileExists
+import kolt.infra.output.eprintWarning
 
 internal fun ensureKotlincImageBin(
   version: String,
   paths: KoltPaths,
   deps: KotlincImageInstallDeps = KotlincImageInstallDeps(),
+  progressSink: (String) -> Unit = ::println,
+  warningSink: (String) -> Unit = { eprintWarning(it) },
 ): Result<String, ToolchainError> {
   val binary = paths.kotlincImageBin(version)
-  if (completeKotlincImage(paths.kotlincImagePath(version), deps)) return Ok(binary)
+  if (completeKotlincImage(paths.kotlincImagePath(version), deps.exists)) return Ok(binary)
   deps.mkdir("${paths.toolchainsDir}/kotlinc-native-image").getOrElse {
     return Err(ToolchainError("could not create native image toolchain directory"))
   }
@@ -25,6 +30,7 @@ internal fun ensureKotlincImageBin(
       "https://github.com/JetBrains/kotlin/releases/download/v$version/" +
         "kotlin-compiler-graalvm-native-image-linux-x86_64-$version.tar.gz"
     val archive = "$workspace/archive.tar.gz"
+    progressSink("downloading native image $version...")
     deps.download(url, archive, null).getOrElse {
       return Err(ToolchainError(formatDownloadError("native image", version, archive, it)))
     }
@@ -55,6 +61,7 @@ internal fun ensureKotlincImageBin(
     deps.mkdir(extract).getOrElse {
       return Err(ToolchainError("could not create native image extraction directory"))
     }
+    progressSink("extracting native image $version...")
     deps.extract(archive, extract).getOrElse {
       return Err(ToolchainError("could not extract native image: ${it.message}"))
     }
@@ -65,7 +72,7 @@ internal fun ensureKotlincImageBin(
     val top =
       directories.singleOrNull()
         ?: return Err(ToolchainError("expected one native image archive directory"))
-    if (!completeKotlincImage("$extract/$top", deps)) {
+    if (!completeKotlincImage("$extract/$top", deps.exists)) {
       return Err(
         ToolchainError("native image archive is missing its launcher, binary, or libraries")
       )
@@ -73,17 +80,23 @@ internal fun ensureKotlincImageBin(
     if (deps.move("$extract/$top", paths.kotlincImagePath(version)) != 0) {
       return Err(ToolchainError("could not publish native image installation"))
     }
+    progressSink("installed native image $version at ${paths.kotlincImagePath(version)}")
     return Ok(binary)
   } finally {
-    deps.remove(workspace)
+    deps.remove(workspace).getError()?.let {
+      warningSink("could not remove temp directory ${it.path}")
+    }
   }
 }
 
-private fun completeKotlincImage(directory: String, deps: KotlincImageInstallDeps): Boolean =
+internal fun completeKotlincImage(
+  directory: String,
+  exists: (String) -> Boolean = ::fileExists,
+): Boolean =
   listOf(
       "bin/kotlinc-native-image.sh",
       "bin/kotlinc-native-image",
       "lib/compiler.jar",
       "lib/kotlin-stdlib.jar",
     )
-    .all { deps.exists("$directory/$it") }
+    .all { exists("$directory/$it") }

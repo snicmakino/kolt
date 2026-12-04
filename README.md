@@ -382,9 +382,10 @@ The JVM launcher lives in `kotlinc/<version>/`, and the optional GraalVM compile
 
 On Linux x64 with Kotlin 2.5.0 or later, subprocess compilation uses the image when the enabled plugins are serialization, allopen, noarg, or none.
 This applies to daemon fallback, `--no-daemon` builds, test compilation, and `kolt check`; the warm daemon is unchanged.
-Other hosts, versions, or plugin sets use the JVM launcher, with one line explaining why.
-Image download, checksum, or extraction failure also selects the JVM launcher; a compilation error from the image is returned directly and is not retried on the JVM.
+Other hosts, versions, or plugin sets use the JVM launcher silently.
+Only failure to provision an eligible image emits a selection warning, explaining why the JVM launcher is used instead; a compilation error from the image is returned directly and is not retried on the JVM.
 The image still needs a JDK, and builds that attempt the daemon also provision the JVM compiler distribution for its compiler libraries.
+`kolt info` identifies the JVM subprocess compiler without downloading it. Missing or incomplete installations are shown as `(not installed)`, and JSON omits `compilerPath` until it is installed; an eligible missing image will be provisioned on the next compile, with JVM fallback if provisioning fails.
 
 ### Not yet supported
 
@@ -397,7 +398,7 @@ Planned post-1.0:
 
 kolt supports Kotlin **2.3.0 through 2.5.x** as a first-class daemon target. Any `kolt.toml` with `[kotlin] version` in that range uses the warm compiler daemon, including `[kotlin.plugins]` projects. Kotlin 2.5.0 ships bundled so the first build pays no download; other versions are fetched from Maven Central on first use and cached under `~/.kolt/cache/`.
 
-Below 2.3.0 is a soft floor: `kolt build` still works via subprocess compile and prints a one-line warning per affected build. Pass `--no-daemon` to bypass the daemon regardless of Kotlin version; subprocess selection can still explain why it uses the JVM launcher.
+Below 2.3.0 is a soft floor: `kolt build` still works via subprocess compile and prints a one-line warning per affected build. Pass `--no-daemon` to silence this daemon warning; it bypasses the daemon regardless of Kotlin version.
 
 Support for future Kotlin language releases (2.6.0, …) is re-evaluated at each release rather than promised ahead of time. See [ADR 0022](docs/adr/0022-supported-kotlin-version-policy.md) for the policy.
 

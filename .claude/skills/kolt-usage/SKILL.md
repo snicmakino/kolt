@@ -372,7 +372,9 @@ kolt toolchain list      # List installed toolchains
 kolt toolchain remove kotlinc-native-image 2.5.0
 ```
 
-Toolchains are installed automatically under `~/.kolt/toolchains/`; kolt does not select a compiler from PATH. The JVM launcher lives in `kotlinc/<version>/`, and the GraalVM compiler image has a separate `kotlinc-native-image/<version>/` listing and removal entry. On linuxX64 with compiler versions 2.5.0 or later and only serialization, allopen, noarg, or no plugins, subprocess compilation uses the image. Other configurations and image provisioning failures use the managed JVM launcher. Image compilation errors are not retried on the JVM. Image-only compilation needs a JDK but skips the JVM compiler distribution; daemon-enabled builds also provision its compiler libraries.
+Toolchains are installed automatically under `~/.kolt/toolchains/`; kolt does not select a compiler from PATH. The JVM launcher lives in `kotlinc/<version>/`, and the GraalVM compiler image has a separate `kotlinc-native-image/<version>/` listing and removal entry. On linuxX64 with compiler versions 2.5.0 or later and only serialization, allopen, noarg, or no plugins, subprocess compilation uses the image. Other configurations silently use the managed JVM launcher. Only failure to provision an eligible image emits a selection warning explaining the JVM fallback. Main and test compilation share that selection within one invocation. Image compilation errors are not retried on the JVM. Image-only compilation needs a JDK but skips the JVM compiler distribution; daemon-enabled builds also provision its compiler libraries.
+
+`kolt info` identifies the JVM subprocess compiler without downloading it. Missing or incomplete installations are shown as `(not installed)` and JSON omits `compilerPath`; a missing eligible image will be provisioned on compilation, with JVM fallback on failure.
 
 ### CI cache
 
@@ -394,7 +396,7 @@ The `restore-keys` fallback lets a `kolt.toml` edit reuse the previous cache as 
 
 ## Kotlin Version Support
 
-kolt supports **Kotlin 2.3.0 and above** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.5.0 is the bundled default (no fetch on first build); other versions get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.3.0 is a soft floor — `kolt build` falls back to subprocess with a one-line warning, or silence it with `--no-daemon`. Forward support (2.4.x+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
+kolt supports **Kotlin 2.3.0 and above** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.5.0 is the bundled default (no fetch on first build); other versions get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.3.0 is a soft floor — `kolt build` falls back to subprocess with a one-line warning, or silence this daemon warning with `--no-daemon`. Forward support (2.4.x+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
 
 ### Pinning `[kotlin] compiler` independently of `version`
 
