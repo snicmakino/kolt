@@ -11,6 +11,8 @@ import libcurl.CURLINFO_RESPONSE_CODE
 import libcurl.CURLOPT_CONNECTTIMEOUT
 import libcurl.CURLOPT_FOLLOWLOCATION
 import libcurl.CURLOPT_HTTPHEADER
+import libcurl.CURLOPT_LOW_SPEED_LIMIT
+import libcurl.CURLOPT_LOW_SPEED_TIME
 import libcurl.CURLOPT_MAXREDIRS
 import libcurl.CURLOPT_TIMEOUT
 import libcurl.CURLOPT_UNRESTRICTED_AUTH
@@ -59,6 +61,12 @@ internal val TRANSIENT_HTTP_STATUSES = setOf(429, 502, 503, 504)
 
 private val DOWNLOAD_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L)
 
+// A transfer below LOW_SPEED_LIMIT_BYTES_PER_SECOND for this long is a stall
+// (#602). It then fails as a NetworkError, which falls through to the next
+// repository, instead of holding the build until CURLOPT_TIMEOUT.
+private const val LOW_SPEED_WINDOW_SECONDS = 30L
+private const val LOW_SPEED_LIMIT_BYTES_PER_SECOND = 1_024L
+
 internal fun <T> retryTransientDownload(
   delaysMs: List<Long> = DOWNLOAD_RETRY_DELAYS_MS,
   sleep: (Long) -> Unit,
@@ -81,6 +89,7 @@ fun downloadFile(
   url: String,
   destPath: String,
   headers: Map<String, String>? = null,
+  lowSpeedWindowSeconds: Long = LOW_SPEED_WINDOW_SECONDS,
 ): Result<Unit, DownloadError> =
   retryTransientDownload(
     sleep = { ms -> usleep((ms * 1000L).toUInt()) },
@@ -88,7 +97,7 @@ fun downloadFile(
       eprintWarning("HTTP ${error.statusCode} from ${error.url}, retrying in ${delayMs / 1000}s")
     },
   ) {
-    downloadFileOnce(url, destPath, headers)
+    downloadFileOnce(url, destPath, headers, lowSpeedWindowSeconds)
   }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -96,6 +105,7 @@ private fun downloadFileOnce(
   url: String,
   destPath: String,
   headers: Map<String, String>?,
+  lowSpeedWindowSeconds: Long,
 ): Result<Unit, DownloadError> {
   val parentDir = parentDirOf(destPath)
   if (parentDir != null) {
@@ -156,6 +166,8 @@ private fun downloadFileOnce(
     curl_easy_setopt(curl, CURLOPT_UNRESTRICTED_AUTH, 0L)
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L)
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 300L)
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, LOW_SPEED_LIMIT_BYTES_PER_SECOND)
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, lowSpeedWindowSeconds)
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, staticCFunction(::curlWriteCallback))
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp)
     if (headerList != null) {
