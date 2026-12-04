@@ -108,6 +108,9 @@ jobs:
       - name: Check ktest.sh
         run: test/ktest_test.sh
 
+      - name: Check macos-relevant.sh
+        run: test/macos_relevant_test.sh
+
       # scripts/ktest.sh folds the GTest output, names failed and unfinished
       # tests outside the fold, and kills a run that hangs (#578).
       - name: Run kolt test
@@ -359,11 +362,44 @@ jobs:
             ~/.kolt/tools
           key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
 
+  # Hosted macOS runners are often unavailable (#577), so a PR whose changes
+  # cannot reach the macOS build does not ask for one (#612). Pushes to main
+  # always run it.
+  macos-relevance:
+    name: macOS relevance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Decide from the changed files
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo run=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' > changed-files.txt
+          run=$(scripts/macos-relevant.sh < changed-files.txt)
+          echo "macOS job runs: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   macosArm64-test:
     name: macosArm64Test
+    needs: macos-relevance
     # Requires a macos-arm64 bootstrap tarball. Set the KOLT_MACOS_BOOTSTRAP_TAG
     # repo variable (Settings → Variables) after the first macos release ships.
-    if: vars.KOLT_MACOS_BOOTSTRAP_TAG != ''
+    if: vars.KOLT_MACOS_BOOTSTRAP_TAG != '' && needs.macos-relevance.outputs.run == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
     env:
