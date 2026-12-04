@@ -30,7 +30,7 @@ class KotlincTextParityTest {
       compiler().compile(request(root)).getError() ?: fail("expected a compile error, got success")
 
     assertTrue(err is IcError.CompilationFailed, "expected CompilationFailed, got $err")
-    assertEquals(expected, err.messages.joinToString("\n"))
+    assertEquals(expected, normalized(err.messages.joinToString("\n")))
   }
 
   @Test
@@ -42,7 +42,7 @@ class KotlincTextParityTest {
     val response =
       compiler().compile(request(root)).getOrElse { fail("expected success, got Err($it)") }
 
-    assertEquals(expected, response.messages.joinToString("\n"))
+    assertEquals(expected, normalized(response.messages.joinToString("\n")))
   }
 
   private fun project(vararg files: Pair<String, String>): Path {
@@ -90,15 +90,22 @@ class KotlincTextParityTest {
         "-d",
         root.resolve("kotlinc-out").toString(),
       ) + sources(root).map { it.toString() }
+    val stderrFile = root.resolve("kotlinc.stderr")
     val process =
       ProcessBuilder(command)
         .directory(root.toFile())
         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+        .redirectError(stderrFile.toFile())
         .start()
-    val stderr = process.errorStream.bufferedReader().readText()
-    assertTrue(process.waitFor(120, TimeUnit.SECONDS), "kotlinc did not finish")
-    return stderr.trimEnd('\n')
+    if (!process.waitFor(120, TimeUnit.SECONDS)) {
+      process.destroyForcibly()
+      fail("kotlinc did not finish within 120 s")
+    }
+    return normalized(Files.readString(stderrFile))
   }
+
+  // kotlinc ends lines with the platform separator; the comparison is per line.
+  private fun normalized(text: String): String = text.replace("\r\n", "\n").trimEnd('\n')
 
   private fun systemClasspath(key: String): List<Path> {
     val raw =

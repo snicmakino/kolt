@@ -87,12 +87,11 @@ class DaemonDiagnosticsParityIT {
       getcwd(buf, PATH_MAX.toULong())?.toKString()
     } ?: error("DaemonDiagnosticsParityIT: getcwd() failed")
     val candidates =
-      listOf(
-        "$cwd/build/debug/linuxX64/kolt.kexe",
-        "$cwd/build/release/linuxX64/kolt.kexe",
-        "$cwd/build/debug/kolt.kexe",
-        "$cwd/build/release/kolt.kexe",
-      )
+      listOf("debug", "release").flatMap { profile ->
+        listOf("linuxX64", "linuxArm64", "macosArm64").map { target ->
+          "$cwd/build/$profile/$target/kolt.kexe"
+        }
+      }
     return candidates.firstOrNull { fileExists(it) }
       ?: error("DaemonDiagnosticsParityIT: kolt.kexe not built; looked under $candidates")
   }
