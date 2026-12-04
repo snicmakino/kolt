@@ -159,6 +159,8 @@ The supported daemon range retains incremental compilation, self-healing and cla
 
 ### Confirmation
 
+#623 pins the daemon boundary with `kotlin23ShortCircuitsBeforeExternalSetup` and `versionAtFloorIsAccepted`; `scripts/test-jvm-daemon-floor.sh` exercises Kotlin 2.3.20 subprocess compilation, output execution and warning suppression in CI.
+
 Per-version daemon spawn verified in #138 implementation PR. The native `DriftGuardsTest` (#268) enforces baseline coherence in CI. Forward re-evaluation trigger: file an issue when each Kotlin `x.y.0` stable ships.
 
 ## Alternatives considered
@@ -171,6 +173,8 @@ Per-version daemon spawn verified in #138 implementation PR. The native `DriftGu
 6. **Time-based sunset ("hard floor at 2027-07-01").** Rejected: a date-driven decision cannot account for Kotlin cadence changes, multiple RED forward spikes, or significant `< 2.3` usage at evaluation time. §4 and §6 keep the decision attached to the evidence.
 
 ## Related
+
+- #623 — raise the daemon floor to 2.4.0 for configuration-input tracking correctness
 
 - #135 — unified bug tracker (Bug 1: daemon silently uses bundled Kotlin; Bug 2: daemon IC state survives `kolt clean`, resolved in PR #137)
 - #136 — Bug 1 stop-gap, merged as PR #139 (`d1f96d0`)

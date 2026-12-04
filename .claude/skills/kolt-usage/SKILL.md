@@ -396,19 +396,19 @@ The `restore-keys` fallback lets a `kolt.toml` edit reuse the previous cache as 
 
 ## Kotlin Version Support
 
-kolt supports **Kotlin 2.3.0 and above** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.5.0 is the bundled default (no fetch on first build); other versions get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.3.0 is a soft floor — `kolt build` falls back to subprocess with a one-line warning, or silence this daemon warning with `--no-daemon`. Forward support (2.4.x+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
+kolt supports **effective Kotlin compilers from 2.4.0 through 2.5.x** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.5.0 is the bundled default (no fetch on first build); other versions get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.4.0 is a soft floor — `kolt build` falls back to subprocess with one warning per cache-miss compile unit (main and test may each warn), or silence this daemon warning with `--no-daemon`. Kotlin 2.3.x uses subprocess because its BTA impl can return stale output after an option change. Cache hits and explicit subprocess builds do not emit the floor warning. Forward support (2.6.0+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
 
 ### Pinning `[kotlin] compiler` independently of `version`
 
-To target an older language surface (e.g. 2.1) while still running on the
+To target an older language surface (e.g. 2.3) while still running on the
 daemon, split compiler and language: `version` stays the language/API version
 (also what the lockfile records), and `compiler` pins the kotlinc/daemon
 version — `compiler` defaults to `version` and must be `>= version`.
 
 ```toml
 [kotlin]
-version = "2.1.0"
-compiler = "2.3.20"
+version = "2.3.20"
+compiler = "2.4.0"
 ```
 
 When the two differ, kolt drives the `compiler` kotlinc and passes

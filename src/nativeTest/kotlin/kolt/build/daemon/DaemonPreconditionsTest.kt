@@ -138,10 +138,6 @@ class DaemonPreconditionsTest {
   // fallback rail handles it instead of surfacing as `bind() ENAMETOOLONG`.
   @Test
   fun socketPathAboveSunPathCapShortCircuits() {
-    // Synthesise a `$HOME` that, after the full
-    // `<home>/.kolt/daemon/<16hex>/<version>/daemon-noplugins.sock`
-    // build-up, exceeds 108 bytes. The tail for `2.3.20` is 59 bytes; so any
-    // `$HOME` of 50+ chars reliably overflows.
     val longHome = "/home/" + "x".repeat(96)
     val longPaths = KoltPaths(home = longHome)
     val result =
@@ -172,8 +168,6 @@ class DaemonPreconditionsTest {
 
   @Test
   fun socketPathInsideSunPathCapPasses() {
-    // `/home/makino` + typical 16-hex hash + `2.3.20` + `daemon-noplugins.sock`
-    // ≈ 71 bytes; well under the 108-byte cap.
     val result =
       resolveDaemonPreconditions(
         paths = paths,
