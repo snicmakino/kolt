@@ -68,7 +68,7 @@ jobs:
       - name: Install libcurl dev headers
         run: |
           scripts/apt-get.sh update
-          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev strace
 
       - name: Install libarchive dev headers
         run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
@@ -140,6 +140,9 @@ jobs:
           version=$(./build/debug/linuxX64/kolt.kexe --version)
           echo "$version"
           echo "$version" | grep -Eq '^kolt [0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'
+
+      - name: Native image subprocess compiler with serialization (#566)
+        run: python3 scripts/check-native-image.py --kolt ./build/debug/linuxX64/kolt.kexe
 
       # Upload the HEAD-built kexe so the self-host-* jobs below exercise
       # current HEAD (not the bootstrap tag) against the 3-daemon build +
@@ -446,7 +449,10 @@ jobs:
           rm -rf "$HOME/.kolt/daemon"
           cd kolt-jvm-compiler-daemon
           "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" update
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" test 2> kolt-test.stderr
+          compiler_version=$(awk '/^\[kotlin\]$/ { getline; gsub(/"/, "", $3); print $3 }' kolt.toml)
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" test \
+            -Dkolt.ic.nativeImageCompiler="$HOME/.kolt/toolchains/kotlinc-native-image/$compiler_version/bin/kotlinc-native-image.sh" \
+            2> kolt-test.stderr
           echo "--- kolt-test.stderr ---"
           cat kolt-test.stderr || true
           echo "--- end stderr ---"

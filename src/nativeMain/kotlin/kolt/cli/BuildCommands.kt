@@ -401,7 +401,7 @@ private fun doCheckInner(useDaemon: Boolean, profile: Profile): Result<Unit, Int
       return Err(EXIT_BUILD_ERROR)
     }
   val managedKotlincBin =
-    ensureKotlincBin(config.kotlin.effectiveCompiler, paths).getOrElse {
+    ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = false).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_BUILD_ERROR)
     }
@@ -575,7 +575,7 @@ private fun doBuildInner(
   // below leaves cached=null for the next run (#50).
   if (fileExists(stateFile)) deleteFile(stateFile)
   val managedKotlincBin =
-    ensureKotlincBin(config.kotlin.effectiveCompiler, paths).getOrElse {
+    ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = useDaemon).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_BUILD_ERROR)
     }
@@ -1313,7 +1313,7 @@ private fun doTestInner(
       return Err(EXIT_TEST_ERROR)
     }
   val managedKotlincBin =
-    ensureKotlincBin(config.kotlin.effectiveCompiler, paths).getOrElse {
+    ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = useDaemon).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_TEST_ERROR)
     }

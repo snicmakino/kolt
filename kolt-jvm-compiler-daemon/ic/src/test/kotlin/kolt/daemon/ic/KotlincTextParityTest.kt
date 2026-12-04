@@ -75,14 +75,8 @@ class KotlincTextParityTest {
 
   private fun kotlincStderr(root: Path): String {
     val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
-    val command =
+    val arguments =
       listOf(
-        java,
-        "--enable-native-access=ALL-UNNAMED",
-        "--sun-misc-unsafe-memory-access=allow",
-        "-cp",
-        btaImplJars.joinToString(File.pathSeparator),
-        "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
         "-no-stdlib",
         "-no-reflect",
         "-cp",
@@ -90,9 +84,34 @@ class KotlincTextParityTest {
         "-d",
         root.resolve("kotlinc-out").toString(),
       ) + sources(root).map { it.toString() }
+    val jvm =
+      compilerOutput(
+        root,
+        listOf(
+          java,
+          "--enable-native-access=ALL-UNNAMED",
+          "--sun-misc-unsafe-memory-access=allow",
+          "-cp",
+          btaImplJars.joinToString(File.pathSeparator),
+          "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+        ) + arguments,
+      )
+    System.getProperty("kolt.ic.nativeImageCompiler")?.let { image ->
+      val native = compilerOutput(root, listOf(image) + arguments)
+      assertEquals(jvm.first, native.first, "image exit code differs from JVM launcher")
+      assertEquals(jvm.second, native.second, "image diagnostics differ from JVM launcher")
+    }
+    return jvm.second
+  }
+
+  private fun compilerOutput(root: Path, command: List<String>): Pair<Int, String> {
     val stderrFile = root.resolve("kotlinc.stderr")
     val process =
       ProcessBuilder(command)
+        .apply {
+          environment()["JAVA_HOME"] = System.getProperty("java.home")
+          environment()["NO_COLOR"] = "1"
+        }
         .directory(root.toFile())
         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
         .redirectError(stderrFile.toFile())
@@ -101,7 +120,7 @@ class KotlincTextParityTest {
       process.destroyForcibly()
       fail("kotlinc did not finish within 120 s")
     }
-    return normalized(Files.readString(stderrFile))
+    return process.exitValue() to normalized(Files.readString(stderrFile))
   }
 
   // kotlinc ends lines with the platform separator; the comparison is per line.

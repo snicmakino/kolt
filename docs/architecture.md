@@ -41,7 +41,7 @@ kolt is a Kotlin build tool distributed as a single Kotlin/Native binary. It rea
 | `nativedaemon/wire` | Frame codec and message types for the native daemon (`NativeCompile` / `NativeCompileResult`). Mirrors the JVM daemon protocol but with flat konanc arg lists instead of structured `Compile` fields. |
 | `resolve` | Transitive dependency resolution via POM/Gradle module metadata. Lockfile (v2, SHA-256 hashes). Plugin JAR fetching. |
 | `daemon` | JVM daemon wire codec and client-side framing (4-byte length + JSON). |
-| `tool` | Download and manage kotlinc, konanc, and JDK under `~/.kolt/toolchains/`. |
+| `tool` | Download and manage kotlinc, the JVM compiler image, konanc, and JDK under `~/.kolt/toolchains/`. |
 | `infra` | `fork`/`execvp` process execution, `spawnDetached` (double-fork for daemon), Unix socket client, inotify, SHA-256, HTTP downloads (libcurl cinterop). |
 
 ### Compiler daemon (`kolt-jvm-compiler-daemon/`)

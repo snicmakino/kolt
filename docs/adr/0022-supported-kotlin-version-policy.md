@@ -61,6 +61,9 @@ Below 2.3.0, kolt does not refuse to run. `config.kotlin.version < 2.3.0` routes
 
 Hard-rejecting 2.2.x would cut off users trying kolt against existing projects before they discover whether it works; permissive silence would leave users guessing why their build behaves differently from the documented one. A single warning on the unsupported path threads the needle.
 
+The native-image subprocess compiler is eligible only on linuxX64 for compiler versions >= 2.5.0, with serialization, allopen, noarg, or no plugins; all other combinations retain the managed JVM launcher (#566).
+This is independent of daemon eligibility, and image download, checksum, or extraction failure falls back to the JVM launcher without failing compilation merely because the image is unavailable.
+
 ### §2 Warning frequency: cache-miss only
 
 The `< 2.3.0` warning is emitted exactly when the native client would otherwise have dispatched to the daemon (not `--no-daemon`, not already subprocess) **and** `BuildCache` returned `Stale`. A user on `config.kotlin.version = "2.2.20"` who runs `kolt build` twice sees the warning once; the second build is a 0.00–0.01 s cache hit with silent exit.

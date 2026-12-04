@@ -117,8 +117,8 @@ informal decision that currently lives only in conversation.
   artifact layout per ADR 0025). Reorganisations require either a
   one-time migration on first run or a deprecation window; the
   proposing ADR picks which.
-- **Toolchain cache layout.** `~/.kolt/toolchains/{jdk|kotlinc|konanc}/<version>/`
-  is a v1-stable subset of the on-disk layout above: the three
+- **Toolchain cache layout.** `~/.kolt/toolchains/{jdk|kotlinc|kotlinc-native-image|konanc}/<version>/`
+  is a v1-stable subset of the on-disk layout above: the four
   per-tool subdirectories and their per-version slots will not move
   or rename across 1.x without a major. CI pipelines may cache the
   `~/.kolt/toolchains/` root on a key derived from `kolt.toml` plus

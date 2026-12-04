@@ -8,11 +8,12 @@ import kolt.config.*
 import kolt.infra.*
 import kolt.infra.output.eprintError
 import kolt.tool.checkKonancHost
+import kolt.tool.ensureJvmCompilerBin
 import kolt.tool.installJdkToolchain
 import kolt.tool.installKonancToolchain
 import kolt.tool.installKotlincToolchain
 
-private val KNOWN_TOOLCHAINS = listOf("kotlinc", "jdk", "konanc")
+private val KNOWN_TOOLCHAINS = listOf("kotlinc", "jdk", "konanc", "kotlinc-native-image")
 
 internal fun doToolchain(args: List<String>): Result<Unit, Int> {
   if (args.isEmpty()) {
@@ -55,7 +56,13 @@ private fun doToolchainInstall(): Result<Unit, Int> {
       return Err(EXIT_BUILD_ERROR)
     }
   }
-  installKotlincToolchain(config.kotlin.effectiveCompiler, paths).getOrElse {
+  val compiler =
+    if (config.build.target in NATIVE_TARGETS) {
+      installKotlincToolchain(config.kotlin.effectiveCompiler, paths)
+    } else {
+      ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = true)
+    }
+  compiler.getOrElse {
     eprintError("${it.message}")
     return Err(EXIT_BUILD_ERROR)
   }
@@ -83,7 +90,8 @@ private fun doToolchainList(): Result<Unit, Int> {
   val kotlincVersions = listInstalledVersions("${paths.toolchainsDir}/kotlinc")
   val jdkVersions = listInstalledVersions("${paths.toolchainsDir}/jdk")
   val konancVersions = listInstalledVersions("${paths.toolchainsDir}/konanc")
-  println(formatToolchainList(kotlincVersions, jdkVersions, konancVersions))
+  val imageVersions = listInstalledVersions("${paths.toolchainsDir}/kotlinc-native-image")
+  println(formatToolchainList(kotlincVersions, jdkVersions, konancVersions, imageVersions))
   return Ok(Unit)
 }
 
@@ -96,8 +104,14 @@ internal fun formatToolchainList(
   kotlincVersions: List<String>,
   jdkVersions: List<String>,
   konancVersions: List<String>,
+  imageVersions: List<String>,
 ): String {
-  if (kotlincVersions.isEmpty() && jdkVersions.isEmpty() && konancVersions.isEmpty()) {
+  if (
+    kotlincVersions.isEmpty() &&
+      jdkVersions.isEmpty() &&
+      konancVersions.isEmpty() &&
+      imageVersions.isEmpty()
+  ) {
     return "no toolchains installed"
   }
   val sections = mutableListOf<String>()
@@ -110,6 +124,12 @@ internal fun formatToolchainList(
   if (konancVersions.isNotEmpty()) {
     sections.add(
       "konanc (Kotlin/Native compiler):\n" + konancVersions.joinToString("\n") { "  $it" }
+    )
+  }
+  if (imageVersions.isNotEmpty()) {
+    sections.add(
+      "kotlinc-native-image (Kotlin JVM compiler image):\n" +
+        imageVersions.joinToString("\n") { "  $it" }
     )
   }
   return sections.joinToString("\n\n")
@@ -138,6 +158,7 @@ internal fun resolveToolchainPathForRemove(
   val dir =
     when (name) {
       "kotlinc" -> paths.kotlincPath(version)
+      "kotlinc-native-image" -> paths.kotlincImagePath(version)
       "jdk" -> paths.jdkPath(version)
       "konanc" -> paths.konancPath(version)
       else -> return null

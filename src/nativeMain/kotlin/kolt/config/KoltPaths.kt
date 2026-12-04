@@ -41,6 +41,11 @@ internal data class KoltPaths(val home: String) {
 
   fun kotlincBin(version: String): String = "${kotlincPath(version)}/bin/kotlinc"
 
+  fun kotlincImagePath(version: String): String = "$toolchainsDir/kotlinc-native-image/$version"
+
+  fun kotlincImageBin(version: String): String =
+    "${kotlincImagePath(version)}/bin/kotlinc-native-image.sh"
+
   fun jdkPath(version: String): String = "$toolchainsDir/jdk/$version"
 
   fun javaBin(version: String): String = "${jdkPath(version)}/bin/java$javaExecutableExtension"
