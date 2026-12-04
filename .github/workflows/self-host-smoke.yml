@@ -293,16 +293,23 @@ jobs:
           fi
           echo "#430 smoke OK: cinterop sub-klib fetched, daemon engaged"
 
-      # Runs only when this job is about to save a new entry. Uses `kolt
-      # update` because `kolt build` does not download `[classpaths.*]`
-      # bundles (see the #376 guard in self-host-jvm-daemon).
+      # Runs only when this job is about to save a new entry. The fixture
+      # build fetches its Kotlin 2.3.20 compiler. `kolt update` fetches the
+      # `[classpaths.*]` bundles, which `kolt build` skips (see the #376
+      # guard). kolt has no command that fetches the JUnit console launcher
+      # alone, so the JVM daemon tests run here too, the same way as in
+      # self-host-jvm-daemon.
       - name: Fetch the other self-host jobs' dependencies before saving
         if: github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        env:
+          KOLT_DAEMON_JAR: ${{ github.workspace }}/kolt-jvm-compiler-daemon/build/debug/kolt-jvm-compiler-daemon.jar
         run: |
           set -euo pipefail
-          for project in kolt-jvm-compiler-daemon spike/daemon-self-host-smoke; do
-            (cd "$project" && "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" update)
-          done
+          (cd spike/daemon-self-host-smoke && env -u KOLT_DAEMON_JAR "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build)
+          cd kolt-jvm-compiler-daemon
+          env -u KOLT_DAEMON_JAR "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" update
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" test
 
       - name: Report what the kolt cache did not provide
         if: always()
