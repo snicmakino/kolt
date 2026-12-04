@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Safety checks for the #565 harness; no compiler or daemon is launched."""
 
+import contextlib
+import io
+import json
+import tempfile
 import importlib.util
 from pathlib import Path
 from unittest.mock import patch
@@ -30,3 +34,32 @@ with patch.object(bench, 'processes', return_value={102: (1, own)}), patch.objec
     kill.assert_not_called()
 
 print('Process ownership, foreign-build detection, and path redaction checks passed')
+
+# Foreign work that ends before the final checkpoint must still invalidate a series.
+for series, retain, expected_rows in [('cold-daemon', False, 1),
+                                      ('cold-daemon', True, 2), ('noop', True, 2)]:
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / 'source-commit').write_text('fixture-commit\n')
+        out = work / 'result.json'
+        argv = ['run.py', series, '--rounds', '1', '--output', str(out)]
+        if retain:
+            argv.append('--record-under-load')
+        before = {'bosun_exit': 0, 'foreign_builds': {}, 'uptime': 'fixture'}
+        samples = [dict(wall_s=1.0, link_s=.5, exit=0, error=None, daemon_seen=True,
+                        foreign_builds={999: 'foreign compiler'}),
+                   *[dict(wall_s=1.0, link_s=.5, exit=0, error=None, daemon_seen=True,
+                          foreign_builds={}) for _ in range(6)]]
+        with (patch('sys.argv', argv), patch.object(bench, 'WORK', work),
+              patch.object(bench, 'checkpoint', return_value=before),
+              patch.object(bench, 'processes', return_value={}),
+              patch.object(bench.os, 'getloadavg', return_value=(0, 0, 0)),
+              patch.object(bench, 'measure', side_effect=samples),
+              patch.object(bench, 'stop_owned', return_value=True),
+              contextlib.redirect_stdout(io.StringIO())):
+            assert bench.main() == 2
+        result = json.loads(out.read_text())
+        assert not result['valid']
+        assert len(result['rows']) == expected_rows
+
+print('Discard and retain-under-load validity checks passed')

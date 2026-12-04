@@ -1,0 +1,110 @@
+{
+  "series": "cold-subprocess",
+  "before": {
+    "at": "2026-12-04T14:55:17+0900",
+    "uptime": "14:55:17 up 18 days, 15:30,  2 users,  load average: 1.17, 2.22, 2.31",
+    "bosun_active": "68   kgplanning/hogsys#118  implement  claude  running        2        a38941a8-e512-49b8-94df-3d89920cf802  -         -\n73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "rows": [
+    {
+      "wall_s": 71.739825,
+      "link_s": 46.437343,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 1,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 72.98847,
+      "link_s": 46.940044,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 1,
+      "variant": "small"
+    },
+    {
+      "wall_s": 71.32006,
+      "link_s": 46.989124,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 2,
+      "variant": "small"
+    },
+    {
+      "wall_s": 73.697049,
+      "link_s": 48.356955,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 2,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 71.229985,
+      "link_s": 45.289729,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 3,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 69.457474,
+      "link_s": 43.53913,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": false,
+      "round": 3,
+      "variant": "small"
+    }
+  ],
+  "valid": true,
+  "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+  "record_under_load": false,
+  "preflight_load": [
+    1.1689453125,
+    2.22265625,
+    2.30859375
+  ],
+  "after": {
+    "at": "2026-12-04T15:03:11+0900",
+    "uptime": "15:03:11 up 18 days, 15:37,  2 users,  load average: 2.50, 2.01, 2.13",
+    "bosun_active": "73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "summary": {
+    "baseline": {
+      "median": 71.739825,
+      "min": 71.229985,
+      "max": 73.697049,
+      "raw": [
+        71.739825,
+        73.697049,
+        71.229985
+      ]
+    },
+    "small": {
+      "median": 71.32006,
+      "min": 69.457474,
+      "max": 72.98847,
+      "raw": [
+        72.98847,
+        71.32006,
+        69.457474
+      ]
+    }
+  },
+  "owned_daemon_stopped": true
+}

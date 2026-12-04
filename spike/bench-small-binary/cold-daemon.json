@@ -1,0 +1,110 @@
+{
+  "series": "cold-daemon",
+  "before": {
+    "at": "2026-12-04T14:43:18+0900",
+    "uptime": "14:43:18 up 18 days, 15:19,  2 users,  load average: 1.03, 2.18, 2.00",
+    "bosun_active": "68   kgplanning/hogsys#118  implement  claude  running        2        a38941a8-e512-49b8-94df-3d89920cf802  -         -\n73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "rows": [
+    {
+      "wall_s": 78.235451,
+      "link_s": 44.797387,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 1,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 81.09326,
+      "link_s": 43.491752,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 1,
+      "variant": "small"
+    },
+    {
+      "wall_s": 73.97575,
+      "link_s": 41.760346,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 2,
+      "variant": "small"
+    },
+    {
+      "wall_s": 75.566907,
+      "link_s": 41.71452,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 2,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 75.26309,
+      "link_s": 41.838593,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 3,
+      "variant": "baseline"
+    },
+    {
+      "wall_s": 77.35986,
+      "link_s": 42.968409,
+      "exit": 0,
+      "error": null,
+      "foreign_builds": {},
+      "daemon_seen": true,
+      "round": 3,
+      "variant": "small"
+    }
+  ],
+  "valid": true,
+  "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+  "record_under_load": false,
+  "preflight_load": [
+    1.025390625,
+    2.18115234375,
+    1.9951171875
+  ],
+  "after": {
+    "at": "2026-12-04T14:51:45+0900",
+    "uptime": "14:51:45 up 18 days, 15:27,  2 users,  load average: 3.37, 3.37, 2.63",
+    "bosun_active": "68   kgplanning/hogsys#118  implement  claude  running        2        a38941a8-e512-49b8-94df-3d89920cf802  -         -\n73   snicmakino/kolt#565    implement  codex   running        2        01a23f6d-e6f1-75b3-abb9-7b4feb22e6be  -         -",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "summary": {
+    "baseline": {
+      "median": 75.566907,
+      "min": 75.26309,
+      "max": 78.235451,
+      "raw": [
+        78.235451,
+        75.566907,
+        75.26309
+      ]
+    },
+    "small": {
+      "median": 77.35986,
+      "min": 73.97575,
+      "max": 81.09326,
+      "raw": [
+        81.09326,
+        73.97575,
+        77.35986
+      ]
+    }
+  },
+  "owned_daemon_stopped": true
+}

@@ -158,18 +158,24 @@ def main():
     parser.add_argument('series', choices=['link-subprocess', 'link-daemon', 'cold-daemon', 'cold-subprocess', 'noop'])
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--reuse-noop-build', action='store_true',
+                        help='Require the existing Debug build to be up to date during all no-op priming calls')
+    parser.add_argument('--record-under-load', action='store_true',
+                        help='After waiting up to 15 minutes, retain all samples but mark load-affected series unreliable')
     args = parser.parse_args()
     if args.output.exists():
         print('Output already exists; use a new file')
         return 1
     before = checkpoint()
     result = {'series': args.series, 'before': before, 'rows': [], 'valid': False,
-              'source_commit': (WORK / 'source-commit').read_text().strip()}
+              'source_commit': (WORK / 'source-commit').read_text().strip(),
+              'record_under_load': args.record_under_load, 'reuse_noop_build': args.reuse_noop_build,
+              'preflight_load': list(os.getloadavg())}
     def save():
         args.output.write_text(json.dumps(result, indent=2) + '\n')
     save()
-    if (before['bosun_exit'] or before['foreign_builds'] or os.getloadavg()[0] > 2
-            or any(own_daemon(argv) for _, argv in processes().values())):
+    if (before['bosun_exit'] or any(own_daemon(argv) for _, argv in processes().values())
+            or (not args.record_under_load and (before['foreign_builds'] or os.getloadavg()[0] > 2))):
         result['stop_reason'] = 'Preflight: foreign build, existing fixture daemon, bosun failure, or load1 > 2'
         save()
         return 2
@@ -179,13 +185,21 @@ def main():
     binaries = {v: WORK / (f'driver-{v}.kexe' if is_link else f'{v}.kexe')
                 for v in ['baseline', 'small']}
     if noop:
+        result['priming'] = []
         for i in range(5):
             warm = measure(binaries['baseline' if i % 2 == 0 else 'small'], mode,
-                           False, i > 0, WORK / f'noop-warm-{i}.log')
-            if warm['error'] or warm['foreign_builds']:
+                           False, i > 0 or args.reuse_noop_build, WORK / f'noop-warm-{i}.log')
+            result['priming'].append(warm)
+            if warm['error'] or (warm['foreign_builds'] and not args.record_under_load):
                 result['warmup_failure'] = warm
                 save()
                 return 2
+    if noop:
+        if not stop_owned():
+            result['stop_reason'] = 'Owned daemon did not stop after no-op priming'
+            save()
+            return 2
+        result['after_priming'] = checkpoint()
     for r in range(1, args.rounds + 1):
         order = ['baseline', 'small'] if r % 2 else ['small', 'baseline']
         for variant in order:
@@ -199,15 +213,20 @@ def main():
                 shutil.copy2(artifact, WORK / f'{variant}.kexe')
             result['rows'].append(sample)
             save()
-            print(json.dumps(sample), flush=True)
-            if sample['error'] or sample['foreign_builds']:
+            print(json.dumps({k: v for k, v in sample.items() if k != 'foreign_builds'} |
+                             {'foreign_pids': list(sample['foreign_builds'])}), flush=True)
+            if sample['error'] or (sample['foreign_builds'] and not args.record_under_load):
                 result['stop_reason'] = 'Discard entire series: failed or contaminated sample'
                 result['after'] = checkpoint()
                 stop_owned()
                 save()
                 return 2
     result['after'] = checkpoint()
-    result['valid'] = not result['after']['foreign_builds']
+    result['valid'] = not (before['foreign_builds'] or result['preflight_load'][0] > 2
+                           or result['after']['foreign_builds']
+                           or any(row['foreign_builds'] for row in result['rows'])
+                           or any(row['foreign_builds'] for row in result.get('priming', []))
+                           or result.get('after_priming', {}).get('foreign_builds'))
     result['summary'] = {}
     for variant in binaries:
         rows = [r for r in result['rows'] if r['variant'] == variant]

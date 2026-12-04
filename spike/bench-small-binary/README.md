@@ -41,18 +41,24 @@ python3 -B spike/bench-small-binary/run.py link-subprocess --rounds 3 --output s
 python3 -B spike/bench-small-binary/run.py link-daemon --rounds 3 --output spike/bench-small-binary/link-daemon.json
 python3 -B spike/bench-small-binary/run.py cold-daemon --rounds 3 --output spike/bench-small-binary/cold-daemon.json
 python3 -B spike/bench-small-binary/run.py cold-subprocess --rounds 3 --output spike/bench-small-binary/cold-subprocess.json
-python3 -B spike/bench-small-binary/run.py noop --rounds 20 --output spike/bench-small-binary/noop.json
-python3 -B spike/bench-small-binary/probe-options.py
+python3 -B spike/bench-small-binary/run.py noop --reuse-noop-build --rounds 20 --output spike/bench-small-binary/noop.json
+python3 -B spike/bench-small-binary/probe-options.py --versions 2.5.0 2.3.0 2.1.0
 ```
 
 The harness records `uptime` and active `bosun ls` rows before and after each
 series. It refuses to start when a foreign build/test is found, bosun fails,
 a fixture daemon already exists, or the one-minute load exceeds 2.0.
 The load threshold is deliberately conservative for this 16-logical-CPU host;
-a high value left by preparation needs time to settle, not an override.
+a high value left by preparation needs time to settle.
+The resumed measurement request permits recording under persistent load after
+waiting up to 15 minutes. Use `--record-under-load` only for that authorized
+case: it retains contaminated samples rather than stopping the series, records
+preflight load explicitly, and leaves `valid: false` if load or foreign work
+affects the series. It never authorizes stopping foreign processes.
 During samples it checks Linux processes every 250 ms, plus checks outside
 each timed interval. Recognized foreign compilers, build tools and test
-runners invalidate the entire series. Very short foreign tasks can escape
+runners invalidate the entire series even when `--record-under-load` retains
+its samples for an explicitly qualified report. Very short foreign tasks can escape
 sampling; inspect the host independently as well. WSL cannot reveal all
 Windows-side CPU activity. Stop and discard suspect series.
 
@@ -76,8 +82,13 @@ Runtime samples execute each saved release binary as the build tool on the
 unchanged self-build fixture. Plain `kolt build` means Debug per ADR 0030.
 Cold means no local build artifacts, cinterop outputs, IC cache or live fixture
 daemon; dependency/toolchain and OS caches remain warm. No-op means preserved
-Debug output after five untimed priming invocations, followed by alternating
-samples that must explicitly report `is up to date`. The sample timer excludes
+Debug output after five untimed priming invocations. `--reuse-noop-build`
+requires all five to be actual cache hits using the preceding cold series output,
+so the timed series does not immediately follow a load-generating cold compile.
+Without that flag the first priming call performs a cold build. The owned compiler daemon
+is then stopped before alternating samples, so its background GC cannot compete
+with millisecond client timings. The no-op fast path never contacts a daemon.
+These samples that must explicitly report `is up to date`. The sample timer excludes
 process scans and log writes. The 250 ms monitor normally sleeps throughout
 a no-op sample; tiny timings still need enough samples and cautious interpretation.
 
@@ -88,7 +99,8 @@ inside the observed run-to-run spread as a performance gain or regression.
 Review binary sizes and hashes across all release samples before selecting the
 runtime subjects. Compiler option probes compile and execute a tiny program,
 with a no-flag control at both Kotlin 2.5.0 and the ADR 0022 floor, 2.3.0.
-They are compatibility checks, not timing measurements.
+The optional 2.1.0 probe adds evidence below the soft floor.
+These are compatibility checks, not timing measurements.
 
 ## Checks
 
