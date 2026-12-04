@@ -333,6 +333,8 @@ internal fun validateSubcommandArgs(args: List<String>): SubcommandArgError? {
     if (spec.acceptsTarget) {
       parseTargetFlag(beforeSeparator)
         .getOrElse {
+          // Target errors exit during dispatch (64), or help exits first; neither reaches an
+          // action.
           return null
         }
         .remainingArgs
