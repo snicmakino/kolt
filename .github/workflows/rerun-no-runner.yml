@@ -33,7 +33,9 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
           EVENT: ${{ github.event.workflow_run.event }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
         run: scripts/rerun-no-runner.sh

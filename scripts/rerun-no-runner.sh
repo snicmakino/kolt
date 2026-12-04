@@ -3,8 +3,8 @@
 # hosted runner ever picked them up (#625). Failures, timeouts and jobs
 # cancelled by a superseding push are left alone.
 #
-# Env: REPO, RUN_ID, RUN_ATTEMPT, EVENT, HEAD_BRANCH, WORKFLOW_ID (from the
-# workflow_run payload); MAX_ATTEMPTS (default 4, i.e. three automatic
+# Env: REPO, RUN_ID, RUN_ATTEMPT, WORKFLOW_NAME, WORKFLOW_ID, EVENT,
+# HEAD_BRANCH, HEAD_REPO (from the workflow_run payload); MAX_ATTEMPTS (default 4, i.e. three automatic
 # re-runs); GH (default gh).
 set -euo pipefail
 
@@ -16,11 +16,13 @@ if [ "$RUN_ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
   exit 0
 fi
 
-# A PR run shares its concurrency group with later pushes to the PR, so
-# re-running a superseded run would cancel the newer one.
-if [ "$EVENT" = pull_request ]; then
-  latest=$("$GH" api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?event=pull_request&branch=$HEAD_BRANCH&per_page=1" |
-    jq -r '.workflow_runs[0].id')
+# Re-running a run that shares its concurrency group with a newer run would
+# cancel the newer one. Unit tests gives each push its own group (#579);
+# PR runs and Release runs group by ref.
+if [ "$WORKFLOW_NAME" != "Unit tests" ] || [ "$EVENT" != push ]; then
+  latest=$("$GH" api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
+    -f event="$EVENT" -f branch="$HEAD_BRANCH" -F per_page=20 |
+    jq -r --arg repo "$HEAD_REPO" '[.workflow_runs[] | select(.head_repository.full_name == $repo)][0].id')
   if [ "$latest" != "$RUN_ID" ]; then
     echo "Run $RUN_ID is superseded by run $latest; not re-running."
     exit 0
