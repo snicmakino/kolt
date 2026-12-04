@@ -293,9 +293,11 @@ jobs:
           fi
           echo "#430 smoke OK: cinterop sub-klib fetched, daemon engaged"
 
-      # Runs only when this job is about to save a new entry. The fixture
-      # build fetches its Kotlin 2.3.20 compiler. `kolt update` fetches the
-      # `[classpaths.*]` bundles, which `kolt build` skips (see the #376
+      # Runs only when this job is about to save a new entry. The fixture is
+      # built through the JVM daemon, which fetches its Kotlin 2.3.20 BTA
+      # impl the way the installed kolt in self-host-dist does, and once
+      # without it, which fetches the 2.3.20 compiler. `kolt update` fetches
+      # the `[classpaths.*]` bundles, which `kolt build` skips (see the #376
       # guard). kolt has no command that fetches the JUnit console launcher
       # alone, so the JVM daemon tests run here too, the same way as in
       # self-host-jvm-daemon.
@@ -305,11 +307,22 @@ jobs:
           KOLT_DAEMON_JAR: ${{ github.workspace }}/kolt-jvm-compiler-daemon/build/debug/kolt-jvm-compiler-daemon.jar
         run: |
           set -euo pipefail
-          (cd spike/daemon-self-host-smoke && env -u KOLT_DAEMON_JAR "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build)
+          KOLT="$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe"
+          (cd kolt-jvm-compiler-daemon && env -u KOLT_DAEMON_JAR "$KOLT" build)
+          (
+            cd spike/daemon-self-host-smoke
+            "$KOLT" build 2> kolt-build.stderr || { cat kolt-build.stderr >&2; exit 1; }
+            cat kolt-build.stderr >&2
+            if grep -q 'falling back to subprocess' kolt-build.stderr; then
+              echo "warm-up: fixture build did not go through the daemon" >&2
+              exit 1
+            fi
+            rm -rf build
+            env -u KOLT_DAEMON_JAR "$KOLT" build
+          )
           cd kolt-jvm-compiler-daemon
-          env -u KOLT_DAEMON_JAR "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" build
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" update
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" test
+          "$KOLT" update
+          "$KOLT" test
 
       - name: Report what the kolt cache did not provide
         if: always()
