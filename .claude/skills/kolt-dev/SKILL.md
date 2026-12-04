@@ -52,7 +52,7 @@ Rows are per-package. Files are only called out when the nuance is load-bearing;
 |---|---|
 | `daemon` | Daemon entry point (`Main.kt`) — argv parsing, classloader construction, `DaemonServer` wire-up. |
 | `daemon.server` | Accept loop + lifecycle (`DaemonServer` — idle timeout, max compiles, heap watermark), config (`DaemonConfig`). |
-| `daemon.protocol` | Wire types mirroring the native side (`Message`, `FrameCodec`), kotlinc stderr diagnostic parser (`DiagnosticParser`). |
+| `daemon.protocol` | Wire types mirroring the native side (`Message`, `FrameCodec`). |
 | `daemon.reaper` | Background thread pruning stale BTA IC state for inactive projects (`IcReaper`). |
 
 BTA integration lives outside the daemon's own package tree (it's loaded via a separate classloader under `SharedApiClassesClassLoader`, ADR 0019). See `docs/architecture.md` for the classloader hierarchy.

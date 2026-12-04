@@ -26,7 +26,7 @@ class CapturingKotlinLoggerTest {
   fun errorWithoutThrowablePreservesMessage() {
     val logger = CapturingKotlinLogger(RecordingSink())
     logger.error("kotlinc: type mismatch", null)
-    assertEquals(listOf("kotlinc: type mismatch"), logger.errorMessages())
+    assertEquals(listOf("kotlinc: type mismatch"), logger.messages())
   }
 
   @Test
@@ -35,7 +35,7 @@ class CapturingKotlinLoggerTest {
     val boom = RuntimeException("boom")
     logger.error("bta failed", boom)
 
-    val captured = logger.errorMessages().single()
+    val captured = logger.messages().single()
     assertTrue(captured.startsWith("bta failed: "), "header: $captured")
     assertTrue("java.lang.RuntimeException" in captured, "throwable class name retained: $captured")
     assertTrue("boom" in captured, "throwable message retained: $captured")
@@ -48,7 +48,7 @@ class CapturingKotlinLoggerTest {
     val boom = IllegalStateException(null as String?)
     logger.error("bta failed", boom)
 
-    val captured = logger.errorMessages().single()
+    val captured = logger.messages().single()
     assertTrue(
       "java.lang.IllegalStateException" in captured,
       "class name survives null message: $captured",
@@ -65,11 +65,10 @@ class CapturingKotlinLoggerTest {
   }
 
   @Test
-  fun warnInfoLifecycleAreNotRetainedInErrorList() {
+  fun infoAndLifecycleAreNotRetained() {
     val logger = CapturingKotlinLogger(RecordingSink())
-    logger.warn("w", null)
     logger.info("i")
     logger.lifecycle("l")
-    assertTrue(logger.errorMessages().isEmpty())
+    assertTrue(logger.messages().isEmpty())
   }
 }

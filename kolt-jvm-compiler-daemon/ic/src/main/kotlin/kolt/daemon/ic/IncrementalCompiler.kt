@@ -38,7 +38,11 @@ data class IcRequest(
 // ERROR)`. Collapsing to an `Ok(IcResponse)` / `Err(IcError)` split at the
 // Result level retires B-2a review carryover #3 and removes the "dead
 // `if (status == SUCCESS) 0 else 1`" branch from daemon core.
-data class IcResponse(val wallMillis: Long, val compiledFileCount: Int?)
+data class IcResponse(
+  val wallMillis: Long,
+  val compiledFileCount: Int?,
+  val messages: List<String> = emptyList(),
+)
 
 sealed interface IcError {
   data class CompilationFailed(val messages: List<String>) : IcError

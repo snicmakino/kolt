@@ -9,6 +9,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.build.*
 import kolt.build.daemon.BOOTSTRAP_JDK_VERSION
 import kolt.build.daemon.DaemonCompilerBackend
+import kolt.build.daemon.DaemonIcInvalidatingBackend
 import kolt.build.daemon.DaemonPreconditionError
 import kolt.build.daemon.DaemonSetup
 import kolt.build.daemon.JVM_DAEMON_FINGERPRINT_LENGTH
@@ -605,10 +606,14 @@ private fun doBuildInner(
       }
 
   val subprocessBackend =
-    SubprocessCompilerBackend(
-      kotlincBin = managedKotlincBin,
-      javaHome = managedJdkBins.home,
-      jdkMajorVersion = jdkMajorVersionFor(config),
+    DaemonIcInvalidatingBackend(
+      SubprocessCompilerBackend(
+        kotlincBin = managedKotlincBin,
+        javaHome = managedJdkBins.home,
+        jdkMajorVersion = jdkMajorVersionFor(config),
+      ),
+      paths,
+      cwd,
     )
   val backend: CompilerBackend =
     resolveCompilerBackend(
@@ -660,14 +665,16 @@ private fun doBuildInner(
     )
 
   println("compiling ${config.name}...")
-  backend.compile(request).getOrElse { error ->
-    if (error is CompileError.CompilationFailed) {
-      val body = renderCompilationFailure(error)
-      if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+  val outcome =
+    backend.compile(request).getOrElse { error ->
+      if (error is CompileError.CompilationFailed) {
+        val body = renderCompilationFailure(error)
+        if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+      }
+      eprintln(formatCompileError(error, "compilation"))
+      return Err(EXIT_BUILD_ERROR)
     }
-    eprintln(formatCompileError(error, "compilation"))
-    return Err(EXIT_BUILD_ERROR)
-  }
+  printCompileWarnings(outcome)
 
   val existingResourceDirs = filterExistingDirs(config.build.resources, "resource")
   for (resourceDir in existingResourceDirs) {
@@ -1340,10 +1347,14 @@ private fun doTestInner(
       }
 
   val testSubprocessBackend =
-    SubprocessCompilerBackend(
-      kotlincBin = managedKotlincBin,
-      javaHome = javaHome,
-      jdkMajorVersion = jdkMajorVersionFor(config),
+    DaemonIcInvalidatingBackend(
+      SubprocessCompilerBackend(
+        kotlincBin = managedKotlincBin,
+        javaHome = javaHome,
+        jdkMajorVersion = jdkMajorVersionFor(config),
+      ),
+      paths,
+      cwd,
     )
   // #376: route the test compile through the same daemon-or-fallback path as
   // the main compile. The compileScope=Test segment isolates the BTA
@@ -1392,14 +1403,16 @@ private fun doTestInner(
       friendPaths = listOf(absMainClassesDir),
     )
   println("compiling tests...")
-  testBackend.compile(testRequest).getOrElse { error ->
-    if (error is CompileError.CompilationFailed) {
-      val body = renderCompilationFailure(error)
-      if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+  val testOutcome =
+    testBackend.compile(testRequest).getOrElse { error ->
+      if (error is CompileError.CompilationFailed) {
+        val body = renderCompilationFailure(error)
+        if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+      }
+      eprintln(formatCompileError(error, "test compilation"))
+      return Err(EXIT_BUILD_ERROR)
     }
-    eprintln(formatCompileError(error, "test compilation"))
-    return Err(EXIT_BUILD_ERROR)
-  }
+  printCompileWarnings(testOutcome)
 
   // Persist new state — only `testArtifactMtime` moves between the
   // cache check above and here. The lockfile / sources / config / def
@@ -1648,6 +1661,11 @@ internal fun ensureJdkBinsFromConfig(
 
 internal const val WARNING_DAEMON_DIR_UNWRITABLE =
   "warning: could not create daemon state directory — falling back to subprocess compile"
+
+// The subprocess path leaves `stderr` empty: kotlinc already wrote to the inherited stream.
+private fun printCompileWarnings(outcome: CompileOutcome) {
+  if (outcome.stderr.isNotEmpty()) eprintln(maybeStripAnsi(outcome.stderr.trimEnd('\n')))
+}
 
 // Daemon is never load-bearing for correctness (ADR 0016 §5): any
 // precondition or wiring failure degrades to the subprocess backend.

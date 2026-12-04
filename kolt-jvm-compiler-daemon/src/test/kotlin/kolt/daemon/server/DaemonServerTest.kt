@@ -184,6 +184,36 @@ class DaemonServerTest {
   }
 
   @Test
+  fun `warnings from a successful compile travel in CompileResult stderr`() {
+    val warning = "src/W.kt:4:13: warning: unnecessary non-null assertion\n    s!!\n     ^^"
+    startServer(
+      FakeCompiler(
+        onCompile = { _ ->
+          Ok(IcResponse(wallMillis = 1, compiledFileCount = null, messages = listOf(warning)))
+        }
+      )
+    )
+
+    connect().use { ch ->
+      val input = Channels.newInputStream(ch)
+      val output = Channels.newOutputStream(ch)
+      FrameCodec.writeFrame(
+        output,
+        Message.Compile(
+          workingDir = "/w",
+          classpath = emptyList(),
+          sources = listOf("src/W.kt"),
+          outputPath = "build/classes",
+          moduleName = "m",
+        ),
+      )
+      val result = FrameCodec.readFrame(input).get() as Message.CompileResult
+      assertEquals(0, result.exitCode)
+      assertEquals(warning, result.stderr)
+    }
+  }
+
+  @Test
   fun `CompilationFailed from the adapter becomes a non-zero CompileResult`() {
     val compiler =
       FakeCompiler(
