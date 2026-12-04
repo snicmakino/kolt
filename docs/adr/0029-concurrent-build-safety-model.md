@@ -107,12 +107,15 @@ Critical-section scope:
   `doCheck → doBuildInner` and `doTest → doBuildInner` do not
   re-acquire under the same OFD.
 - **Released before child-process spawn**: `doTest` releases the lock
-  after the build / test-compile / state-file write phase finishes
+  after the build / test-compile phase finishes
   and before `executeCommand` for the JUnit (JVM) or test-kexe
   (native) runner. Holding the lock through the test child's
   lifetime would deadlock any nested `kolt` invocation from inside
   the test (#303), and the test runner itself does not write
-  lock-protected state. `doRun` is not locked at all — it only reads
+  lock-protected state. The test-state file is written only after
+  the test child exits 0, outside the lock, so a killed or failing run
+  leaves none behind (#653); a stale write only costs the next run a
+  rebuild. `doRun` is not locked at all — it only reads
   prebuilt artifacts and spawns the run target, with no `kolt.lock`
   rewrite or `build/` finalisation in its body.
 - **Not locked**: `kolt --help`, `kolt --version`, `kolt tree`,
