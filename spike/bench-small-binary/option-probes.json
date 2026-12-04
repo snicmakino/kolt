@@ -1,0 +1,152 @@
+{
+  "before": {
+    "at": "2026-12-04T14:52:18+0900",
+    "uptime": "14:52:18 up 18 days, 15:28,  2 users,  load average: 2.04, 3.05, 2.55",
+    "bosun_active": "68 <other project> running\n73 snicmakino/kolt#565 running",
+    "bosun_exit": 0,
+    "foreign_builds": {}
+  },
+  "rows": [
+    {
+      "version": "2.5.0",
+      "variant": "baseline",
+      "compile_exit": 0,
+      "compiler_identity": "Kotlin/Native: 2.5.0\ninfo: kotlinc-native 2.5.0 (JRE 25.0.3+9-LTS)\n",
+      "compiler_identity_exit": 0,
+      "argv": [
+        "~/.kolt/toolchains/konanc/2.5.0/bin/konanc",
+        "-J--sun-misc-unsafe-memory-access=allow",
+        "-J--enable-native-access=ALL-UNNAMED",
+        "-Xkonan-data-dir=~/.kolt/toolchains/konanc/2.5.0/data",
+        "-opt",
+        "-target",
+        "linux_x64",
+        "<repo>/build/bench-small-binary/option-probes/Main.kt",
+        "-o",
+        "<repo>/build/bench-small-binary/option-probes/2.5.0-baseline"
+      ],
+      "stdout": "",
+      "stderr": "",
+      "run_exit": 0,
+      "run_stdout": "smallBinary probe\n"
+    },
+    {
+      "version": "2.5.0",
+      "variant": "small",
+      "compile_exit": 0,
+      "compiler_identity": "Kotlin/Native: 2.5.0\ninfo: kotlinc-native 2.5.0 (JRE 25.0.3+9-LTS)\n",
+      "compiler_identity_exit": 0,
+      "argv": [
+        "~/.kolt/toolchains/konanc/2.5.0/bin/konanc",
+        "-J--sun-misc-unsafe-memory-access=allow",
+        "-J--enable-native-access=ALL-UNNAMED",
+        "-Xkonan-data-dir=~/.kolt/toolchains/konanc/2.5.0/data",
+        "-opt",
+        "-target",
+        "linux_x64",
+        "<repo>/build/bench-small-binary/option-probes/Main.kt",
+        "-o",
+        "<repo>/build/bench-small-binary/option-probes/2.5.0-small",
+        "-Xbinary=smallBinary=true"
+      ],
+      "stdout": "",
+      "stderr": "",
+      "run_exit": 0,
+      "run_stdout": "smallBinary probe\n"
+    },
+    {
+      "version": "2.3.0",
+      "variant": "baseline",
+      "compile_exit": 0,
+      "compiler_identity": "Kotlin/Native: 2.3.0\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.jetbrains.kotlin.org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.kolt/toolchains/konanc/2.3.0/konan/lib/kotlin-native-compiler-embeddable.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\ninfo: kotlinc-native 2.3.0 (JRE 25.0.3+9-LTS)\n",
+      "compiler_identity_exit": 0,
+      "argv": [
+        "~/.kolt/toolchains/konanc/2.3.0/bin/konanc",
+        "-J--sun-misc-unsafe-memory-access=allow",
+        "-J--enable-native-access=ALL-UNNAMED",
+        "-Xkonan-data-dir=~/.kolt/toolchains/konanc/2.3.0/data",
+        "-opt",
+        "-target",
+        "linux_x64",
+        "<repo>/build/bench-small-binary/option-probes/Main.kt",
+        "-o",
+        "<repo>/build/bench-small-binary/option-probes/2.3.0-baseline"
+      ],
+      "stdout": "Downloading native dependencies (LLVM, sysroot etc). This is a one-time action performed only on the first run of the compiler.\nDownloading dependency https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz to ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (0/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (12209639/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (23987055/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (36364187/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (48244007/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (60565571/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (72865591/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (85045547/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (97004635/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (101793914/101793914). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz into ~/.kolt/toolchains/konanc/2.3.0/data/dependencies\nDownloading dependency https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz to ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/lldb-4-linux.tar.gz\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (0/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (9877472/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (21977908/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (34198456/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (46437580/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (52150087/52150087). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/lldb-4-linux.tar.gz into ~/.kolt/toolchains/konanc/2.3.0/data/dependencies\nDownloading dependency https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz to ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/llvm-19-x86_64-linux-essentials-103.tar.gz\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (0/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (11714832/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (24453632/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (37012048/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (49229540/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (59250536/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (71398832/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (83662980/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (96277208/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (108446084/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (120639504/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (132912504/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (145118816/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (157507128/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (169575732/174370260). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/19-x86_64-linux/llvm-19-x86_64-linux-essentials-103.tar.gz (174370260/174370260). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/llvm-19-x86_64-linux-essentials-103.tar.gz into ~/.kolt/toolchains/konanc/2.3.0/data/dependencies\nDownloading dependency https://download.jetbrains.com/kotlin/native/libffi-3.2.1-2-linux-x86-64.tar.gz to ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/libffi-3.2.1-2-linux-x86-64.tar.gz\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/libffi-3.2.1-2-linux-x86-64.tar.gz (0/56412). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/libffi-3.2.1-2-linux-x86-64.tar.gz (56412/56412). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.3.0/data/dependencies/cache/libffi-3.2.1-2-linux-x86-64.tar.gz into ~/.kolt/toolchains/konanc/2.3.0/data/dependencies\n",
+      "stderr": "",
+      "run_exit": 0,
+      "run_stdout": "smallBinary probe\n"
+    },
+    {
+      "version": "2.3.0",
+      "variant": "small",
+      "compile_exit": 0,
+      "compiler_identity": "Kotlin/Native: 2.3.0\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.jetbrains.kotlin.org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.kolt/toolchains/konanc/2.3.0/konan/lib/kotlin-native-compiler-embeddable.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\ninfo: kotlinc-native 2.3.0 (JRE 25.0.3+9-LTS)\n",
+      "compiler_identity_exit": 0,
+      "argv": [
+        "~/.kolt/toolchains/konanc/2.3.0/bin/konanc",
+        "-J--sun-misc-unsafe-memory-access=allow",
+        "-J--enable-native-access=ALL-UNNAMED",
+        "-Xkonan-data-dir=~/.kolt/toolchains/konanc/2.3.0/data",
+        "-opt",
+        "-target",
+        "linux_x64",
+        "<repo>/build/bench-small-binary/option-probes/Main.kt",
+        "-o",
+        "<repo>/build/bench-small-binary/option-probes/2.3.0-small",
+        "-Xbinary=smallBinary=true"
+      ],
+      "stdout": "",
+      "stderr": "",
+      "run_exit": 0,
+      "run_stdout": "smallBinary probe\n"
+    },
+    {
+      "version": "2.1.0",
+      "variant": "baseline",
+      "compile_exit": 0,
+      "compiler_identity": "Kotlin/Native: 2.1.0\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.jetbrains.kotlin.org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.kolt/toolchains/konanc/2.1.0/konan/lib/kotlin-native-compiler-embeddable.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\ninfo: kotlinc-native 2.1.0 (JRE 25.0.3+9-LTS)\n",
+      "compiler_identity_exit": 0,
+      "argv": [
+        "~/.kolt/toolchains/konanc/2.1.0/bin/konanc",
+        "-J--sun-misc-unsafe-memory-access=allow",
+        "-J--enable-native-access=ALL-UNNAMED",
+        "-Xkonan-data-dir=~/.kolt/toolchains/konanc/2.1.0/data",
+        "-opt",
+        "-target",
+        "linux_x64",
+        "<repo>/build/bench-small-binary/option-probes/Main.kt",
+        "-o",
+        "<repo>/build/bench-small-binary/option-probes/2.1.0-baseline"
+      ],
+      "stdout": "Downloading native dependencies (LLVM, sysroot etc). This is a one-time action performed only on the first run of the compiler.\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (0/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (10578092/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (21166204/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (32738860/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (44185368/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (54017832/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (64923584/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (75685004/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (85755860/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (96562776/101793914). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz (101793914/101793914). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.1.0/data/dependencies/cache/x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz into ~/.kolt/toolchains/konanc/2.1.0/data/dependencies\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (0/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (9284310/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (18931678/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (30143950/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (42266034/52150087). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/lldb-4-linux.tar.gz (52150087/52150087). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.1.0/data/dependencies/cache/lldb-4-linux.tar.gz into ~/.kolt/toolchains/konanc/2.1.0/data/dependencies\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (0/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (12002986/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (23527941/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (34627389/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (46938140/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (56138422/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (69251512/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (81022068/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (92482118/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (103151751/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (115184133/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (126136284/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (136349960/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (147547553/151446149). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/resources/llvm/16.0.0-x86_64-linux/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz (151446149/151446149). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.1.0/data/dependencies/cache/llvm-16.0.0-x86_64-linux-essentials-80.tar.gz into ~/.kolt/toolchains/konanc/2.1.0/data/dependencies\n\n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/libffi-3.2.1-2-linux-x86-64.tar.gz (0/56412). \n(KonanProperties) Downloading dependency: https://download.jetbrains.com/kotlin/native/libffi-3.2.1-2-linux-x86-64.tar.gz (56412/56412). Done.\nExtracting dependency: ~/.kolt/toolchains/konanc/2.1.0/data/dependencies/cache/libffi-3.2.1-2-linux-x86-64.tar.gz into ~/.kolt/toolchains/konanc/2.1.0/data/dependencies\n",
+      "stderr": "",
+      "run_exit": 0,
+      "run_stdout": "smallBinary probe\n"
+    },
+    {
+      "version": "2.1.0",
+      "variant": "small",
+      "compile_exit": 0,
+      "compiler_identity": "Kotlin/Native: 2.1.0\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.jetbrains.kotlin.org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.kolt/toolchains/konanc/2.1.0/konan/lib/kotlin-native-compiler-embeddable.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\ninfo: kotlinc-native 2.1.0 (JRE 25.0.3+9-LTS)\n",
+      "compiler_identity_exit": 0,
+      "argv": [
+        "~/.kolt/toolchains/konanc/2.1.0/bin/konanc",
+        "-J--sun-misc-unsafe-memory-access=allow",
+        "-J--enable-native-access=ALL-UNNAMED",
+        "-Xkonan-data-dir=~/.kolt/toolchains/konanc/2.1.0/data",
+        "-opt",
+        "-target",
+        "linux_x64",
+        "<repo>/build/bench-small-binary/option-probes/Main.kt",
+        "-o",
+        "<repo>/build/bench-small-binary/option-probes/2.1.0-small",
+        "-Xbinary=smallBinary=true"
+      ],
+      "stdout": "",
+      "stderr": "",
+      "run_exit": 0,
+      "run_stdout": "smallBinary probe\n"
+    }
+  ]
+}
