@@ -785,6 +785,29 @@ jobs:
           & ./scripts/check-windows-daemon.ps1 -ClientDirectory build/windows-client `
             -KonanHome $env:KONAN_HOME -RuntimeDllDirectory build/mingw64/bin
 
+      # The daemon logs are the only record of why a daemon did not accept a
+      # connection (#609). .kolt is hidden and holds AF_UNIX sockets that
+      # upload-artifact cannot stat, so the logs are copied out first.
+      - name: Collect kolt daemon logs
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'k/.kolt/daemon'
+          if (-not (Test-Path -LiteralPath $root)) { exit 0 }
+          $root = (Resolve-Path -LiteralPath $root).Path
+          foreach ($log in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.log') {
+            $target = Join-Path (Join-Path $env:RUNNER_TEMP 'daemon-smoke-logs') $log.FullName.Substring($root.Length)
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $log.FullName -Destination $target
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-daemon-smoke-logs
+          path: ${{ runner.temp }}/daemon-smoke-logs/
+          if-no-files-found: ignore
+
   mingwX64-self-host:
     name: Windows self-host and JVM tests
     needs: [mingwX64-cinterop, mingwX64-cross-build]
