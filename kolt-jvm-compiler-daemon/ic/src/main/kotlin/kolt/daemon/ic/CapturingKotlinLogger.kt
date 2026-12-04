@@ -5,11 +5,10 @@ package kolt.daemon.ic
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.KotlinLogger
 
-// Captures BTA's compile-time log output. `error`-level lines are retained
-// for folding into `IcError.CompilationFailed.messages`; `warn` / `info` /
-// `debug` / `lifecycle` lines are forwarded to the metrics sink as coarse
-// counters so log volume stays observable without polluting the user's
-// compile-error stream.
+// Captures BTA's compile-time log output. `error` and `warn` lines are retained in
+// order as the user-facing diagnostics (rendered by `KotlincTextRenderer` on impls
+// that call it); `info` / `lifecycle` lines only bump metrics counters, because
+// BTA's incremental-compilation chatter arrives through `info`.
 //
 // Throwable handling (B-2c): on an `error` call with an attached throwable,
 // the captured message retains one line of stack trace in addition to the
@@ -18,17 +17,18 @@ import org.jetbrains.kotlin.buildtools.api.KotlinLogger
 // Keeping the full trace would flood the user's stderr; one line is the
 // compromise between "silent" and "noisy".
 internal class CapturingKotlinLogger(private val metrics: IcMetricsSink) : KotlinLogger {
-  private val errors: MutableList<String> = mutableListOf()
+  private val messages: MutableList<String> = mutableListOf()
 
   override val isDebugEnabled: Boolean
     get() = false
 
   override fun error(msg: String, throwable: Throwable?) {
-    errors.add(formatLine(msg, throwable))
+    messages.add(formatLine(msg, throwable))
     metrics.record(BtaIncrementalCompiler.METRIC_LOG_ERROR)
   }
 
   override fun warn(msg: String, throwable: Throwable?) {
+    messages.add(formatLine(msg, throwable))
     metrics.record(BtaIncrementalCompiler.METRIC_LOG_WARN)
   }
 
@@ -37,15 +37,14 @@ internal class CapturingKotlinLogger(private val metrics: IcMetricsSink) : Kotli
   }
 
   override fun debug(msg: String) {
-    // Not recorded: debug is too noisy to count per line and
-    // `isDebugEnabled = false` keeps BTA from even producing it.
+    // Not recorded: debug is too noisy to count per line.
   }
 
   override fun lifecycle(msg: String) {
     metrics.record(BtaIncrementalCompiler.METRIC_LOG_LIFECYCLE)
   }
 
-  fun errorMessages(): List<String> = errors.toList()
+  fun messages(): List<String> = messages.toList()
 
   private fun formatLine(msg: String, throwable: Throwable?): String {
     if (throwable == null) return msg

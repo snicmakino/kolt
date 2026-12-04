@@ -27,7 +27,6 @@ import kolt.daemon.ic.IcStateLayout
 import kolt.daemon.ic.IncrementalCompiler
 import kolt.daemon.protocol.CompileScope
 import kolt.daemon.protocol.Diagnostic
-import kolt.daemon.protocol.DiagnosticParser
 import kolt.daemon.protocol.FrameCodec
 import kolt.daemon.protocol.FrameError
 import kolt.daemon.protocol.Message
@@ -246,7 +245,7 @@ class DaemonServer(
     // - plugins flow through `--plugin-jar` → `pluginJars` →
     //   `PluginTranslator` → `-Xplugin=<jar>` freeArgs forwarded into
     //   BTA via `applyArgumentStrings` (ADR 0019 §9, post-#148).
-    // - jvm target is hard-coded by the daemon's BTA setup.
+    // - `-jvm-target` is not forwarded; the daemon compiles at BTA's default target.
     // Honouring `extraArgs` here would re-attach `-Xplugin=` as a
     // free-text compiler arg on top of the structured `CompilerPlugin`
     // list, double-loading the plugin classpath. If a future change
@@ -275,37 +274,25 @@ class DaemonServer(
       CompileScope.Test -> IcCompileScope.Test
     }
 
-  private fun icResponseToReply(
-    @Suppress("UNUSED_PARAMETER") response: IcResponse
-  ): Message.CompileResult =
-    // `IcResponse` is success-only (see IncrementalCompiler.kt). All
-    // failure variants arrive as `IcError` and are handled by
-    // `icErrorToReply`. The parameter is retained so the `mapBoth`
-    // caller stays symmetric with `icErrorToReply(IcError)`.
+  // The adapter's messages are final kotlinc-style text (ADR 0019 §7); the wire's
+  // `diagnostics` stays empty.
+  private fun icResponseToReply(response: IcResponse): Message.CompileResult =
     Message.CompileResult(
       exitCode = 0,
       diagnostics = emptyList<Diagnostic>(),
       stdout = "",
-      stderr = "",
+      stderr = response.messages.joinToString(separator = "\n"),
     )
 
   private fun icErrorToReply(error: IcError): Message.CompileResult =
     when (error) {
-      is IcError.CompilationFailed -> {
-        // ADR 0019 §7 + B-2c: split BTA's flat error list into structured
-        // `Diagnostic`s where the `path:L:C: severity: msg` shape matches,
-        // and keep anything else as free-text stderr. The native client
-        // renders `diagnostics` as an IDE-style error list and still
-        // surfaces `stderr` for unparsable lines (e.g. BTA-internal stack
-        // frames appended by CapturingKotlinLogger).
-        val (diagnostics, plain) = DiagnosticParser.parseMessages(error.messages)
+      is IcError.CompilationFailed ->
         Message.CompileResult(
           exitCode = 1,
-          diagnostics = diagnostics,
+          diagnostics = emptyList(),
           stdout = "",
-          stderr = plain.joinToString(separator = "\n"),
+          stderr = error.messages.joinToString(separator = "\n"),
         )
-      }
       // ADR 0019 §7: InternalError is a daemon-internal concern — the user
       // sees "failed to compile", not "the incremental cache was corrupt".
       // B-2b's self-heal wipe+retry fires on this variant; B-2a does not

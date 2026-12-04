@@ -660,14 +660,16 @@ private fun doBuildInner(
     )
 
   println("compiling ${config.name}...")
-  backend.compile(request).getOrElse { error ->
-    if (error is CompileError.CompilationFailed) {
-      val body = renderCompilationFailure(error)
-      if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+  val outcome =
+    backend.compile(request).getOrElse { error ->
+      if (error is CompileError.CompilationFailed) {
+        val body = renderCompilationFailure(error)
+        if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+      }
+      eprintln(formatCompileError(error, "compilation"))
+      return Err(EXIT_BUILD_ERROR)
     }
-    eprintln(formatCompileError(error, "compilation"))
-    return Err(EXIT_BUILD_ERROR)
-  }
+  printCompileWarnings(outcome)
 
   val existingResourceDirs = filterExistingDirs(config.build.resources, "resource")
   for (resourceDir in existingResourceDirs) {
@@ -1392,14 +1394,16 @@ private fun doTestInner(
       friendPaths = listOf(absMainClassesDir),
     )
   println("compiling tests...")
-  testBackend.compile(testRequest).getOrElse { error ->
-    if (error is CompileError.CompilationFailed) {
-      val body = renderCompilationFailure(error)
-      if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+  val testOutcome =
+    testBackend.compile(testRequest).getOrElse { error ->
+      if (error is CompileError.CompilationFailed) {
+        val body = renderCompilationFailure(error)
+        if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+      }
+      eprintln(formatCompileError(error, "test compilation"))
+      return Err(EXIT_BUILD_ERROR)
     }
-    eprintln(formatCompileError(error, "test compilation"))
-    return Err(EXIT_BUILD_ERROR)
-  }
+  printCompileWarnings(testOutcome)
 
   // Persist new state — only `testArtifactMtime` moves between the
   // cache check above and here. The lockfile / sources / config / def
@@ -1651,6 +1655,11 @@ internal const val WARNING_DAEMON_DIR_UNWRITABLE =
 
 // Daemon is never load-bearing for correctness (ADR 0016 §5): any
 // precondition or wiring failure degrades to the subprocess backend.
+// The subprocess path leaves `stderr` empty: kotlinc already wrote to the inherited stream.
+private fun printCompileWarnings(outcome: CompileOutcome) {
+  if (outcome.stderr.isNotEmpty()) eprintln(maybeStripAnsi(outcome.stderr.trimEnd('\n')))
+}
+
 internal fun resolveCompilerBackend(
   config: KoltConfig,
   paths: KoltPaths,

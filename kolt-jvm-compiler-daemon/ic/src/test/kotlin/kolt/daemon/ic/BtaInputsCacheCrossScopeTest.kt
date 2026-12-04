@@ -24,10 +24,13 @@ import kotlin.test.fail
 // Surfaces faster than the kolt-jvm-compiler-daemon self-host smoke (#376),
 // which spins up a real daemon process and a JUnit run; here BTA is driven
 // in-process against a tiny fixture.
+//
+// Runs on the floor impl: from impl 2.4.0 TRACK_CONFIGURATION_INPUTS turns a
+// shared workingDir into a full rebuild of the test scope instead of the wipe.
 class BtaInputsCacheCrossScopeTest {
 
-  private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplClasspath")
-  private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureClasspath")
+  private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplFloorClasspath")
+  private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureFloorClasspath")
 
   @Test
   fun `per-scope workingDir keeps main outputDir intact after a test compile`() {

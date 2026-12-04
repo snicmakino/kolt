@@ -2,8 +2,6 @@ package kolt.build
 
 import com.github.michaelbull.result.Result
 import kolt.daemon.wire.CompileScope
-import kolt.daemon.wire.Diagnostic
-import kolt.daemon.wire.Severity
 
 interface CompilerBackend {
   fun compile(request: CompileRequest): Result<CompileOutcome, CompileError>
@@ -24,15 +22,10 @@ data class CompileRequest(
 data class CompileOutcome(val stdout: String, val stderr: String)
 
 sealed interface CompileError {
-  // Daemon path: diagnostics populated from Message.CompileResult.diagnostics.
+  // Daemon path: `stderr` carries the kotlinc-style text the daemon rendered.
   // Subprocess path: empty (kotlinc writes to inherited stderr directly).
-  // Use renderCompilationFailure() to reunite both streams without double-printing.
-  data class CompilationFailed(
-    val exitCode: Int,
-    val stdout: String,
-    val stderr: String,
-    val diagnostics: List<Diagnostic> = emptyList(),
-  ) : CompileError
+  data class CompilationFailed(val exitCode: Int, val stdout: String, val stderr: String) :
+    CompileError
 
   sealed interface BackendUnavailable : CompileError {
     data object ForkFailed : BackendUnavailable
@@ -56,40 +49,10 @@ sealed interface CompileError {
   data class InternalMisuse(val detail: String) : CompileError
 }
 
-// Daemon-path only: reunites structured diagnostics and leftover stderr.
-// Subprocess-path callers skip this — kotlinc already wrote to inherited stderr.
-internal fun renderCompilationFailure(error: CompileError.CompilationFailed): String {
-  val parts = mutableListOf<String>()
-  for (diagnostic in error.diagnostics) {
-    parts += formatDiagnostic(diagnostic)
-  }
-  if (error.stderr.isNotEmpty()) parts += error.stderr.trimEnd('\n')
-  return parts.joinToString("\n")
-}
-
-private fun formatDiagnostic(diagnostic: Diagnostic): String {
-  val location =
-    if (diagnostic.file == null) {
-      ""
-    } else
-      buildString {
-        append(diagnostic.file)
-        if (diagnostic.line != null) append(':').append(diagnostic.line)
-        if (diagnostic.column != null) append(':').append(diagnostic.column)
-      }
-  val severity =
-    when (diagnostic.severity) {
-      Severity.Error -> "error"
-      Severity.Warning -> "warning"
-      Severity.Info -> "info"
-      Severity.Logging -> "logging"
-    }
-  return if (location.isEmpty()) {
-    "$severity: ${diagnostic.message}"
-  } else {
-    "$location: $severity: ${diagnostic.message}"
-  }
-}
+// Daemon-path only: the subprocess path leaves `stderr` empty because kotlinc
+// already wrote to the inherited stream.
+internal fun renderCompilationFailure(error: CompileError.CompilationFailed): String =
+  error.stderr.trimEnd('\n')
 
 fun formatCompileError(error: CompileError, context: String): String =
   when (error) {

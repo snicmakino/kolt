@@ -74,6 +74,7 @@ data class IcRequest(
 data class IcResponse(
     val wallMillis: Long,
     val compiledFileCount: Int?,  // null if metrics unavailable
+    val messages: List<String>,   // warnings, rendered as kotlinc prints them (§7)
 )
 
 sealed interface IcError {
@@ -106,7 +107,7 @@ Daemon-owned: the daemon is the sole writer, reader, and invalidation authority.
 
 **Output-desync guard.** Because IC state lives outside `build/`, it survives a `build/` deletion the daemon never observes — `kolt clean`, a `rm -rf build`, or a CI fresh checkout paired with a cached `~/.kolt`. With unchanged sources, `SourcesChanges.ToBeCalculated` then finds no delta and emits zero classes against the empty output dir, shipping an empty artifact (the v0.21.0/v0.22.0 empty JVM-daemon-jar regression). The adapter guards this: when the request's `outputDir` holds no `.class` file but `btaWorkingDir` is non-empty, the stale IC state is cleared so the compile takes the cold full-recompile path that repopulates the output. Production uses per-scope workingDirs, so this only ever fires on a genuine missing-output desync, not on the cross-scope sharing above.
 
-**Configuration inputs (#562).** The adapter sets BTA's `TRACK_CONFIGURATION_INPUTS`, so a compiler-argument or compiler-version change, a classpath change included, is a full rebuild instead of a silent reuse of the old output. It does not replace the guard: the option watches configuration inputs, the guard watches output presence.
+**Configuration inputs (#562).** The adapter sets BTA's `TRACK_CONFIGURATION_INPUTS`, so a compiler-argument or compiler-version change, a classpath change included, is a full rebuild instead of a silent reuse of the old output. It does not replace the guard: the option watches configuration inputs, the guard watches output presence. With the option, a workingDir shared across scopes would cost a full rebuild per scope switch instead of the wipe above; impls below 2.4.0 ignore it, so the scope segment stays load-bearing.
 
 **Future axes (#382).** A third flat scope (Benchmark, IntegrationTest) is additive: the wire enum and the layout absorb it without migration. A KMP-target axis (e.g. `linuxX64`, `jvmMain`) collides at `<scope>` and forces a layout reshape — either `<projectIdHash>/<target>/<scope>/` or one packed segment. Inserting a `<LAYOUT_VERSION>` segment would make such a migration detectable on disk and let the reaper drop the prior version; deferred until the second axis is real because the migration also needs a reaper rule for the prior layout.
 
@@ -131,6 +132,8 @@ Kotlin 2.5.0 BTA keeps compiler caches for a session's lifetime, so a daemon-lif
 `IcError.InternalError` triggers silent in-adapter full recompile, not daemon-to-subprocess fallback. IC cache corruption is a daemon-internal concern; promoting it to subprocess would discard the warm JVM for a cache-level problem with a cache-level fix.
 
 Self-heal wipes `workingDir` before retrying so the next request does not read the same broken state. Observability: structured metrics (`ic.success`, `ic.fallback_to_full`, `ic.self_heal`). One stderr `warning` line on self-heal; routine `fallback_to_full` is metrics-only.
+
+**Diagnostics (#562).** The adapter installs a `CompilerMessageRenderer` that reproduces kotlinc's colourless CLI text (path relative to the project root, kotlinc's message casing, source line and caret), and passes `-no-stdlib -no-reflect` so the impl's missing Kotlin home does not add warnings. Errors and warnings travel in `CompileResult.stderr` on failure and on success, so the daemon path prints what the subprocess path prints. Impls below 2.4.0 never call the renderer and print BTA's default `file://<path>:<line>:<col> <message>` text.
 
 ### §8 Relation to BuildCache: non-negotiable
 
