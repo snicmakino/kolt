@@ -25,10 +25,6 @@ test_sources = ["src/linuxTest/kotlin", "src/posixTest/kotlin"]
 sources = ["src/darwinMain/kotlin", "src/posixMain/kotlin"]
 test_sources = ["src/posixTest/kotlin"]
 
-[build.targets.macosX64]
-sources = ["src/darwinMain/kotlin", "src/posixMain/kotlin"]
-test_sources = ["src/posixTest/kotlin"]
-
 [build.targets.mingwX64]
 sources = ["src/mingwMain/kotlin"]
 test_sources = ["src/mingwTest/kotlin"]

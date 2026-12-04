@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
+import kolt.config.KOLT_VERSION
 import kolt.config.KoltPaths
 import kolt.infra.*
 import kotlinx.serialization.json.*
@@ -67,7 +68,7 @@ internal fun resolveJarBinPath(version: String, paths: KoltPaths): String? {
   return if (fileExists(binPath)) binPath else null
 }
 
-private fun formatDownloadError(
+internal fun formatDownloadError(
   tool: String,
   version: String,
   writePath: String,
@@ -390,6 +391,16 @@ internal fun konancDownloadUrl(
 ): String =
   "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-$os-$arch-$version.${konancArchiveExtension(os)}"
 
+internal fun konancVersionFirstDownloadUrl(
+  version: String,
+  arch: String = konancHostArch(),
+  os: String = konancHostOs(),
+): String =
+  "https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-native-prebuilt-$version-$os-$arch.${konancArchiveExtension(os)}"
+
+internal fun konancReleaseApiUrl(version: String): String =
+  "https://api.github.com/repos/JetBrains/kotlin/releases/tags/v$version"
+
 private fun konancArchiveExtension(os: String): String = if (os == "windows") "zip" else "tar.gz"
 
 internal fun konancSha256Url(
@@ -404,6 +415,9 @@ internal fun resolveKonancPath(version: String, paths: KoltPaths): String? {
 }
 
 internal fun ensureKonancBin(version: String, paths: KoltPaths): Result<String, ToolchainError> {
+  checkKonancHost().getOrElse {
+    return Err(it)
+  }
   resolveKonancPath(version, paths)?.let {
     return Ok(it)
   }
@@ -414,101 +428,141 @@ internal fun ensureKonancBin(version: String, paths: KoltPaths): Result<String, 
     ?: Err(ToolchainError("konanc $version not found after installation"))
 }
 
+internal fun parseKonancDigest(json: String, assetName: String): Result<String, ToolchainError> {
+  val digest =
+    try {
+      Json.parseToJsonElement(json)
+        .jsonObject["assets"]
+        ?.jsonArray
+        ?.filter { it.jsonObject["name"]?.jsonPrimitive?.content == assetName }
+        ?.singleOrNull()
+        ?.jsonObject
+        ?.get("digest")
+        ?.jsonPrimitive
+        ?.takeIf { it.isString }
+        ?.content
+    } catch (_: Exception) {
+      null
+    }
+  val hash = digest?.let { Regex("sha256:([0-9a-fA-F]{64})").matchEntire(it)?.groupValues?.get(1) }
+  return hash?.let { Ok(it.lowercase()) }
+    ?: Err(ToolchainError("expected exactly one asset with a valid SHA256 digest for $assetName"))
+}
+
 internal fun installKonancToolchain(
   version: String,
   paths: KoltPaths,
   progressSink: (String) -> Unit = ::println,
   arch: String = konancHostArch(),
   os: String = konancHostOs(),
+  deps: KonancInstallDeps = KonancInstallDeps(),
 ): Result<Unit, ToolchainError> {
   val finalPath = paths.konancPath(version)
   val binPath = paths.konancBin(version)
-
-  if (fileExists(binPath)) {
+  if (deps.exists(binPath)) {
     progressSink("konanc $version is already installed at $finalPath")
     return Ok(Unit)
   }
-
-  val konancBaseDir = "${paths.toolchainsDir}/konanc"
-  ensureDirectoryRecursive(konancBaseDir).getOrElse { error ->
-    return Err(ToolchainError("could not create directory ${error.path}"))
+  deps.mkdir("${paths.toolchainsDir}/konanc").getOrElse {
+    return Err(ToolchainError("could not create directory ${it.path}"))
   }
-
-  val tarPath = "$konancBaseDir/$version.${konancArchiveExtension(os)}"
-  val sha256Path = "$tarPath.sha256"
-  val extractTempDir = "$konancBaseDir/${version}_extract"
-  val archiveTopLevelDir = "kotlin-native-prebuilt-$os-$arch-$version"
-
-  progressSink("downloading konanc $version...")
-  downloadFile(konancDownloadUrl(version, arch, os), tarPath).getOrElse { error ->
-    return Err(ToolchainError(formatDownloadError("konanc", version, tarPath, error)))
-  }
-
-  downloadFile(konancSha256Url(version, arch, os), sha256Path).getOrElse { error ->
-    deleteFile(tarPath)
-    val msg =
-      when (error) {
-        is DownloadError.HttpFailed ->
-          "failed to download sha256 for konanc $version (HTTP ${error.statusCode})"
-        is DownloadError.WriteFailed -> "could not write $sha256Path"
-        is DownloadError.NetworkError -> "network error downloading sha256: ${error.message}"
+  val workspace =
+    deps.createWorkspace("${paths.toolchainsDir}/.install").getOrElse {
+      return Err(ToolchainError("could not create directory ${it.path}"))
+    }
+  try {
+    val archivePath = "$workspace/archive.${konancArchiveExtension(os)}"
+    val metadataPath = "$workspace/checksum"
+    val extractTempDir = "$workspace/extract"
+    val oldUrl = konancDownloadUrl(version, arch, os)
+    val newUrl = konancVersionFirstDownloadUrl(version, arch, os)
+    val newName = newUrl.substringAfterLast('/')
+    var checksumUrl = konancSha256Url(version, arch, os)
+    var useApi = false
+    progressSink("downloading konanc $version...")
+    deps.download(oldUrl, archivePath, null).getOrElse { error ->
+      if (error !is DownloadError.HttpFailed || error.statusCode != 404) {
+        return Err(ToolchainError(formatDownloadError("konanc", version, archivePath, error)))
       }
-    return Err(ToolchainError(msg))
-  }
-
-  val sha256Content =
-    readFileAsString(sha256Path).getOrElse { error ->
-      deleteFile(tarPath)
-      deleteFile(sha256Path)
-      return Err(ToolchainError("could not read ${error.path}"))
+      deps.download(newUrl, archivePath, null).getOrElse {
+        if (it is DownloadError.HttpFailed && it.statusCode == 404) {
+          return Err(
+            ToolchainError(
+              "neither konanc archive exists: ${oldUrl.substringAfterLast('/')} or $newName (HTTP 404)"
+            )
+          )
+        }
+        return Err(ToolchainError(formatDownloadError("konanc", version, archivePath, it)))
+      }
+      useApi = true
+      checksumUrl = konancReleaseApiUrl(version)
     }
-  val expectedHash = sha256Content.trim().split(Regex("\\s+")).first()
-  deleteFile(sha256Path)
-
-  val actualHash =
-    computeSha256(tarPath).getOrElse { _ ->
-      deleteFile(tarPath)
-      return Err(ToolchainError("could not compute sha256 for $tarPath"))
+    val headers = if (useApi) mapOf("User-Agent" to "kolt/$KOLT_VERSION") else null
+    deps.download(checksumUrl, metadataPath, headers).getOrElse {
+      if (useApi && it is DownloadError.HttpFailed && it.statusCode in listOf(403, 429)) {
+        return Err(
+          ToolchainError(
+            "GitHub release API rejected konanc $version checksum request (HTTP ${it.statusCode}; access denied or rate limit exceeded)"
+          )
+        )
+      }
+      return Err(ToolchainError(formatDownloadError("konanc checksum", version, metadataPath, it)))
     }
-
-  if (actualHash != expectedHash) {
-    deleteFile(tarPath)
-    return Err(
-      ToolchainError(
-        "sha256 mismatch for konanc $version (expected $expectedHash, got $actualHash)"
+    val content =
+      deps.read(metadataPath).getOrElse {
+        return Err(ToolchainError("could not read ${it.path}"))
+      }
+    val expectedHash =
+      if (useApi) {
+        parseKonancDigest(content, newName).getOrElse {
+          return Err(it)
+        }
+      } else content.trim().split(Regex("\\s+")).first()
+    val actualHash =
+      deps.hash(archivePath).getOrElse {
+        return Err(ToolchainError("could not compute sha256 for $archivePath"))
+      }
+    if (actualHash != expectedHash) {
+      return Err(
+        ToolchainError(
+          "sha256 mismatch for konanc $version (expected $expectedHash, got $actualHash)"
+        )
       )
-    )
-  }
-
-  ensureDirectoryRecursive(extractTempDir).getOrElse { error ->
-    deleteFile(tarPath)
-    return Err(ToolchainError("could not create directory ${error.path}"))
-  }
-
-  progressSink("extracting konanc $version...")
-  extractArchive(tarPath, extractTempDir).getOrElse { error ->
-    deleteFile(tarPath)
-    removeDirectoryRecursive(extractTempDir).getOrElse { e ->
-      eprintln("warning: could not remove temp directory ${e.path}")
     }
-    return Err(formatExtractError(error, "konanc", version))
-  }
-  deleteFile(tarPath)
-
-  if (renameReplacing("$extractTempDir/$archiveTopLevelDir", finalPath) != 0) {
-    removeDirectoryRecursive(extractTempDir).getOrElse { e ->
-      eprintln("warning: could not remove temp directory ${e.path}")
+    deps.mkdir(extractTempDir).getOrElse {
+      return Err(ToolchainError("could not create directory ${it.path}"))
     }
-    return Err(ToolchainError("could not move extracted konanc to $finalPath"))
+    progressSink("extracting konanc $version...")
+    deps.extract(archivePath, extractTempDir).getOrElse {
+      return Err(formatExtractError(it, "konanc", version))
+    }
+    val directories =
+      deps.directories(extractTempDir).getOrElse {
+        return Err(ToolchainError("could not list extracted konanc directory ${it.path}"))
+      }
+    val archiveTopLevelDir =
+      directories.singleOrNull()
+        ?: return Err(
+          ToolchainError(
+            "expected exactly one top-level directory in konanc archive, got: $directories"
+          )
+        )
+    if (!deps.exists("$extractTempDir/$archiveTopLevelDir/bin/konanc")) {
+      return Err(
+        ToolchainError("konanc binary not found in extracted directory $archiveTopLevelDir")
+      )
+    }
+    if (deps.move("$extractTempDir/$archiveTopLevelDir", finalPath) != 0) {
+      return Err(ToolchainError("could not move extracted konanc to $finalPath"))
+    }
+    if (!deps.exists(binPath)) {
+      return Err(ToolchainError("konanc binary not found at $binPath after installation"))
+    }
+    progressSink("installed konanc $version at $finalPath")
+    return Ok(Unit)
+  } finally {
+    deps.remove(workspace).getOrElse {
+      eprintln("warning: could not remove temp directory ${it.path}")
+    }
   }
-  removeDirectoryRecursive(extractTempDir).getOrElse { e ->
-    eprintln("warning: could not remove temp directory ${e.path}")
-  }
-
-  if (!fileExists(binPath)) {
-    return Err(ToolchainError("konanc binary not found at $binPath after installation"))
-  }
-
-  progressSink("installed konanc $version at $finalPath")
-  return Ok(Unit)
 }

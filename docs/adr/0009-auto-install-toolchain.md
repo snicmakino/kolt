@@ -43,6 +43,9 @@ The version declared in `[build] kotlinc_version` and `[build] jdk` is what runs
 
 `BuildCommands.kt` entry points (`doBuild`, `doCheck`, `doTest`, …) call these instead of the old `resolveKotlincPath` / `resolveJdkBins`. `JdkBins` moves from `BuildCommands` to `ToolchainManager`.
 
+For JVM compilation, `ensureJvmCompilerBin` selects the native image or the managed JVM launcher under ADR 0016 §5 and ADR 0022 (#566).
+The image has its own `kotlinc-native-image/<version>/` toolchain; its installer verifies the archive's SHA-256 sidecar and publishes only a complete extraction from a fresh `.install` workspace, while daemon use still provisions the JVM compiler libraries.
+
 ### §3 Removal of system-fallback paths
 
 `checkVersion()` is deleted — there is nothing to warn about because the managed toolchain version is guaranteed to match `kolt.toml`. The "falling back to system" branch and its path-probing code are removed. Dead-code cleanup followed in PR #47.
@@ -50,6 +53,9 @@ The version declared in `[build] kotlinc_version` and `[build] jdk` is what runs
 ### §4 SHA-256 verification
 
 `installJdkToolchain` and `installKotlincToolchain` verify downloads before installation (per `4b3fe4f`). Auto-install inherits this check.
+
+Kotlin/Native tries the old archive name with its `.sha256` sibling first; only an archive HTTP 404 selects the version-first name, verified against the exact asset's SHA256 `digest` in the GitHub release API for that version.
+Missing or ambiguous assets, invalid digests, API failures (including rate limits), and checksum failures abort before extraction; verification failures never switch archives or weaken verification (#560).
 
 ### §5 `kolt toolchain install` preserved
 
@@ -73,7 +79,7 @@ Users who want to pre-populate `~/.kolt/toolchains/` for CI timing predictabilit
 
 ### Confirmation
 
-PR review confirms system-fallback code is absent and `ensureKotlincBin` / `ensureJdkBins` are the only toolchain resolution paths in `BuildCommands.kt`.
+PR review confirms system-fallback code is absent; `BuildCommands.kt` selects the JVM compiler through `ensureJvmCompilerBin` and the JDK through `ensureJdkBins`.
 
 ## Alternatives considered
 

@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # Generate deterministic JVM fixtures for scaling benchmark (#96).
-# Usage: ./gen.sh            # regenerates fixtures/jvm-{1,10,25,50}
+# Usage: ./gen.sh            # regenerates fixtures/<kotlin>/jvm-{1,10,25,50}
 #        ./gen.sh 1 10 25 50 # same, explicit sizes
+#        KOTLIN_VERSION=2.3.20 ./gen.sh
+# Fixtures are partitioned by Kotlin version so two versions can be measured
+# back to back without regenerating.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-FIX_DIR="$HERE/fixtures"
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
+FIX_DIR="$HERE/fixtures/$KOTLIN_VERSION"
 
 SIZES=("${@:-1 10 25 50}")
 # shellcheck disable=SC2206
 SIZES=(${SIZES[@]})
 
-KOTLIN_VERSION="2.1.0"
 JVM_TARGET="25"
 
 write_kolt_toml() {
@@ -32,8 +35,12 @@ sources = ["src"]
 EOF
 }
 
+# The repo dropped its Gradle wrapper (#316), so the gradle comparison mode
+# is only available when a wrapper is supplied via GRADLE_WRAPPER_DIR.
 write_gradle_files() {
   local name="$1"
+  local wrapper_dir="${GRADLE_WRAPPER_DIR:-$REPO_ROOT}"
+  [[ -f "$wrapper_dir/gradlew" ]] || return 0
   cat >"settings.gradle.kts" <<EOF
 rootProject.name = "$name"
 EOF
@@ -56,9 +63,9 @@ application {
 sourceSets["main"].kotlin.srcDirs("src")
 EOF
   mkdir -p "gradle/wrapper"
-  cp "$REPO_ROOT/gradle/wrapper/gradle-wrapper.jar" "gradle/wrapper/"
-  cp "$REPO_ROOT/gradle/wrapper/gradle-wrapper.properties" "gradle/wrapper/"
-  cp "$REPO_ROOT/gradlew" "./"
+  cp "$wrapper_dir/gradle/wrapper/gradle-wrapper.jar" "gradle/wrapper/"
+  cp "$wrapper_dir/gradle/wrapper/gradle-wrapper.properties" "gradle/wrapper/"
+  cp "$wrapper_dir/gradlew" "./"
   chmod +x "./gradlew"
 }
 

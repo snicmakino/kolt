@@ -15,23 +15,35 @@
 #
 # IC modes run sequentially within one fixture: cold populates the cache,
 # then touch/abi-neutral measure incremental rebuilds against that cache.
+#
+# Parameters (environment):
+#   KOTLIN_VERSION  fixture set and konanc version (default 2.5.0)
+#   KONANC_HOME     konanc distribution (default: the kolt-managed one under
+#                   ~/.kolt/toolchains/konanc/<v>; run `kolt build` on a
+#                   fixture once so kolt provisions it and its data dir)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-FIX_DIR="$HERE/fixtures"
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.5.0}"
+FIX_DIR="$HERE/fixtures/$KOTLIN_VERSION"
 
-SIZES=(1 10 25 50)
-CANDIDATES=(ic lib-cache lib-cache-auto ic+lib-cache)
+# shellcheck disable=SC2206
+SIZES=(${SIZES:-1 10 25 50})
+# shellcheck disable=SC2206
+CANDIDATES=(${CANDIDATES:-ic lib-cache lib-cache-auto ic+lib-cache})
 EDIT_MODES=(cold touch abi-neutral)
-N_RUNS=5
+N_RUNS="${N_RUNS:-5}"
 
-KOTLIN_VERSION="2.3.20"
-KONANC="$HOME/.konan/kotlin-native-prebuilt-linux-x86_64-${KOTLIN_VERSION}/bin/konanc"
+KONANC_HOME="${KONANC_HOME:-$HOME/.kolt/toolchains/konanc/$KOTLIN_VERSION}"
+KONANC="$KONANC_HOME/bin/konanc"
+# Same data dir kolt passes (KoltPaths.konanDataDir), so konanc reuses the
+# dependencies kolt already provisioned instead of downloading into ~/.konan.
+KONAN_DATA_DIR="$KONANC_HOME/data"
 NATIVE_TARGET="linux_x64"
 
 # Output file.
-base="$HERE/results-ic-$(date +%Y-%m-%d).md"
+base="$HERE/results-ic-$(date +%Y-%m-%d)-kotlin-${KOTLIN_VERSION}.md"
 if [[ ! -e "$base" ]]; then
   OUT="$base"
 else
@@ -50,11 +62,20 @@ if [[ ! -x "$KONANC" ]]; then
   exit 1
 fi
 
-DIST_CACHE="$HOME/.konan/kotlin-native-prebuilt-linux-x86_64-${KOTLIN_VERSION}/klib/cache"
+DIST_CACHE="$KONANC_HOME/klib/cache"
 if [[ ! -d "$DIST_CACHE" ]]; then
   echo "distribution stdlib cache not found: $DIST_CACHE" >&2
   exit 1
 fi
+
+# Result files are committed, so header paths are repo- or home-relative.
+display_path() {
+  case "$1" in
+    "$REPO_ROOT"/*) echo "${1#"$REPO_ROOT"/}" ;;
+    "$HOME"/*) echo "~/${1#"$HOME"/}" ;;
+    *) echo "<outside repo>/$(basename "$1")" ;;
+  esac
+}
 
 # --- Helpers ---
 
@@ -88,7 +109,11 @@ stats() {
   sorted=($(printf '%s\n' "${nums[@]}" | sort -n))
   local count=${#sorted[@]}
   local mid=$((count / 2))
-  echo "${sorted[$mid]} ${sorted[0]} ${sorted[$((count - 1))]}"
+  local median=${sorted[$mid]}
+  if (( count % 2 == 0 )); then
+    median=$(awk -v a="${sorted[mid - 1]}" -v b="${sorted[mid]}" 'BEGIN { printf "%.1f", (a + b) / 2 }')
+  fi
+  echo "$median ${sorted[0]} ${sorted[$((count - 1))]}"
 }
 
 # --- konanc two-stage build (mirrors kolt's Builder.kt) ---
@@ -101,7 +126,8 @@ konanc_library() {
   local extra=("$@")
   local sources
   sources=($(find "$dir/src" -name '*.kt' | sort))
-  "$KONANC" -target "$NATIVE_TARGET" \
+  "$KONANC" "-Xkonan-data-dir=$KONAN_DATA_DIR" -Xpartial-linkage-loglevel=WARNING \
+    -target "$NATIVE_TARGET" \
     "${sources[@]}" \
     -p library -nopack \
     -o "$dir/build/${name}-klib" \
@@ -114,7 +140,8 @@ konanc_link() {
   local dir="$1"; shift
   local name="$1"; shift
   local extra=("$@")
-  "$KONANC" -target "$NATIVE_TARGET" \
+  "$KONANC" "-Xkonan-data-dir=$KONAN_DATA_DIR" -Xpartial-linkage-loglevel=WARNING \
+    -target "$NATIVE_TARGET" \
     -p program \
     -e "bench.main" \
     "-Xinclude=$dir/build/${name}-klib" \
@@ -143,7 +170,7 @@ do_build() {
       stage2_extra=("-Xcache-directory=$DIST_CACHE")
       ;;
     lib-cache-auto)
-      stage2_extra=("-Xauto-cache-dir=$lib_cache" "-Xauto-cache-from=$HOME/.konan/kotlin-native-prebuilt-linux-x86_64-${KOTLIN_VERSION}/klib")
+      stage2_extra=("-Xauto-cache-dir=$lib_cache" "-Xauto-cache-from=$KONANC_HOME/klib")
       ;;
     ic+lib-cache)
       stage2_extra=(-Xenable-incremental-compilation "-Xic-cache-dir=$ic_cache" "-Xcache-directory=$DIST_CACHE")
@@ -168,12 +195,18 @@ do_build() {
 
 # --- Main ---
 
+CACHE_SIZES=()
+
 {
   echo "# Native IC candidate measurement — $(date +%Y-%m-%d)"
   echo
-  echo "konanc: \`$KONANC\`"
+  echo "konanc: \`$(display_path "$KONANC")\`"
   echo "kotlin: \`$KOTLIN_VERSION\`"
+  echo "konan data dir: \`$(display_path "$KONAN_DATA_DIR")\`"
   echo "host: \`$(uname -srm)\`"
+  echo "JDK (run_konan: \$JAVA_HOME, else PATH): \`$("${JAVA_HOME:+$JAVA_HOME/bin/}java" -version 2>&1 | head -1)\`"
+  echo "harness commit: \`$(git -C "$REPO_ROOT" rev-parse --short HEAD)$(git -C "$REPO_ROOT" diff --quiet -- "$HERE" || echo ' (spike dir modified)')\`"
+  echo "load before series: \`$(uptime)\`"
   echo "runs per cell: $N_RUNS"
   echo
   echo "## Results"
@@ -243,11 +276,15 @@ for n in "${SIZES[@]}"; do
   echo "Cache sizes for native-${n}:" >&2
   du -sh "$dir/build/.ic-cache" 2>/dev/null >&2 || echo "  .ic-cache: n/a" >&2
   du -sh "$dir/build/.lib-cache" 2>/dev/null >&2 || echo "  .lib-cache: n/a" >&2
-  {
-    echo ""
-    echo "Cache sizes (native-${n}): ic-cache=$(du -sh "$dir/build/.ic-cache" 2>/dev/null | cut -f1 || echo n/a), lib-cache=$(du -sh "$dir/build/.lib-cache" 2>/dev/null | cut -f1 || echo n/a)"
-  } >>"$OUT"
+  # Collected and written after the table: a paragraph inside it would end
+  # the Markdown table at the first size.
+  CACHE_SIZES+=("Cache sizes (native-${n}): ic-cache=$(du -sh "$dir/build/.ic-cache" 2>/dev/null | cut -f1 || echo n/a), lib-cache=$(du -sh "$dir/build/.lib-cache" 2>/dev/null | cut -f1 || echo n/a)")
 done
+
+{
+  echo ""
+  printf -- '- %s\n' "${CACHE_SIZES[@]}"
+} >>"$OUT"
 
 echo "" >>"$OUT"
 echo "Results written to $OUT" >&2

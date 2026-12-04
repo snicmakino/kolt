@@ -47,6 +47,9 @@ The daemon loads `kotlin-native-compiler-embeddable.jar` via `URLClassLoader`, i
 
 `-Dkonan.home` is set at daemon JVM startup. `kotlin-native-compiler-embeddable.jar` is passed on the CLI (`--konanc-jar <path>`) and loaded via `URLClassLoader`; it is not linked into the daemon's own classpath.
 
+Every konanc request and cinterop invocation passes `-Xkonan-data-dir` pointing to `KoltPaths.konanDataDir(effectiveCompiler)`, or `~/.kolt/toolchains/konanc/<version>/data`; removing that toolchain also removes its data.
+The data directory is per-invocation state, and both it and the native daemon socket derive from the same HOME and effective compiler version, so no additional reuse fingerprint or launch-time data directory is needed (#563).
+
 Gradle KGP uses `MainKt.daemonMain()` instead of `K2Native.exec()`. The spike tested `exec()` directly across 100 invocations and confirmed stability. `daemonMain` is a thin wrapper; switching is a single-method change if needed.
 
 ### §3 Socket path and lifecycle
@@ -64,6 +67,8 @@ Lifecycle config (initial values, tunable later):
 | Heap watermark | 2 GB | Stage 2 linking uses significant LLVM backend memory |
 | `-Xmx` | 4 GB | Stress test ran cleanly at this limit; pinned as `NativeDaemonBackend.HEAP_CEILING_XMX` |
 
+Measured on a cold release build of kolt itself on Kotlin 2.5.0 (#561, `spike/bench-native-rss/`, 3 runs per path): link-phase RSS peak 1831–1889 MiB on the daemon (-Xmx4G) and 1375–1490 MiB on the subprocess path; largest observed pre-GC heap occupancy over the JVM's lifetime 764–797 MiB and 707–812 MiB. On Linux that subprocess 3G comes from upstream `run_konan`; kolt's `-Xmx3G` in `NativeSubprocessBackend.kt` is only in the Windows argv.
+
 The daemon is spawned on demand by the native client and exits cleanly when any threshold is reached.
 
 ### §4 Wire protocol: new NativeCompile message, same frame format
@@ -79,7 +84,8 @@ NativeCompileResult { exitCode: Int, stderr: String }
 
 Unlike `Message.Compile` (structured fields: workingDir, classpath, sources, outputPath, moduleName), `NativeCompile` passes konanc args as a flat list because `K2Native`'s API is `exec(PrintStream, String[])` — it only accepts CLI args. No BTA exists for native, so there is no structured compilation API to model. The native client already constructs full konanc arg lists in `Builder.nativeLibraryCommand` and `nativeLinkCommand`; forwarding them directly avoids a decompose/recompose round trip.
 
-Diagnostics: stderr returned as a single string, same as the current subprocess path.
+Diagnostics: stderr is returned as a single string. `BuildCommands` forwards each attempt's non-empty stderr once on success or `CompilationFailed`, with no filtering or prefix and with the existing ANSI policy; this exposes all successful konanc warnings, not only partial-linkage warnings. The subprocess backend inherits stderr and returns an empty string.
+The IC link retry preserves the first attempt's diagnostics and emits a retry notice only after the cache reset succeeds; identical diagnostics from separate attempts remain, and the final error reporter prints only the summary (#564).
 
 ### §5 Two-stage build
 

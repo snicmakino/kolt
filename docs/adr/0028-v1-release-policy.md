@@ -16,8 +16,8 @@ date: 2026-04-24
 - Post-v1 breaking changes require a deprecation window of at least
   one minor release with a release-note call-out and a stderr warning
   on hit (§3).
-- v1.0 ships `linuxX64`, `linuxArm64`, `macosX64`, `macosArm64`. All
-  four are required; a linuxX64-only v1.0 is not a valid cut. Windows
+- v1.0 ships `linuxX64`, `linuxArm64`, `macosArm64`. All
+  three are required; a linuxX64-only v1.0 is not a valid cut. Windows
   is out of scope, with no tracking issue, revisited post-v1 (§4).
 - Yank policy: shipped tags are immutable and their tarballs stay
   reachable; yank status is declared in a `YANKED` manifest that
@@ -117,8 +117,8 @@ informal decision that currently lives only in conversation.
   artifact layout per ADR 0025). Reorganisations require either a
   one-time migration on first run or a deprecation window; the
   proposing ADR picks which.
-- **Toolchain cache layout.** `~/.kolt/toolchains/{jdk|kotlinc|konanc}/<version>/`
-  is a v1-stable subset of the on-disk layout above: the three
+- **Toolchain cache layout.** `~/.kolt/toolchains/{jdk|kotlinc|kotlinc-native-image|konanc}/<version>/`
+  is a v1-stable subset of the on-disk layout above: the four
   per-tool subdirectories and their per-version slots will not move
   or rename across 1.x without a major. CI pipelines may cache the
   `~/.kolt/toolchains/` root on a key derived from `kolt.toml` plus
@@ -162,12 +162,14 @@ informal decision that currently lives only in conversation.
 
 ### §4 Platform scope at v1.0
 
-- **All four of `linuxX64`, `linuxArm64`, `macosX64`, `macosArm64`
-  must ship together.** A `linuxX64`-only v1.0 is not a valid cut;
+- **All three of `linuxX64`, `linuxArm64`, `macosArm64` must ship
+  together.** A `linuxX64`-only v1.0 is not a valid cut;
   if #82 or #83 slip, v1.0 slips. The `v1.0` milestone already holds
-  both issues, so this follows from §1 transitively, but the all-four
+  both issues, so this follows from §1 transitively, but the all-three
   rule is called out to prevent a "ship what we have, chase the rest
   as 1.1.0" shortcut.
+- `macosX64` left the set before v1.0: Kotlin 2.5.0 rejects the target
+  and ships no macos-x86_64 konanc (#559).
 - **Windows x64** is tracked in #518. Its release archive follows the same tag and checksum rules.
 - Target addition post-v1.0 is a minor-release event. Removing a
   supported target is a major.

@@ -12,7 +12,6 @@ internal fun mapHostTargetPure(os: String, arch: String): String? =
   when (os to arch) {
     "linux" to "x86_64" -> "linuxX64"
     "linux" to "aarch64" -> "linuxArm64"
-    "macos" to "x86_64" -> "macosX64"
     "macos" to "aarch64" -> "macosArm64"
     "windows" to "x86_64" -> "mingwX64"
     else -> null

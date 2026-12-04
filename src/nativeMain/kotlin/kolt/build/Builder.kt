@@ -147,11 +147,14 @@ internal fun nativeLibraryCommand(
   konancPath: String? = null,
   klibs: List<String> = emptyList(),
   profile: Profile = Profile.Debug,
+  konanDataDir: String,
 ): BuildCommand {
   val outputBase = outputNativeKlibPath(config, profile)
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {
     add(konancPath ?: "konanc")
+    add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     addAll(effectiveSourceDirs(config))
@@ -183,6 +186,7 @@ internal fun nativeLinkCommand(
   konancPath: String? = null,
   klibs: List<String> = emptyList(),
   profile: Profile = Profile.Debug,
+  konanDataDir: String,
 ): BuildCommand {
   val outputPath = outputKexePath(config, profile)
   val outputBase = "${nativeTargetDir(config, profile)}/${config.name}"
@@ -190,6 +194,8 @@ internal fun nativeLinkCommand(
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {
     add(konancPath ?: "konanc")
+    add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     add("-p")
@@ -219,11 +225,14 @@ internal fun nativeTestLibraryCommand(
   konancPath: String? = null,
   klibs: List<String> = emptyList(),
   profile: Profile = Profile.Debug,
+  konanDataDir: String,
 ): BuildCommand {
   val outputBase = outputNativeTestKlibPath(config, profile)
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {
     add(konancPath ?: "konanc")
+    add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     addAll(effectiveSourceDirs(config))
@@ -252,6 +261,7 @@ internal fun nativeTestLinkCommand(
   konancPath: String? = null,
   klibs: List<String> = emptyList(),
   profile: Profile = Profile.Debug,
+  konanDataDir: String,
 ): BuildCommand {
   val outputPath = outputNativeTestKexePath(config, profile)
   val outputBase = "${nativeTargetDir(config, profile)}/${config.name}-test"
@@ -259,6 +269,8 @@ internal fun nativeTestLinkCommand(
   val nativeTarget = konanTargetGradleName(config.build.target)
   val args = buildList {
     add(konancPath ?: "konanc")
+    add("-Xkonan-data-dir=$konanDataDir")
+    add("-Xpartial-linkage-loglevel=WARNING")
     add("-target")
     add(nativeTarget)
     add("-p")
@@ -290,6 +302,7 @@ fun cinteropCommand(
   cinteropPath: String? = null,
   outputDir: String = BUILD_DIR,
   jdkMajorVersion: Int? = null,
+  konanDataDir: String,
 ): BuildCommand {
   val outputBase = "$outputDir/$target/${entry.name}"
   val args = buildList {
@@ -298,6 +311,8 @@ fun cinteropCommand(
       add("-J--sun-misc-unsafe-memory-access=allow")
       add("-J--enable-native-access=ALL-UNNAMED")
     }
+    add("-Xkonan-data-dir")
+    add(konanDataDir)
     add("-target")
     add(konanTargetGradleName(target))
     add("-def")

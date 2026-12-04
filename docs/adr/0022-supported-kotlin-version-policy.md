@@ -8,6 +8,7 @@ date: 2026-04-18
 ## Summary
 
 - **Soft floor: Kotlin 2.3.0.** 2.3+ is first-class (daemon path); `< 2.3` routes to the subprocess fallback with a single warning per cache-miss build. Not a hard reject. (§1, §2)
+- **Native-image subprocess compiler:** linuxX64 with x86-64-v3 CPU/OS support, glibc >= 2.34, compiler >= 2.5.0, and verified plugins; ineligibility silently selects the JVM launcher, while eligible-image provisioning failure warns. (§1)
 - **Forward policy: event-driven at each language release.** On each new `x.y.0` stable, re-run `spike/bta-compat-138/`. GREEN extends the supported range; RED holds and defers to the next release. No pre-commitment to future Kotlin versions. (§3)
 - **Backward policy: event-driven at Kotlin 2.6.0 stable** (projected ~summer 2027). Apply a `(subprocess still functional × observed < 2.3 user base)` matrix to decide soft-floor continuation vs. migration to a hard floor. (§4, §5)
 - **Forward-backward coupling.** If 2.4.0 and 2.5.0 forward spikes both go RED, defer the backward evaluation one language release. Every deferral names the next concrete trigger; never open-ended. (§6)
@@ -60,6 +61,9 @@ kolt officially supports Kotlin 2.3.0 and above as a first-class target. The dae
 Below 2.3.0, kolt does not refuse to run. `config.kotlin.version < 2.3.0` routes through the subprocess fallback with a single stderr warning per affected build (§2). This is a best-effort path: kolt's CI does not exercise it, and failures are triaged at "known unsupported" priority. The subprocess backend has no BTA coupling; observable behaviour is whatever `kotlinc <version>` does with the sources kolt hands it.
 
 Hard-rejecting 2.2.x would cut off users trying kolt against existing projects before they discover whether it works; permissive silence would leave users guessing why their build behaves differently from the documented one. A single warning on the unsupported path threads the needle.
+
+The native-image subprocess compiler is eligible only on linuxX64 with x86-64-v3 CPU/OS support and glibc >= 2.34 for compiler versions >= 2.5.0, with serialization, allopen, noarg, or no plugins; all other combinations retain the managed JVM launcher (#566).
+This is independent of daemon eligibility. Static host, CPU, libc, version, or plugin ineligibility is silent; only failure to provision an eligible image emits a selection warning before falling back to the JVM launcher, without failing compilation merely because the image is unavailable (Decision 2026-12-04, review round 1 of #648).
 
 ### §2 Warning frequency: cache-miss only
 
@@ -114,7 +118,7 @@ The single-version pin from ADR 0019 §1 (`kotlin-build-tools-api:2.3.20`) is re
 - **Socket path segmentation**: `~/.kolt/daemon/<projectHash>/<kotlinVersion>/daemon.sock`, one daemon per `(project, kotlin version)` pair.
 - **BTA-impl JAR fetching**: `BtaImplFetcher` mirrors `PluginJarFetcher` (#65) and follows the ADR 0009 `ensureKotlincBin` template. Per-version BTA-API/impl artifacts are downloaded on first use and cached under `~/.kolt/`.
 - **Daemon CLI `--bta-impl-jars <path>`**: the native client passes the resolved per-version JAR set at daemon spawn time. The daemon's classloader hierarchy (ADR 0019 §3) is unchanged in shape; only the URLs loaded into the impl loader vary.
-- **IC state isolation**: the `<kotlinVersion>` segment of `~/.kolt/daemon/ic/<kotlinVersion>/` (ADR 0019 §5) is the *bundled* baseline, shared by every daemon regardless of the impl it loaded, so it isolates nothing between impls. The two snapshot caches under it are partitioned by the loaded impl's compiler version (`classpath-snapshots/<implVersion>/`, `shrunk-snapshots/<implVersion>/`) because snapshot files are impl-format-specific (#543). Per-project working directories are not partitioned; a project that changes its Kotlin version relies on self-heal.
+- **IC state isolation**: the `<kotlinVersion>` segment of `~/.kolt/daemon/ic/<kotlinVersion>/` (ADR 0019 §5) is the *bundled* baseline, shared by every daemon regardless of the impl it loaded, so it isolates nothing between impls. The two snapshot caches under it are partitioned by the loaded impl's compiler version (`classpath-snapshots/<implVersion>/`, `shrunk-snapshots/<implVersion>/`) because snapshot files are impl-format-specific (#543). Per-project working directories are not partitioned; a Kotlin version change is a full rebuild through BTA's configuration-input tracking (ADR 0019 §5), honoured from impl 2.4.0 (seen on 2.4.0, 2.4.20, 2.5.0). Impl 2.3.0 accepts the key and ignores it, so on 2.3.x a version or compiler-argument change reuses the previous output.
 - **First-build cost**: a one-time BTA-impl fetch on the order of seconds, not tens of seconds. Subsequent builds hit the cached JARs.
 
 `BtaImplFetcher` is not invoked on the `< 2.3` path — that path goes through subprocess and has no BTA coupling.

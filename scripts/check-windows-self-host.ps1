@@ -20,7 +20,6 @@ $ErrorActionPreference = 'Stop'
 $work = (New-Item -ItemType Directory -Path $WorkDirectory).FullName
 $env:HOME = Join-Path $work 'k'
 $env:JAVA_TOOL_OPTIONS = '"-Duser.home=' + $env:HOME + '"'
-$env:KONAN_DATA_DIR = Join-Path $work 'konan'
 $env:Path = "$(Resolve-Path -LiteralPath $RuntimeDllDirectory);$env:Path"
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 
@@ -52,7 +51,11 @@ if ($PSCmdlet.ParameterSetName -eq 'Native') {
     try {
         # The release's daemons may predate HEAD's Windows daemon fixes, and
         # a daemon left running would serve HEAD's requests on the same socket.
+        # A release without -Xkonan-data-dir (#563) would put its
+        # Kotlin/Native data in ~/.konan, which HEAD's kolt must not create.
+        $env:KONAN_DATA_DIR = Join-Path $work 'konan'
         Invoke-Kolt $bootstrap @('build', '--target=mingwX64', '--no-daemon') 'self-build.log' 15 | Out-Null
+        Remove-Item Env:KONAN_DATA_DIR
         Push-Location $stem
         try {
             Invoke-Kolt $kolt @('build', '--no-daemon') 'native-daemon-build.log' 10 | Out-Null
@@ -67,6 +70,9 @@ if ($PSCmdlet.ParameterSetName -eq 'Native') {
         }
     } finally {
         Pop-Location
+    }
+    if (Test-Path -LiteralPath (Join-Path $env:HOME '.konan')) {
+        throw 'Native self-build or self-tests created ~/.konan'
     }
     return
 }

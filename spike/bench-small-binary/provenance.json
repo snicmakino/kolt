@@ -1,0 +1,32 @@
+{
+  "source_commit": "e48825a4ce9e35eef9f3306cf10b034376096abd",
+  "harness_base_commit": "98fc737472f009893b8f3531427ceada9c724b7a",
+  "host": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 7 PRO 7840U, 8 cores / 16 logical CPUs",
+  "jdk": "Temurin 25.0.3+9 LTS",
+  "bootstrap_release": "v0.28.1",
+  "bootstrap_archive_sha256": "f9db857c8b7ffe93972a815f30a59f7ed4f504000f2835353354ffa3c82d58c7",
+  "export_verified_files": 480,
+  "artifacts": {
+    "driver-baseline.kexe": {
+      "bytes": 23589760,
+      "sha256": "2e837d6d83fe4df3d8f2457c1f84f6c75fbe9f039538f88a6cbf71023696fe85"
+    },
+    "driver-small.kexe": {
+      "bytes": 23589856,
+      "sha256": "349713e0c50fe06de9dc70910a46260b969410d4672c522755ec7d72cd5feea9"
+    },
+    "baseline.kexe": {
+      "bytes": 6728272,
+      "sha256": "305a59992081b8eacd09d824240058eb6af15ac0d081d08a6c6241e5d936fbc0"
+    },
+    "small.kexe": {
+      "bytes": 5907608,
+      "sha256": "f0bcbf8a52486c5a2aa36c5af5b3e0da4159dfea250aaebec6eb78365246f6e7"
+    },
+    "daemon/kolt-native-compiler-daemon.jar": {
+      "bytes": 79013,
+      "sha256": "6b6aef32180a08cd8584f04c12194ac98d36a8247f1d0c44178cb673136c6629"
+    }
+  }
+}

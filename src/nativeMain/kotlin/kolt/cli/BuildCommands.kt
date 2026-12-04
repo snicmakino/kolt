@@ -9,6 +9,7 @@ import com.github.michaelbull.result.getOrElse
 import kolt.build.*
 import kolt.build.daemon.BOOTSTRAP_JDK_VERSION
 import kolt.build.daemon.DaemonCompilerBackend
+import kolt.build.daemon.DaemonIcInvalidatingBackend
 import kolt.build.daemon.DaemonPreconditionError
 import kolt.build.daemon.DaemonSetup
 import kolt.build.daemon.JVM_DAEMON_FINGERPRINT_LENGTH
@@ -26,6 +27,7 @@ import kolt.concurrency.LockHandle
 import kolt.concurrency.ProjectLock
 import kolt.config.*
 import kolt.infra.*
+import kolt.infra.output.ColorPolicy
 import kolt.infra.output.eprintDiagnostic
 import kolt.infra.output.eprintError
 import kolt.infra.output.eprintNote
@@ -81,7 +83,19 @@ internal data class BuildResult(
   val javaHome: String? = null,
   val testClasspath: String? = null,
   val bundleClasspaths: Map<String, String> = emptyMap(),
+  val jvmCompilerBin: String? = null,
 )
+
+internal fun ensureTestCompilerBin(
+  built: BuildResult,
+  paths: KoltPaths,
+  useDaemon: Boolean,
+  provision: (KotlinSection, KoltPaths, Boolean) -> Result<String, ToolchainError> =
+    { kotlin, p, daemon ->
+      ensureJvmCompilerBin(kotlin, p, requireJvmLibraries = daemon)
+    },
+): Result<String, ToolchainError> =
+  built.jvmCompilerBin?.let { Ok(it) } ?: provision(built.config.kotlin, paths, useDaemon)
 
 // Pure JVM-test argv builder: resolves declared `[test.sys_props]` against
 // `projectRoot` and `bundleClasspaths`, then produces the `java ...`
@@ -399,7 +413,7 @@ private fun doCheckInner(useDaemon: Boolean, profile: Profile): Result<Unit, Int
       return Err(EXIT_BUILD_ERROR)
     }
   val managedKotlincBin =
-    ensureKotlincBin(config.kotlin.effectiveCompiler, paths).getOrElse {
+    ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = false).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_BUILD_ERROR)
     }
@@ -573,7 +587,7 @@ private fun doBuildInner(
   // below leaves cached=null for the next run (#50).
   if (fileExists(stateFile)) deleteFile(stateFile)
   val managedKotlincBin =
-    ensureKotlincBin(config.kotlin.effectiveCompiler, paths).getOrElse {
+    ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = useDaemon).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_BUILD_ERROR)
     }
@@ -604,10 +618,14 @@ private fun doBuildInner(
       }
 
   val subprocessBackend =
-    SubprocessCompilerBackend(
-      kotlincBin = managedKotlincBin,
-      javaHome = managedJdkBins.home,
-      jdkMajorVersion = jdkMajorVersionFor(config),
+    DaemonIcInvalidatingBackend(
+      SubprocessCompilerBackend(
+        kotlincBin = managedKotlincBin,
+        javaHome = managedJdkBins.home,
+        jdkMajorVersion = jdkMajorVersionFor(config),
+      ),
+      paths,
+      cwd,
     )
   val backend: CompilerBackend =
     resolveCompilerBackend(
@@ -659,14 +677,16 @@ private fun doBuildInner(
     )
 
   println("compiling ${config.name}...")
-  backend.compile(request).getOrElse { error ->
-    if (error is CompileError.CompilationFailed) {
-      val body = renderCompilationFailure(error)
-      if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+  val outcome =
+    backend.compile(request).getOrElse { error ->
+      if (error is CompileError.CompilationFailed) {
+        val body = renderCompilationFailure(error)
+        if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+      }
+      eprintln(formatCompileError(error, "compilation"))
+      return Err(EXIT_BUILD_ERROR)
     }
-    eprintln(formatCompileError(error, "compilation"))
-    return Err(EXIT_BUILD_ERROR)
-  }
+  printCompileWarnings(outcome)
 
   val existingResourceDirs = filterExistingDirs(config.build.resources, "resource")
   for (resourceDir in existingResourceDirs) {
@@ -719,6 +739,7 @@ private fun doBuildInner(
       javaHome = managedJdkBins.home,
       testClasspath = testClasspath,
       bundleClasspaths = resolutionOutcome.bundleClasspaths,
+      jvmCompilerBin = managedKotlincBin,
     )
   )
 }
@@ -860,6 +881,7 @@ private fun doNativeBuildInner(
       konancPath = managedKonancBin,
       klibs = klibs,
       profile = profile,
+      konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
     )
   ensureDirectoryRecursive(libraryCmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
     eprintError("could not create directory ${error.path}")
@@ -870,7 +892,7 @@ private fun doNativeBuildInner(
   // `nativeLibraryCommand` / `nativeLinkCommand` put the binary at [0]
   // for the subprocess call site; strip it when handing off to the
   // backend so the daemon and subprocess paths share the same argv shape.
-  backend.compile(libraryCmd.args.drop(1)).getOrElse { error ->
+  runNativeCompileAttempt(backend, libraryCmd.args.drop(1)).getOrElse { error ->
     reportNativeCompileError(error, "compilation")
     return Err(EXIT_BUILD_ERROR)
   }
@@ -891,6 +913,7 @@ private fun doNativeBuildInner(
         konancPath = managedKonancBin,
         klibs = klibs,
         profile = profile,
+        konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
       )
     println("linking ${config.name} (native)...")
     runNativeLinkWithIcFallback(backend, linkCmd.args.drop(1)) {
@@ -926,14 +949,27 @@ private fun doNativeBuildInner(
   return Ok(BuildResult(config, classpath = null, javaPath = null))
 }
 
-// Surface konanc stderr before the one-line fallback/error summary so the
-// user sees the actual diagnostic. CompilationFailed rides the
-// backend-supplied stderr; other variants don't have diagnostic content.
-private fun reportNativeCompileError(error: NativeCompileError, context: String) {
-  if (error is NativeCompileError.CompilationFailed && error.stderr.isNotEmpty()) {
-    eprintln(maybeStripAnsi(error.stderr.trimEnd('\n')))
-  }
-  eprintln(formatNativeCompileError(error, context))
+internal fun runNativeCompileAttempt(
+  backend: NativeCompilerBackend,
+  args: List<String>,
+  stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
+): Result<NativeCompileOutcome, NativeCompileError> {
+  val result = backend.compile(args)
+  val stderr =
+    when (val error = result.getError()) {
+      is NativeCompileError.CompilationFailed -> error.stderr
+      else -> result.get()?.stderr.orEmpty()
+    }
+  if (stderr.isNotEmpty()) stderrSink(maybeStripAnsi(stderr))
+  return result
+}
+
+internal fun reportNativeCompileError(
+  error: NativeCompileError,
+  context: String,
+  sink: (String) -> Unit = ::eprintln,
+) {
+  sink(formatNativeCompileError(error, context))
 }
 
 // On konanc non-zero exit, retry once after wiping the IC cache — konanc
@@ -953,13 +989,20 @@ private fun reportNativeCompileError(error: NativeCompileError, context: String)
 internal fun runNativeLinkWithIcFallback(
   backend: NativeCompilerBackend,
   args: List<String>,
+  stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
+  policy: ColorPolicy = ColorPolicy.current(),
   wipeCache: () -> Boolean,
 ): Result<NativeCompileOutcome, NativeCompileError> {
-  val first = backend.compile(args)
+  val first = runNativeCompileAttempt(backend, args, stderrSink)
   val firstError = first.getError() ?: return first
   if (firstError !is NativeCompileError.CompilationFailed) return first
   if (!wipeCache()) return first
-  return backend.compile(args)
+  eprintNote(
+    "cleared native IC cache; retrying link",
+    policy = policy,
+    sink = { stderrSink(it + "\n") },
+  )
+  return runNativeCompileAttempt(backend, args, stderrSink)
 }
 
 private fun newestDefMtime(config: KoltConfig): Long? {
@@ -1003,6 +1046,7 @@ private fun runCinterop(
         target = target,
         cinteropPath = managedCinteropBin,
         jdkMajorVersion = if (isWindowsHost) null else jdkMajorVersion,
+        konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
       )
     ensureDirectoryRecursive(cmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
       eprintError("could not create directory ${error.path}")
@@ -1282,7 +1326,7 @@ private fun doTestInner(
       return Err(EXIT_TEST_ERROR)
     }
   val managedKotlincBin =
-    ensureKotlincBin(config.kotlin.effectiveCompiler, paths).getOrElse {
+    ensureTestCompilerBin(buildResult, paths, useDaemon).getOrElse {
       eprintError("${it.message}")
       return Err(EXIT_TEST_ERROR)
     }
@@ -1316,10 +1360,14 @@ private fun doTestInner(
       }
 
   val testSubprocessBackend =
-    SubprocessCompilerBackend(
-      kotlincBin = managedKotlincBin,
-      javaHome = javaHome,
-      jdkMajorVersion = jdkMajorVersionFor(config),
+    DaemonIcInvalidatingBackend(
+      SubprocessCompilerBackend(
+        kotlincBin = managedKotlincBin,
+        javaHome = javaHome,
+        jdkMajorVersion = jdkMajorVersionFor(config),
+      ),
+      paths,
+      cwd,
     )
   // #376: route the test compile through the same daemon-or-fallback path as
   // the main compile. The compileScope=Test segment isolates the BTA
@@ -1368,14 +1416,16 @@ private fun doTestInner(
       friendPaths = listOf(absMainClassesDir),
     )
   println("compiling tests...")
-  testBackend.compile(testRequest).getOrElse { error ->
-    if (error is CompileError.CompilationFailed) {
-      val body = renderCompilationFailure(error)
-      if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+  val testOutcome =
+    testBackend.compile(testRequest).getOrElse { error ->
+      if (error is CompileError.CompilationFailed) {
+        val body = renderCompilationFailure(error)
+        if (body.isNotEmpty()) eprintln(maybeStripAnsi(body))
+      }
+      eprintln(formatCompileError(error, "test compilation"))
+      return Err(EXIT_BUILD_ERROR)
     }
-    eprintln(formatCompileError(error, "test compilation"))
-    return Err(EXIT_BUILD_ERROR)
-  }
+  printCompileWarnings(testOutcome)
 
   // Persist new state — only `testArtifactMtime` moves between the
   // cache check above and here. The lockfile / sources / config / def
@@ -1544,6 +1594,7 @@ private fun doNativeTest(
       konancPath = managedKonancBin,
       klibs = klibs,
       profile = profile,
+      konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
     )
   ensureDirectoryRecursive(libraryCmd.outputPath.substringBeforeLast('/')).getOrElse { error ->
     eprintError("could not create directory ${error.path}")
@@ -1552,7 +1603,7 @@ private fun doNativeTest(
   println("compiling tests (native)...")
   // ADR 0024 §4: backend.compile takes konanc args *after* the binary;
   // mirror doNativeBuildInner's drop(1).
-  backend.compile(libraryCmd.args.drop(1)).getOrElse { error ->
+  runNativeCompileAttempt(backend, libraryCmd.args.drop(1)).getOrElse { error ->
     reportNativeCompileError(error, "test compilation")
     return Err(EXIT_BUILD_ERROR)
   }
@@ -1563,9 +1614,10 @@ private fun doNativeTest(
       konancPath = managedKonancBin,
       klibs = klibs,
       profile = profile,
+      konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
     )
   println("linking tests (native)...")
-  backend.compile(linkCmd.args.drop(1)).getOrElse { error ->
+  runNativeCompileAttempt(backend, linkCmd.args.drop(1)).getOrElse { error ->
     reportNativeCompileError(error, "test linking")
     return Err(EXIT_BUILD_ERROR)
   }
@@ -1622,6 +1674,11 @@ internal fun ensureJdkBinsFromConfig(
 
 internal const val WARNING_DAEMON_DIR_UNWRITABLE =
   "warning: could not create daemon state directory — falling back to subprocess compile"
+
+// The subprocess path leaves `stderr` empty: kotlinc already wrote to the inherited stream.
+private fun printCompileWarnings(outcome: CompileOutcome) {
+  if (outcome.stderr.isNotEmpty()) eprintln(maybeStripAnsi(outcome.stderr.trimEnd('\n')))
+}
 
 // Daemon is never load-bearing for correctness (ADR 0016 §5): any
 // precondition or wiring failure degrades to the subprocess backend.

@@ -30,7 +30,7 @@ kolt init                # scaffolds into the current directory
 | Flag | Meaning |
 |------|---------|
 | `--app` (default) / `--lib` | Project kind. App scaffolds `src/Main.kt` with `fun main()`; lib scaffolds `src/Lib.kt` with `fun greet()` and omits `[build] main`. |
-| `--target <jvm\|linuxX64\|linuxArm64\|macosX64\|macosArm64\|mingwX64>` | Build target (default `jvm`). Non-jvm targets omit `jvm_target`. |
+| `--target <jvm\|linuxX64\|linuxArm64\|macosArm64\|mingwX64>` | Build target (default `jvm`). Non-jvm targets omit `jvm_target`. |
 | `--group <com.example>` | Nest sources under `<group>/<name>/` and add matching `package` declarations. App's `main` becomes the FQN (`com.example.myapp.main`). |
 
 Both `--target VALUE` and `--target=VALUE` (and the same for `--group`) are accepted. Repeating a flag with the same value is fine; conflicting values error out.
@@ -70,7 +70,7 @@ kolt publish                Publish a kind = "lib" project to a Maven repository
 kolt self update            Update kolt to the latest GitHub release (linuxX64)
 kolt self update --check    Report whether a newer release exists (no install)
 
-kolt toolchain install      Install kotlinc version defined in kolt.toml
+kolt toolchain install      Preinstall toolchains defined in kolt.toml
 
 kolt daemon stop            Stop the compiler daemon for this project
 kolt daemon stop --all      Stop all compiler daemons
@@ -86,7 +86,7 @@ kolt --version              Show version
 | `--watch` | Watch source files and re-run on change (build/test/run). Not supported for `check` — use an LSP for editor type-check feedback. |
 | `--no-daemon` | Skip the warm compiler daemon for this invocation. Always available, even on Kotlin versions outside the daemon's supported range (ADR 0022). |
 | `--release` | Build under the release profile. Native: enables `-opt`, omits `-g`, writes artifacts to `build/release/`. JVM: declared no-op; the artifact still moves to `build/release/<name>.jar`. Debug remains the default. |
-| `--target <name>` | Override the effective target for one invocation. Accepts `jvm`, `linuxX64`, `linuxArm64`, `macosX64`, `macosArm64`, `mingwX64`. Honored on `kolt build` and `kolt test`; silently ignored on `kolt run` / `check` / `publish` / `fmt`. See **Target Selection** below. |
+| `--target <name>` | Override the effective target for one invocation. Accepts `jvm`, `linuxX64`, `linuxArm64`, `macosArm64`, `mingwX64`. Honored on `kolt build` and `kolt test`; silently ignored on `kolt run` / `check` / `publish` / `fmt`. See **Target Selection** below. |
 | `-D<key>=<value>` | JVM system property for `kolt test` / `kolt run` (JVM target only). Overlays declared `[test.sys_props]` / `[run.sys_props]`; same-key collisions drop the toml entry. CLI values are literal-only. |
 
 ### Target Selection
@@ -226,7 +226,7 @@ package = "libcurl"
 | `[kotlin] version` | Kotlin language/API version (and the default compiler version) | (required) |
 | `[kotlin] compiler` | Override kotlinc/daemon version independently of `version`. Must be `>= version`. | `version` |
 | `[kotlin.plugins]` | Compiler plugins (`serialization`, `allopen`, `noarg`) | `{}` |
-| `[build] target` | `"jvm"` or a KonanTarget (`"linuxX64"`, `"linuxArm64"`, `"macosX64"`, `"macosArm64"`, `"mingwX64"`) | (required) |
+| `[build] target` | `"jvm"` or a KonanTarget (`"linuxX64"`, `"linuxArm64"`, `"macosArm64"`, `"mingwX64"`) | (required) |
 | `[build] jvm_target` | JVM bytecode target | `"25"` |
 | `[build] jdk` | JDK version pin for daemon/runtime | (host JDK) |
 | `[build] main` | Entry point function FQN (e.g. `"main"` or `"com.example.main"`) | (required) |
@@ -367,14 +367,18 @@ kolt test -- <extra runner args>
 ## Toolchain Management
 
 ```sh
-kolt toolchain install   # Download kotlinc version from kolt.toml
+kolt toolchain install   # Preinstall configured toolchains
+kolt toolchain list      # List installed toolchains
+kolt toolchain remove kotlinc-native-image 2.5.0
 ```
 
-Stored at `~/.kolt/toolchains/kotlinc/{version}/`. Used automatically when available, falls back to system `kotlinc`.
+Toolchains are installed automatically under `~/.kolt/toolchains/`; kolt does not select a compiler from PATH. The JVM launcher lives in `kotlinc/<version>/`, and the GraalVM compiler image has a separate `kotlinc-native-image/<version>/` listing and removal entry. On linuxX64 with x86-64-v3 CPU/OS support, glibc >= 2.34, compiler versions 2.5.0 or later, and only serialization, allopen, noarg, or no plugins, subprocess compilation uses the image. Other configurations silently use the managed JVM launcher. Only failure to provision an eligible image emits a selection warning explaining the JVM fallback. Main and test compilation share that selection within one invocation. Image compilation errors are not retried on the JVM. Image-only compilation needs a JDK but skips the JVM compiler distribution; daemon-enabled builds also provision its compiler libraries.
+
+`kolt info` identifies the JVM subprocess compiler without downloading it. Missing or incomplete installations are shown as `(not installed)` and JSON omits `compilerPath`; a missing eligible image will be provisioned on compilation, with JVM fallback on failure.
 
 ### CI cache
 
-`~/.kolt/toolchains/` is a stable cache target across the 1.x line (per ADR 0028 §3): the `jdk/<version>/`, `kotlinc/<version>/`, and `konanc/<version>/` subpaths will not be reorganised without a major release. Cache the directory on a key derived from `kolt.toml` (so a Kotlin/JDK pin bump invalidates) and you'll keep hits across patch and minor upgrades. The bootstrap JDK that powers the warm compiler daemon (ADR 0017) lives in the same directory, so a single cache step also avoids re-downloading the daemon JDK on every run.
+`~/.kolt/toolchains/` is a stable cache target across the 1.x line (per ADR 0028 §3): the `jdk/<version>/`, `kotlinc/<version>/`, `kotlinc-native-image/<version>/`, and `konanc/<version>/` subpaths will not be reorganised without a major release. Cache the directory on a key derived from `kolt.toml` (so a Kotlin/JDK pin bump invalidates) and you'll keep hits across patch and minor upgrades. The bootstrap JDK that powers the warm compiler daemon (ADR 0017) lives in the same directory, so a single cache step also avoids re-downloading the daemon JDK on every run.
 
 GitHub Actions:
 
@@ -392,7 +396,7 @@ The `restore-keys` fallback lets a `kolt.toml` edit reuse the previous cache as 
 
 ## Kotlin Version Support
 
-kolt supports **Kotlin 2.3.0 and above** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.5.0 is the bundled default (no fetch on first build); other versions get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.3.0 is a soft floor — `kolt build` falls back to subprocess with a one-line warning, or silence it with `--no-daemon`. Forward support (2.4.x+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
+kolt supports **Kotlin 2.3.0 and above** on the daemon path, including `[kotlin.plugins]` projects. Kotlin 2.5.0 is the bundled default (no fetch on first build); other versions get `kotlin-build-tools-impl` fetched from Maven Central on first use. Below 2.3.0 is a soft floor — `kolt build` falls back to subprocess with a one-line warning, or silence this daemon warning with `--no-daemon`. Forward support (2.4.x+) is re-evaluated at each Kotlin language release. Policy: ADR 0022.
 
 ### Pinning `[kotlin] compiler` independently of `version`
 

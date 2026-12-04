@@ -5,6 +5,10 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
+import kolt.build.CompileError
+import kolt.build.CompileOutcome
+import kolt.build.CompileRequest
+import kolt.build.CompilerBackend
 import kolt.build.Profile
 import kolt.build.nativeIcCacheDir
 import kolt.config.KoltConfig
@@ -34,11 +38,11 @@ internal fun cleanDaemonIcStateForProject(
   val icRoot = paths.daemonIcDir
   if (!fileExists(icRoot)) return Ok(Unit)
   val projectId = daemonIcProjectIdOf(absProjectPath)
-  // Listing failure after the existence check is exotic (TOCTOU / perm flip);
-  // treat it as "nothing to clean" rather than failing the user-visible clean.
+  // An unlistable root is an Err, not "nothing to clean": the subprocess path relies on
+  // removal having happened. `kolt clean` turns the Err into a warning.
   val versions =
     listSubdirectories(icRoot).getOrElse {
-      return Ok(Unit)
+      return Err(RemoveFailed(icRoot))
     }
   for (version in versions) {
     val projectIcDir = "$icRoot/$version/$projectId"
@@ -62,4 +66,25 @@ internal fun wipeNativeIcCache(config: KoltConfig, profile: Profile): Boolean {
   val error = result.getError()!!
   eprintln("warning: could not remove ${error.path}")
   return false
+}
+
+// The subprocess path writes the JVM output dir without BTA seeing it, so BTA's
+// configuration-input tracking (ADR 0019 §5) cannot notice that the classes on disk
+// came from another configuration. Dropping the project's daemon IC state makes the
+// next daemon compile start cold; if it cannot be dropped, the subprocess must not write.
+internal class DaemonIcInvalidatingBackend(
+  private val inner: CompilerBackend,
+  private val paths: KoltPaths,
+  private val absProjectPath: String,
+) : CompilerBackend {
+  override fun compile(request: CompileRequest): Result<CompileOutcome, CompileError> {
+    cleanDaemonIcStateForProject(paths, absProjectPath).getOrElse { err ->
+      return Err(
+        CompileError.BackendUnavailable.Other(
+          "could not remove daemon incremental state at ${err.path}; remove it and retry"
+        )
+      )
+    }
+    return inner.compile(request)
+  }
 }

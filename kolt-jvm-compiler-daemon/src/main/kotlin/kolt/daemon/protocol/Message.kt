@@ -26,7 +26,7 @@ sealed interface Message {
     val friendPaths: List<String> = emptyList(),
   ) : Message
 
-  // TODO(#14 Phase A): structured diagnostics — see ADR 0016.
+  // `diagnostics` stays empty; `stderr` carries kotlinc-style text (ADR 0019 §7).
   @Serializable
   @SerialName("CompileResult")
   data class CompileResult(

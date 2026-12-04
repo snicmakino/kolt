@@ -1,0 +1,746 @@
+[
+  {
+    "tag": "v2.3.0",
+    "prerelease": false,
+    "published_at": "2025-12-16T13:29:31Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.0",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.20-Beta1",
+    "prerelease": true,
+    "published_at": "2026-01-08T11:05:41Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.20-Beta1",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.10-RC",
+    "prerelease": true,
+    "published_at": "2026-01-19T11:06:16Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.10-RC",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.20-Beta2",
+    "prerelease": true,
+    "published_at": "2026-01-29T11:23:51Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.20-Beta2",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.10-RC2",
+    "prerelease": true,
+    "published_at": "2026-02-02T11:07:44Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.10-RC2",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.10",
+    "prerelease": false,
+    "published_at": "2026-02-05T11:48:04Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.10",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.20-RC",
+    "prerelease": true,
+    "published_at": "2026-02-19T13:11:27Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.20-RC",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.20-RC2",
+    "prerelease": true,
+    "published_at": "2026-03-03T11:47:42Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.20-RC2",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.20-RC3",
+    "prerelease": true,
+    "published_at": "2026-03-10T12:54:01Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.20-RC3",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.20",
+    "prerelease": false,
+    "published_at": "2026-03-16T09:37:25Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.20",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.0-Beta1",
+    "prerelease": true,
+    "published_at": "2026-03-31T13:10:43Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.0-Beta1",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.21-RC",
+    "prerelease": true,
+    "published_at": "2026-04-07T12:24:41Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.21-RC",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.21-RC2",
+    "prerelease": true,
+    "published_at": "2026-04-16T13:59:12Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.21-RC2",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.0-Beta2",
+    "prerelease": true,
+    "published_at": "2026-04-22T09:52:15Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.0-Beta2",
+    "assets": []
+  },
+  {
+    "tag": "v2.3.21",
+    "prerelease": false,
+    "published_at": "2026-04-23T10:11:51Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.3.21",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.0-RC",
+    "prerelease": true,
+    "published_at": "2026-05-13T12:30:38Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.0-RC",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.0-RC2",
+    "prerelease": true,
+    "published_at": "2026-05-27T12:43:02Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.0-RC2",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.0",
+    "prerelease": false,
+    "published_at": "2026-06-03T09:31:47Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.0",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.20-Beta1",
+    "prerelease": true,
+    "published_at": "2026-06-24T13:16:57Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.20-Beta1",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.10-RC",
+    "prerelease": true,
+    "published_at": "2026-06-25T09:46:40Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.10-RC",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.10-RC2",
+    "prerelease": true,
+    "published_at": "2026-07-07T12:46:47Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.10-RC2",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.10",
+    "prerelease": false,
+    "published_at": "2026-07-14T10:47:27Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.10",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.20-Beta2",
+    "prerelease": true,
+    "published_at": "2026-07-22T11:41:10Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.20-Beta2",
+    "assets": [
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-Beta2.spdx.json",
+        "digest": "sha256:539f38ed04fc045d58f33178c7a6a599b426dfe49190a7150c8fa66f5eb695a9",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-linux-x86_64-2.4.20-Beta2.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-Beta2.tar.gz",
+        "digest": "sha256:eec4dc1ae89cad00d3a733635c77c7e1a987a61c4b5835a54933dc2fb3d49763",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-linux-x86_64-2.4.20-Beta2.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-Beta2.tar.gz.sha256",
+        "digest": "sha256:6e81f651974cab0586541cc333d63f61471f0cf2a5f4a03d71a08dbb36600673",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-linux-x86_64-2.4.20-Beta2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-Beta2.spdx.json",
+        "digest": "sha256:55bad2db2b5b0b17d475d5d498c6246f31410972225dc0f42afd2e2043100106",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-macos-aarch64-2.4.20-Beta2.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-Beta2.tar.gz",
+        "digest": "sha256:571a674ef5b4bfc5304b7bbdcd413077573f242b9116e8cd5b2846b0687dfe3a",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-macos-aarch64-2.4.20-Beta2.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-Beta2.tar.gz.sha256",
+        "digest": "sha256:2488ee0281a7468cace5e0075c822338dc303f8924a129d9d534d2ee59578f54",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-macos-aarch64-2.4.20-Beta2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-Beta2.spdx.json",
+        "digest": "sha256:1733aadaa2195a5e32e1e10a3a11b25e030958050d440780667fbbb39b291497",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-windows-x86_64-2.4.20-Beta2.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-Beta2.zip",
+        "digest": "sha256:eea16395ef43b0c0c7749250e2ce19cdb650b884c19c74f327d1d0459607dd2d",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-windows-x86_64-2.4.20-Beta2.zip"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-Beta2.zip.sha256",
+        "digest": "sha256:f67dca8345fec0982a4620ed03d4e0fff1ae46046aff30001282d19828dc95c0",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-Beta2/kotlin-native-image-windows-x86_64-2.4.20-Beta2.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.4.20-RC",
+    "prerelease": true,
+    "published_at": "2026-08-12T09:36:59Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.20-RC",
+    "assets": [
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC.spdx.json",
+        "digest": "sha256:96dee788429f3c1afcab4ac0cce5e813f9afbbf3b53763c323924145b85efd5e",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-linux-x86_64-2.4.20-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC.tar.gz",
+        "digest": "sha256:7aa68c2565210869aa968863eb1c9f91006fb2e89022dd23493e0851730d3841",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-linux-x86_64-2.4.20-RC.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC.tar.gz.sha256",
+        "digest": "sha256:ea6a3d96ea407f388982cd6c3e576de8af6b2a55e75b90767e98979d77b5ab54",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-linux-x86_64-2.4.20-RC.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC.spdx.json",
+        "digest": "sha256:67c211b5f50729ec60e34f13d35a146bc000e609314df23b1c50f1d7eb49f5e7",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-macos-aarch64-2.4.20-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC.tar.gz",
+        "digest": "sha256:a6903ac400fd31ce31fdf5b218a8fcb4c04c9c5990dfc27c019cf855c547b540",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-macos-aarch64-2.4.20-RC.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC.tar.gz.sha256",
+        "digest": "sha256:04edfec8f6477ac554fa093c7d0fde45b81aeadee314e6c6d8b26bd0f1af206f",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-macos-aarch64-2.4.20-RC.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC.spdx.json",
+        "digest": "sha256:db6f60167ca24aed59aa0119d6c606130f35cbe90217662011c505f4950735c1",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-windows-x86_64-2.4.20-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC.zip",
+        "digest": "sha256:9c28106d85cef7624d722ae4c5b2126cb47352cf54c1543888a0cbc14d3f4168",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-windows-x86_64-2.4.20-RC.zip"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC.zip.sha256",
+        "digest": "sha256:692766a71acbea76e181a74b259b542ad618d446a1a8952123881d5b625cb415",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC/kotlin-native-image-windows-x86_64-2.4.20-RC.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.4.20-RC2",
+    "prerelease": true,
+    "published_at": "2026-08-26T10:02:56Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.20-RC2",
+    "assets": [
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC2.spdx.json",
+        "digest": "sha256:e939c54601ff15b9af219ab8d3a62dd58a6087c5a2f91eebfcea790938604834",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-linux-x86_64-2.4.20-RC2.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC2.tar.gz",
+        "digest": "sha256:eb4397ae49ad7482f9a89a9ff47571d06cd21e3c3de905cc4fd09e640fd509ee",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-linux-x86_64-2.4.20-RC2.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC2.tar.gz.sha256",
+        "digest": "sha256:46ada37dc92e0e0a4aa65176d45d6676e37a8899dcb4d883a7d0e45125394ddd",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-linux-x86_64-2.4.20-RC2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC2.spdx.json",
+        "digest": "sha256:e7f70759137ca6b1cbf7a0af3b105c1ea23f9cce83f1622018f83132d882c374",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-macos-aarch64-2.4.20-RC2.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC2.tar.gz",
+        "digest": "sha256:df596f29caa8db8847a957023d6232edbbc020fed8ee978f55fad3e41d0d4ec9",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-macos-aarch64-2.4.20-RC2.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC2.tar.gz.sha256",
+        "digest": "sha256:897a10f1722b957c012f1d7c1fea36a323c4a7ef8741cfc6cbd307149160f633",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-macos-aarch64-2.4.20-RC2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC2.spdx.json",
+        "digest": "sha256:a803d5a57c1de214f59e5cde395fdb86a0967575759c9b354a83fcb34335c158",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-windows-x86_64-2.4.20-RC2.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC2.zip",
+        "digest": "sha256:b163110f535aa734da1f5feddbf58d9c7f5cd9c475b48a1a791253f397f57dda",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-windows-x86_64-2.4.20-RC2.zip"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC2.zip.sha256",
+        "digest": "sha256:0a4caec6e42c07ede309aa700d7cfead737941953beb4a88c40235edfa1e3d07",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC2/kotlin-native-image-windows-x86_64-2.4.20-RC2.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.4.20-RC3",
+    "prerelease": true,
+    "published_at": "2026-09-02T09:49:47Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.20-RC3",
+    "assets": [
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC3.spdx.json",
+        "digest": "sha256:0dc1da6ffc69a7e65b477dd95a47187e201d9dc1de28f8bdece8ada608d55d1e",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-linux-x86_64-2.4.20-RC3.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC3.tar.gz",
+        "digest": "sha256:b6f0bb4101f244ad8002b9579aa8c8f56e4433d21b5c830af1427e576bd5dea9",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-linux-x86_64-2.4.20-RC3.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20-RC3.tar.gz.sha256",
+        "digest": "sha256:0741c6156a978d5092021d4b1a015b99d3eac68b6859dcdd8aac0120435e021b",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-linux-x86_64-2.4.20-RC3.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC3.spdx.json",
+        "digest": "sha256:daa3970575e5d74fb1019d6b72e965869fe00e05173263fcdc109f7db7fd5397",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-macos-aarch64-2.4.20-RC3.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC3.tar.gz",
+        "digest": "sha256:fc741bb923dd1b707bfdddbcb53bd94cc950de6c8e0292570c4d93898429b361",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-macos-aarch64-2.4.20-RC3.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20-RC3.tar.gz.sha256",
+        "digest": "sha256:094da205664099a8678c199699b3d7d24b725c4931d595d9207a17ffb9e59560",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-macos-aarch64-2.4.20-RC3.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC3.spdx.json",
+        "digest": "sha256:45f22ab20695b3ed1a6ab7c956575b2f65ddc5ead8c678f47e39ba365dea3a53",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-windows-x86_64-2.4.20-RC3.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC3.zip",
+        "digest": "sha256:93c1b4424031756dbecefab1f911f3e2887f7d9430875d2599a7151843949b14",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-windows-x86_64-2.4.20-RC3.zip"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20-RC3.zip.sha256",
+        "digest": "sha256:620f68c3f6125ce43efc240f40a8f9f90a21e0fada29dbb12bff6d2f97a0374f",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20-RC3/kotlin-native-image-windows-x86_64-2.4.20-RC3.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.4.20",
+    "prerelease": false,
+    "published_at": "2026-09-07T10:31:56Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.20",
+    "assets": [
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20.spdx.json",
+        "digest": "sha256:1cb818ebd56377e299f2186434db98221646da5c3b36df5e57f814b7acce1ec8",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-linux-x86_64-2.4.20.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20.tar.gz",
+        "digest": "sha256:a249c9270ab8fed93f9d54756677b3fa3da652b80791227036231b5869d5d73f",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-linux-x86_64-2.4.20.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.20.tar.gz.sha256",
+        "digest": "sha256:7cc7ad2226263575cf6dfcdb6251771177fd75cd9003eb51e0fce097664380f7",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-linux-x86_64-2.4.20.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20.spdx.json",
+        "digest": "sha256:e40488b5e79856dd18974cee21da19f868bd544706ec83d8eac637bf076d4c36",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-macos-aarch64-2.4.20.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20.tar.gz",
+        "digest": "sha256:d6106a9dac8e26d338a0348b2be4a48fb1fd750b3f3da5c2c2bc3fa660d25738",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-macos-aarch64-2.4.20.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.20.tar.gz.sha256",
+        "digest": "sha256:709997f66f5605788208135281f7776933221664a0ddb23b615deabe84038a48",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-macos-aarch64-2.4.20.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20.spdx.json",
+        "digest": "sha256:3150e3743cff26760ebb0fe9e7f332cde8d73c476bdd7132b0b1f1cbc484eefe",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-windows-x86_64-2.4.20.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20.zip",
+        "digest": "sha256:8d01826d0b085cccd6bd299c29c7e925e3d202e7ea1ec9a12229d751c6426a03",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-windows-x86_64-2.4.20.zip"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.20.zip.sha256",
+        "digest": "sha256:4960322ca060d98271e316c99e2b642f7c8d59ea12b95f37e336eb32cc7f5f22",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-native-image-windows-x86_64-2.4.20.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.5.0-Beta1",
+    "prerelease": true,
+    "published_at": "2026-09-23T12:02:11Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-Beta1",
+    "assets": []
+  },
+  {
+    "tag": "v2.4.21-RC",
+    "prerelease": true,
+    "published_at": "2026-09-30T11:30:47Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.21-RC",
+    "assets": [
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.21-RC.spdx.json",
+        "digest": "sha256:bad06dc302aee6ba8ed4d31def77b3185952fe02b49b0123cb808bf16bc162ec",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-linux-x86_64-2.4.21-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.21-RC.tar.gz",
+        "digest": "sha256:2004a654331357bcb14566a19102576fcf49da76d4e4485db2b83b98a0474055",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-linux-x86_64-2.4.21-RC.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.21-RC.tar.gz.sha256",
+        "digest": "sha256:1a4bff1bd1d474fa8bab326989ecf3767ce060d78cf9b29221c61ac3681010ed",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-linux-x86_64-2.4.21-RC.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.21-RC.spdx.json",
+        "digest": "sha256:d386c5975f30c6d9d6a1b9a41754f6097c71b2c74d147c6db00754e4b671bb40",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-macos-aarch64-2.4.21-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.21-RC.tar.gz",
+        "digest": "sha256:add2cb0f3eb82b224c0668c6be02894b3341e9336c74f4daddec21e7b8fdc2bb",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-macos-aarch64-2.4.21-RC.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.21-RC.tar.gz.sha256",
+        "digest": "sha256:bad49d829b5fc3221f7ce1f9cd56f0632ec010d668dd21855a2037b0a32b8d92",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-macos-aarch64-2.4.21-RC.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.21-RC.spdx.json",
+        "digest": "sha256:4be27017652f24f60d7abb54590095b5d8bcd9d082ee3f9e15106f9f71c4eec7",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-windows-x86_64-2.4.21-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.21-RC.zip",
+        "digest": "sha256:e7fb4c02c47c7c1db35ed262d27a0f23322720c85de664471eb9dc32603b3bd8",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-windows-x86_64-2.4.21-RC.zip"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.21-RC.zip.sha256",
+        "digest": "sha256:1f8663cef5605c4c9b0e1df5a1dfd0a455720dbeac0e65651c01a8a75e5fbee0",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21-RC/kotlin-native-image-windows-x86_64-2.4.21-RC.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.4.21",
+    "prerelease": false,
+    "published_at": "2026-10-08T09:25:15Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.4.21",
+    "assets": [
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.21.spdx.json",
+        "digest": "sha256:1d40f4be39b2c6ef51ee2b1c3245f889599ef136638bf01d14720738db86433b",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-linux-x86_64-2.4.21.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.21.tar.gz",
+        "digest": "sha256:fcd23e289fd775dc07da8ca5d321dfdb3d68e1f1114890d7d2dcaa815a2faab0",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-linux-x86_64-2.4.21.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-linux-x86_64-2.4.21.tar.gz.sha256",
+        "digest": "sha256:52613af9d329d213c4a43ac74a0f659b026ada41880d4beec19b4ca0ebea3bb5",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-linux-x86_64-2.4.21.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.21.spdx.json",
+        "digest": "sha256:52b32cb02deabafd92e5b9b30d2233473e10d386d10d1d48fa6fa3e34c270f14",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-macos-aarch64-2.4.21.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.21.tar.gz",
+        "digest": "sha256:b3aa154a86c85602a94fcbebc7fe59ca11e711afb43df5cd00750fe274d929b2",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-macos-aarch64-2.4.21.tar.gz"
+      },
+      {
+        "name": "kotlin-native-image-macos-aarch64-2.4.21.tar.gz.sha256",
+        "digest": "sha256:06705a1780cfb08dbeb9dd72e7889bf23051f45be9e9516c3ca2a87ce779eed9",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-macos-aarch64-2.4.21.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.21.spdx.json",
+        "digest": "sha256:0e7bc20d754717be3053c935a85e952efb24c2b011b27237571c84e59e126fb8",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-windows-x86_64-2.4.21.spdx.json"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.21.zip",
+        "digest": "sha256:364960aeec787896902c802da4eae1b3707354c3bc180090da16a3ab75551701",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-windows-x86_64-2.4.21.zip"
+      },
+      {
+        "name": "kotlin-native-image-windows-x86_64-2.4.21.zip.sha256",
+        "digest": "sha256:22495d024b284fc0bf070bea1909ecb60d5788f9a7e843539ae63be4fe11e352",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-native-image-windows-x86_64-2.4.21.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.5.0-Beta2",
+    "prerelease": true,
+    "published_at": "2026-10-21T10:43:18Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-Beta2",
+    "assets": [
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-Beta2.spdx.json",
+        "digest": "sha256:4ba641f7b22f9d5d15ec836c6a0afed99450d564374e1b4e1338727fde021a66",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-Beta2.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-Beta2.tar.gz",
+        "digest": "sha256:1a6bf3814104d88c47e29c0ced861f311fd8dc8b14535f81029f7054e9f7b1e2",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-Beta2.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-Beta2.tar.gz.sha256",
+        "digest": "sha256:5a6cb95cfb37861485ca8af3efbacf1812749bd0a597ae0624fdc367d916f69f",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-Beta2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-Beta2.spdx.json",
+        "digest": "sha256:2b4c330b91d19031e5a48d49ffcbb1394a915ba70e63f20470f1534f089edcb9",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-Beta2.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-Beta2.tar.gz",
+        "digest": "sha256:fe59e4390b8d877aedba7407fa63c04b2fc92945ac063bab804b1d9d3cf737b1",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-Beta2.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-Beta2.tar.gz.sha256",
+        "digest": "sha256:f9fcb8092349b4b6bb1c1d113a9b75dd23737c393967e340d385e8cfbd82ab6b",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-Beta2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-Beta2.spdx.json",
+        "digest": "sha256:2d7c25b63e01f466216c6566989af467f62e37f86c321fee2d1740e1cc39e181",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-Beta2.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-Beta2.zip",
+        "digest": "sha256:1f2b31d912d2610442b1259d59b7dd9bc21a14e2c891739de34d88c4fb17f6e9",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-Beta2.zip"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-Beta2.zip.sha256",
+        "digest": "sha256:476dc5a021fd9afd1eae888514bca6d353588ed65ed0efad8e69355786b88f2a",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-Beta2/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-Beta2.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.5.0-RC",
+    "prerelease": true,
+    "published_at": "2026-11-11T10:19:34Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-RC",
+    "assets": [
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC.spdx.json",
+        "digest": "sha256:e98c3cd51b2649ca65dfea79bd167e1f148dfab5ee8c7781267a180370a227e0",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC.tar.gz",
+        "digest": "sha256:5611bb998699f04da521196cf7842a38ff712eac7591ab91c62e56ece7dcf946",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC.tar.gz.sha256",
+        "digest": "sha256:71990646b3f8b5f7e2364e36b8ad6bab93993584fc6318139219c5c324af528d",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC.spdx.json",
+        "digest": "sha256:bac331a473da672e19918a0e2d8559db41ff1f72d9366f6f288a1d43f15a0d27",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC.tar.gz",
+        "digest": "sha256:9fb134afb5cf6fcf36934eab875ed655be408633ce4e1935b530cea18d71ff92",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC.tar.gz.sha256",
+        "digest": "sha256:c920168daf8a9ce122ce42154fdb41ec0a0a4b0229bc3975abc4a8b68fa3477e",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC.spdx.json",
+        "digest": "sha256:037a37ede3087250f718e27abc5237ca257930594ceb9ce414fcb6e21d100ba2",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC.zip",
+        "digest": "sha256:a21fc9b4be014380395dd311fbf21bfef4b802d923874a4767fcd078118c129f",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC.zip"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC.zip.sha256",
+        "digest": "sha256:e52ed3fb2a864c222718fc5cf7b4fe2f86190ecb3e032f07cf6f3425f3aa342a",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.5.0-RC2",
+    "prerelease": true,
+    "published_at": "2026-11-25T10:43:53Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-RC2",
+    "assets": [
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC2.spdx.json",
+        "digest": "sha256:c014019a1100035f17b89890312b68255f49485b04698cb682604a6bba733691",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC2.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC2.tar.gz",
+        "digest": "sha256:b8e69dc78aabf7f1bcad5dc25ef986de7d040651dd9d185496f42d6c4e822d05",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC2.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC2.tar.gz.sha256",
+        "digest": "sha256:f57aaef64aa661217158b0e8482cacf79505485fb661feb59053e31e9db6a686",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0-RC2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC2.spdx.json",
+        "digest": "sha256:91f68324b968dea9b24246af1f0fd18a30a54a4ae1724e5fd4d99dabbc4e7667",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC2.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC2.tar.gz",
+        "digest": "sha256:3e6d248a244b79aa31ef60e975a05d53497394754f19a64e52f85bc188dd0187",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC2.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC2.tar.gz.sha256",
+        "digest": "sha256:7e36b6c25d8cb2ce255d350f0023fcea809c2aa97ec7c5d29fd6f55b954f22a6",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0-RC2.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC2.spdx.json",
+        "digest": "sha256:c76afa9aaf1f089b86b545518535b5d73e212dfe7c846d96503b4117251101f4",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC2.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC2.zip",
+        "digest": "sha256:d8afc53e2a5cf62f253121f3b18857bf9d19a972f78ea668ff0c77e3fb6d770f",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC2.zip"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC2.zip.sha256",
+        "digest": "sha256:31749966a28e8459c9fe8fea1f202e27ee387efe98de10858e5b0035ee37094b",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0-RC2/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0-RC2.zip.sha256"
+      }
+    ]
+  },
+  {
+    "tag": "v2.5.0",
+    "prerelease": false,
+    "published_at": "2026-12-02T11:33:06Z",
+    "url": "https://github.com/JetBrains/kotlin/releases/tag/v2.5.0",
+    "assets": [
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.spdx.json",
+        "digest": "sha256:35d92cd0431a9b2b9dde6bc192578bc2f6755bf93959316d5ba3ec0d04c21c80",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.tar.gz",
+        "digest": "sha256:ff0bcccc659b6dfd1ad7a8c9cef875271ebd1480c6a29b734cd5000e274b480d",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.tar.gz.sha256",
+        "digest": "sha256:002c08fce0e8d8d8adcb54b6834a3c1aa70862191ebcfef9c6b069a631ae7ab0",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0.spdx.json",
+        "digest": "sha256:5c7a2589fc0f3e442702581ab68e89f53f530718ebc9edae4a42f84dc0e60949",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0.tar.gz",
+        "digest": "sha256:551cbc0aeb301e6028df703ad278678cd75d7c64eaace7465f2361dac820bee1",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0.tar.gz"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0.tar.gz.sha256",
+        "digest": "sha256:a90616cfd0811f29c087e34835957d87155337741854c0fc00790230d513c55b",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-macos-aarch64-2.5.0.tar.gz.sha256"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0.spdx.json",
+        "digest": "sha256:1345d28d6a801b2ccbc285ab758f43c3305eddb832e51875ecf698e75e790afe",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0.spdx.json"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0.zip",
+        "digest": "sha256:71c27a707ee6b4ddf5aece9275b7817512bc0e84f18433dce9dbd2739b173c54",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0.zip"
+      },
+      {
+        "name": "kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0.zip.sha256",
+        "digest": "sha256:06825466e1dae134a05ae46d0287c1e76fc6a999043a3148a17ca7978ed1fa0c",
+        "url": "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-graalvm-native-image-windows-x86_64-2.5.0.zip.sha256"
+      }
+    ]
+  }
+]

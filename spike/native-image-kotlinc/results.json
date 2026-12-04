@@ -1,0 +1,1158 @@
+{
+  "date": "2026-12-04",
+  "platform": "Linux",
+  "architecture": "x86_64",
+  "kernel": "6.6.87.2-microsoft-standard-WSL2",
+  "logical_cpus": 16,
+  "jdk": "openjdk version \"25.0.3\" 2026-04-21 LTS\nOpenJDK Runtime Environment Temurin-25.0.3+9 (build 25.0.3+9-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.3+9 (build 25.0.3+9-LTS, mixed mode, sharing)\n",
+  "rounds": 10,
+  "cold": "fresh process; no daemon; OS page cache retained",
+  "versions": {
+    "jvm": "info: kotlinc-jvm 2.5.0 (JRE 25.0.3+9-LTS)\n",
+    "image": "info: kotlinc-jvm 2.5.0 (JRE 25.0.5.1+4-LTS-jvmci-25.6-b29)\n"
+  },
+  "hashes": {
+    "kotlin-stdlib.jar": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7",
+    "serialization-plugin.jar": "41b6874c7824ab4032895085f73737ba49b604b6a56f126d60212d58a6b7ae2c",
+    "kotlinx-serialization-core-jvm-1.7.3.jar": "f0adde45864144475385cf4aa7e0b7feb27f61fcf9472665ed98cc971b06b1eb",
+    "kotlinx-serialization-json-jvm-1.7.3.jar": "b1e9138499ed8d20375edda3f2b1c95f3103a258eff6af9edc5ea07100f2b29c",
+    "kotlin-compiler-2.5.0.zip": "eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27",
+    "kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.tar.gz": "ff0bcccc659b6dfd1ad7a8c9cef875271ebd1480c6a29b734cd5000e274b480d"
+  },
+  "argv": {
+    "small": [
+      "<repo>/spike/native-image-kotlinc/build/work/small/Main.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/small/util/Util.kt",
+      "-jvm-target",
+      "25",
+      "-module-name",
+      "small",
+      "-d",
+      "<repo>/spike/native-image-kotlinc/build/work/classes"
+    ],
+    "medium": [
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File10.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File11.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File12.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File13.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File14.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File15.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File16.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File17.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File18.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File19.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File2.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File20.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File21.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File22.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File23.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File24.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File25.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File3.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File4.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File5.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File6.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File7.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File8.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/File9.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/Main.kt",
+      "<repo>/spike/native-image-kotlinc/build/work/medium/util/Util.kt",
+      "-jvm-target",
+      "25",
+      "-module-name",
+      "medium",
+      "-d",
+      "<repo>/spike/native-image-kotlinc/build/work/classes"
+    ],
+    "serialization": [
+      "-cp",
+      "<repo>/spike/native-image-kotlinc/build/kotlinx-serialization-core-jvm-1.7.3.jar:<repo>/spike/native-image-kotlinc/build/kotlinx-serialization-json-jvm-1.7.3.jar:<repo>/spike/native-image-kotlinc/build/kotlinc/lib/kotlin-stdlib.jar",
+      "<repo>/spike/native-image-kotlinc/build/work/serialization/Serialization.kt",
+      "-jvm-target",
+      "25",
+      "-Xplugin=<repo>/spike/native-image-kotlinc/build/serialization-plugin.jar",
+      "-module-name",
+      "serialization",
+      "-d",
+      "<repo>/spike/native-image-kotlinc/build/work/classes"
+    ],
+    "error": [
+      "<repo>/spike/native-image-kotlinc/build/work/error/Error.kt",
+      "-jvm-target",
+      "25",
+      "-module-name",
+      "error",
+      "-d",
+      "<repo>/spike/native-image-kotlinc/build/work/classes"
+    ],
+    "warning": [
+      "<repo>/spike/native-image-kotlinc/build/work/warning/Warning.kt",
+      "-jvm-target",
+      "25",
+      "-module-name",
+      "warning",
+      "-d",
+      "<repo>/spike/native-image-kotlinc/build/work/classes"
+    ]
+  },
+  "probes": {
+    "small": {
+      "jvm": {
+        "seconds": 6.132677,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "runtime": {
+          "exit_code": 0,
+          "stdout": "bench 3526305 21 96 6\n",
+          "stderr": ""
+        }
+      },
+      "image": {
+        "seconds": 0.446487,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "runtime": {
+          "exit_code": 0,
+          "stdout": "bench 3526305 21 96 6\n",
+          "stderr": ""
+        }
+      },
+      "exact_diagnostic_match_before_redaction": true
+    },
+    "medium": {
+      "jvm": {
+        "seconds": 13.500877,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "runtime": {
+          "exit_code": 0,
+          "stdout": "bench -235295535 591 -1004728500 45\n",
+          "stderr": ""
+        }
+      },
+      "image": {
+        "seconds": 1.052758,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "runtime": {
+          "exit_code": 0,
+          "stdout": "bench -235295535 591 -1004728500 45\n",
+          "stderr": ""
+        }
+      },
+      "exact_diagnostic_match_before_redaction": true
+    },
+    "serialization": {
+      "jvm": {
+        "seconds": 5.595918,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "runtime": {
+          "exit_code": 0,
+          "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+          "stderr": ""
+        }
+      },
+      "image": {
+        "seconds": 0.419227,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "runtime": {
+          "exit_code": 0,
+          "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+          "stderr": ""
+        }
+      },
+      "exact_diagnostic_match_before_redaction": true
+    },
+    "error": {
+      "jvm": {
+        "seconds": 3.13935,
+        "exit_code": 1,
+        "stdout": "",
+        "stderr": "error/Error.kt:1:21: error: return type mismatch: expected 'Int', actual 'String'.\nfun broken(): Int = \"wrong type\"\n                    ^^^^^^^^^^^^\n"
+      },
+      "image": {
+        "seconds": 0.09211,
+        "exit_code": 1,
+        "stdout": "",
+        "stderr": "error/Error.kt:1:21: error: return type mismatch: expected 'Int', actual 'String'.\nfun broken(): Int = \"wrong type\"\n                    ^^^^^^^^^^^^\n"
+      },
+      "exact_diagnostic_match_before_redaction": true
+    },
+    "warning": {
+      "jvm": {
+        "seconds": 4.802805,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "warning/Warning.kt:4:11: warning: 'fun oldApi(): Int' is deprecated. Use replacement.\n  println(oldApi())\n          ^^^^^^\n"
+      },
+      "image": {
+        "seconds": 0.281428,
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "warning/Warning.kt:4:11: warning: 'fun oldApi(): Int' is deprecated. Use replacement.\n  println(oldApi())\n          ^^^^^^\n"
+      },
+      "exact_diagnostic_match_before_redaction": true
+    },
+    "serialization_without_plugin_jvm": {
+      "seconds": 3.843728,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "serialization/Serialization.kt:8:45: error: unresolved reference 'serializer'.\n  val encoded = Json.encodeToString(Message.serializer(), original)\n                                            ^^^^^^^^^^\nserialization/Serialization.kt:9:14: error: cannot infer type for type parameter 'T'. Specify it explicitly.\n  check(Json.decodeFromString(Message.serializer(), encoded) == original)\n             ^^^^^^^^^^^^^^^^\nserialization/Serialization.kt:9:39: error: unresolved reference 'serializer'.\n  check(Json.decodeFromString(Message.serializer(), encoded) == original)\n                                      ^^^^^^^^^^\n"
+    },
+    "serialization_without_plugin_image": {
+      "seconds": 0.243666,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "serialization/Serialization.kt:8:45: error: unresolved reference 'serializer'.\n  val encoded = Json.encodeToString(Message.serializer(), original)\n                                            ^^^^^^^^^^\nserialization/Serialization.kt:9:14: error: cannot infer type for type parameter 'T'. Specify it explicitly.\n  check(Json.decodeFromString(Message.serializer(), encoded) == original)\n             ^^^^^^^^^^^^^^^^\nserialization/Serialization.kt:9:39: error: unresolved reference 'serializer'.\n  check(Json.decodeFromString(Message.serializer(), encoded) == original)\n                                      ^^^^^^^^^^\n"
+    }
+  },
+  "series": {
+    "small": {
+      "before": {
+        "load_average": "2.50, 2.83, 2.61",
+        "other_builds_seen": "yes",
+        "shared_host": true
+      },
+      "samples": [
+        {
+          "seconds": 6.22674,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 1,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.42494,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 1,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.419043,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 2,
+          "variant": "image"
+        },
+        {
+          "seconds": 7.447237,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 2,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 7.189184,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 3,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.419591,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 3,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.426972,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 4,
+          "variant": "image"
+        },
+        {
+          "seconds": 6.244506,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 4,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 6.155133,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 5,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.392188,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 5,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.436128,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 6,
+          "variant": "image"
+        },
+        {
+          "seconds": 6.314458,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 6,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 8.222587,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 7,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.411912,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 7,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.40759,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 8,
+          "variant": "image"
+        },
+        {
+          "seconds": 5.998104,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 8,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 6.002606,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 9,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.381307,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 9,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.391435,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 10,
+          "variant": "image"
+        },
+        {
+          "seconds": 6.114146,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench 3526305 21 96 6\n",
+            "stderr": ""
+          },
+          "round": 10,
+          "variant": "jvm"
+        }
+      ],
+      "after": {
+        "load_average": "3.56, 3.08, 2.72",
+        "other_builds_seen": "yes",
+        "shared_host": true
+      },
+      "summary": {
+        "jvm": {
+          "successful": true,
+          "median": 6.235623,
+          "min": 5.998104,
+          "max": 8.222587,
+          "raw": [
+            6.22674,
+            7.447237,
+            7.189184,
+            6.244506,
+            6.155133,
+            6.314458,
+            8.222587,
+            5.998104,
+            6.002606,
+            6.114146
+          ]
+        },
+        "image": {
+          "successful": true,
+          "median": 0.4154775,
+          "min": 0.381307,
+          "max": 0.436128,
+          "raw": [
+            0.42494,
+            0.419043,
+            0.419591,
+            0.426972,
+            0.392188,
+            0.436128,
+            0.411912,
+            0.40759,
+            0.381307,
+            0.391435
+          ]
+        }
+      },
+      "image_faster_outside_spread": true
+    },
+    "medium": {
+      "before": {
+        "load_average": "3.56, 3.08, 2.72",
+        "other_builds_seen": "yes",
+        "shared_host": true
+      },
+      "samples": [
+        {
+          "seconds": 11.666628,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 1,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 1.114144,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 1,
+          "variant": "image"
+        },
+        {
+          "seconds": 1.2676,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 2,
+          "variant": "image"
+        },
+        {
+          "seconds": 11.852973,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 2,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 10.831314,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 3,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.958116,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 3,
+          "variant": "image"
+        },
+        {
+          "seconds": 1.047686,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 4,
+          "variant": "image"
+        },
+        {
+          "seconds": 12.232573,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 4,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 10.106921,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 5,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.907939,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 5,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.982805,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 6,
+          "variant": "image"
+        },
+        {
+          "seconds": 10.959345,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 6,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 10.517614,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 7,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.897499,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 7,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.86967,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 8,
+          "variant": "image"
+        },
+        {
+          "seconds": 9.961273,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 8,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 9.492248,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 9,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.914196,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 9,
+          "variant": "image"
+        },
+        {
+          "seconds": 1.020007,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 10,
+          "variant": "image"
+        },
+        {
+          "seconds": 9.878185,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "bench -235295535 591 -1004728500 45\n",
+            "stderr": ""
+          },
+          "round": 10,
+          "variant": "jvm"
+        }
+      ],
+      "after": {
+        "load_average": "3.48, 3.25, 2.83",
+        "other_builds_seen": "yes",
+        "shared_host": true
+      },
+      "summary": {
+        "jvm": {
+          "successful": true,
+          "median": 10.674464,
+          "min": 9.492248,
+          "max": 12.232573,
+          "raw": [
+            11.666628,
+            11.852973,
+            10.831314,
+            12.232573,
+            10.106921,
+            10.959345,
+            10.517614,
+            9.961273,
+            9.492248,
+            9.878185
+          ]
+        },
+        "image": {
+          "successful": true,
+          "median": 0.9704605,
+          "min": 0.86967,
+          "max": 1.2676,
+          "raw": [
+            1.114144,
+            1.2676,
+            0.958116,
+            1.047686,
+            0.907939,
+            0.982805,
+            0.897499,
+            0.86967,
+            0.914196,
+            1.020007
+          ]
+        }
+      },
+      "image_faster_outside_spread": true
+    },
+    "serialization": {
+      "before": {
+        "load_average": "3.48, 3.25, 2.83",
+        "other_builds_seen": "yes",
+        "shared_host": true
+      },
+      "samples": [
+        {
+          "seconds": 4.919037,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 1,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.349548,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 1,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.360467,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 2,
+          "variant": "image"
+        },
+        {
+          "seconds": 5.74989,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 2,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 5.659829,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 3,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.376315,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 3,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.439208,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 4,
+          "variant": "image"
+        },
+        {
+          "seconds": 5.276085,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 4,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 4.972874,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 5,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.38113,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 5,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.346239,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 6,
+          "variant": "image"
+        },
+        {
+          "seconds": 5.338505,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 6,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 6.842416,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 7,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.388828,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 7,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.395153,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 8,
+          "variant": "image"
+        },
+        {
+          "seconds": 6.140336,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 8,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 5.19958,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 9,
+          "variant": "jvm"
+        },
+        {
+          "seconds": 0.366216,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 9,
+          "variant": "image"
+        },
+        {
+          "seconds": 0.369755,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 10,
+          "variant": "image"
+        },
+        {
+          "seconds": 5.720813,
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "runtime": {
+            "exit_code": 0,
+            "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+            "stderr": ""
+          },
+          "round": 10,
+          "variant": "jvm"
+        }
+      ],
+      "after": {
+        "load_average": "3.44, 3.28, 2.86",
+        "other_builds_seen": "yes",
+        "shared_host": true
+      },
+      "summary": {
+        "jvm": {
+          "successful": true,
+          "median": 5.499167,
+          "min": 4.919037,
+          "max": 6.842416,
+          "raw": [
+            4.919037,
+            5.74989,
+            5.659829,
+            5.276085,
+            4.972874,
+            5.338505,
+            6.842416,
+            6.140336,
+            5.19958,
+            5.720813
+          ]
+        },
+        "image": {
+          "successful": true,
+          "median": 0.373035,
+          "min": 0.346239,
+          "max": 0.439208,
+          "raw": [
+            0.349548,
+            0.360467,
+            0.376315,
+            0.439208,
+            0.38113,
+            0.346239,
+            0.388828,
+            0.395153,
+            0.366216,
+            0.369755
+          ]
+        }
+      },
+      "image_faster_outside_spread": true
+    }
+  }
+}

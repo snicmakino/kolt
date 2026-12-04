@@ -147,11 +147,14 @@ class BuilderTest {
 
   @Test
   fun nativeLibraryCommandProducesKlibDirectory() {
-    val cmd = nativeLibraryCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeLibraryCommand(testConfig(target = "linuxX64"), konanDataDir = "/managed/konan data")
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -169,11 +172,16 @@ class BuilderTest {
   @Test
   fun nativeLibraryCommandMultipleSources() {
     val cmd =
-      nativeLibraryCommand(testConfig(sources = listOf("src", "generated"), target = "linuxX64"))
+      nativeLibraryCommand(
+        testConfig(sources = listOf("src", "generated"), target = "linuxX64"),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -190,12 +198,18 @@ class BuilderTest {
 
   @Test
   fun nativeLibraryCommandWithProjectName() {
-    val cmd = nativeLibraryCommand(testConfig(name = "hello", target = "linuxX64"))
+    val cmd =
+      nativeLibraryCommand(
+        testConfig(name = "hello", target = "linuxX64"),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals("build/debug/linuxX64/hello-klib", cmd.outputPath)
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -212,7 +226,12 @@ class BuilderTest {
   @Test
   fun nativeLibraryCommandWithManagedKonancPath() {
     val managedKonanc = "/home/user/.kolt/toolchains/konanc/2.1.0/bin/konanc"
-    val cmd = nativeLibraryCommand(testConfig(target = "linuxX64"), konancPath = managedKonanc)
+    val cmd =
+      nativeLibraryCommand(
+        testConfig(target = "linuxX64"),
+        konancPath = managedKonanc,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(managedKonanc, cmd.args.first())
   }
@@ -220,11 +239,17 @@ class BuilderTest {
   @Test
   fun nativeLibraryCommandWithPluginArgs() {
     val cmd =
-      nativeLibraryCommand(testConfig(target = "linuxX64"), pluginArgs = listOf("-Xplugin=foo.jar"))
+      nativeLibraryCommand(
+        testConfig(target = "linuxX64"),
+        pluginArgs = listOf("-Xplugin=foo.jar"),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -245,11 +270,14 @@ class BuilderTest {
       nativeLibraryCommand(
         testConfig(target = "linuxX64"),
         klibs = listOf("/cache/a.klib", "/cache/b.klib", "/cache/c.klib"),
+        konanDataDir = "/managed/konan data",
       )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -271,18 +299,30 @@ class BuilderTest {
 
   @Test
   fun nativeLibraryCommandEmptyKlibsOmitsLibraryFlag() {
-    val cmd = nativeLibraryCommand(testConfig(target = "linuxX64"), klibs = emptyList())
+    val cmd =
+      nativeLibraryCommand(
+        testConfig(target = "linuxX64"),
+        klibs = emptyList(),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertFalse(cmd.args.contains("-l"))
   }
 
   @Test
   fun nativeLinkCommandLinksKlibToProgramKexe() {
-    val cmd = nativeLinkCommand(testConfig(target = "linuxX64"), main = "com.example.main")
+    val cmd =
+      nativeLinkCommand(
+        testConfig(target = "linuxX64"),
+        main = "com.example.main",
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -304,12 +344,18 @@ class BuilderTest {
   @Test
   fun nativeLinkCommandWithProjectName() {
     val cmd =
-      nativeLinkCommand(testConfig(name = "hello", target = "linuxX64"), main = "com.example.main")
+      nativeLinkCommand(
+        testConfig(name = "hello", target = "linuxX64"),
+        main = "com.example.main",
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals("build/debug/linuxX64/hello.kexe", cmd.outputPath)
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -335,6 +381,7 @@ class BuilderTest {
         testConfig(target = "linuxX64"),
         main = "com.example.main",
         konancPath = managedKonanc,
+        konanDataDir = "/managed/konan data",
       )
 
     assertEquals(managedKonanc, cmd.args.first())
@@ -351,11 +398,14 @@ class BuilderTest {
         testConfig(target = "linuxX64"),
         main = "com.example.main",
         klibs = listOf("/cache/a.klib", "/cache/b.klib"),
+        konanDataDir = "/managed/konan data",
       )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -384,6 +434,7 @@ class BuilderTest {
         testConfig(target = "linuxX64"),
         main = "com.example.main",
         klibs = emptyList(),
+        konanDataDir = "/managed/konan data",
       )
 
     assertFalse(cmd.args.contains("-l"))
@@ -394,7 +445,12 @@ class BuilderTest {
     // config.main is already a Kotlin function FQN (validated by parseConfig),
     // so konanc -e consumes it verbatim. Without -e, konanc looks for `main`
     // in the root package and fails when the function lives in a named package.
-    val cmd = nativeLinkCommand(testConfig(target = "linuxX64"), main = "com.example.main")
+    val cmd =
+      nativeLinkCommand(
+        testConfig(target = "linuxX64"),
+        main = "com.example.main",
+        konanDataDir = "/managed/konan data",
+      )
 
     val eIndex = cmd.args.indexOf("-e")
     assertTrue(eIndex >= 0, "Expected -e in: ${cmd.args}")
@@ -404,7 +460,7 @@ class BuilderTest {
   @Test
   fun nativeLinkCommandEmitsRootPackageEntryPoint() {
     val base = testConfig(target = "linuxX64")
-    val cmd = nativeLinkCommand(base, main = "main")
+    val cmd = nativeLinkCommand(base, main = "main", konanDataDir = "/managed/konan data")
 
     val eIndex = cmd.args.indexOf("-e")
     assertTrue(eIndex >= 0)
@@ -413,11 +469,17 @@ class BuilderTest {
 
   @Test
   fun nativeTestLibraryCommandIncludesMainAndTestSources() {
-    val cmd = nativeTestLibraryCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeTestLibraryCommand(
+        testConfig(target = "linuxX64"),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -441,12 +503,15 @@ class BuilderTest {
           sources = listOf("src", "generated"),
           testSources = listOf("test", "integration-test"),
           target = "linuxX64",
-        )
+        ),
+        konanDataDir = "/managed/konan data",
       )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -469,11 +534,14 @@ class BuilderTest {
       nativeTestLibraryCommand(
         testConfig(target = "linuxX64"),
         pluginArgs = listOf("-Xplugin=foo.jar", "-Xplugin=bar.jar"),
+        konanDataDir = "/managed/konan data",
       )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -496,11 +564,14 @@ class BuilderTest {
       nativeTestLibraryCommand(
         testConfig(target = "linuxX64"),
         klibs = listOf("/cache/a.klib", "/cache/b.klib"),
+        konanDataDir = "/managed/konan data",
       )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -522,18 +593,26 @@ class BuilderTest {
   @Test
   fun nativeTestLibraryCommandWithManagedKonancPath() {
     val managedKonanc = "/home/user/.kolt/toolchains/konanc/2.1.0/bin/konanc"
-    val cmd = nativeTestLibraryCommand(testConfig(target = "linuxX64"), konancPath = managedKonanc)
+    val cmd =
+      nativeTestLibraryCommand(
+        testConfig(target = "linuxX64"),
+        konancPath = managedKonanc,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(managedKonanc, cmd.args.first())
   }
 
   @Test
   fun nativeTestLinkCommandLinksWithGeneratedRunner() {
-    val cmd = nativeTestLinkCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeTestLinkCommand(testConfig(target = "linuxX64"), konanDataDir = "/managed/konan data")
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -551,19 +630,26 @@ class BuilderTest {
 
   @Test
   fun nativeTestLinkCommandDoesNotEmitEntryPointFlag() {
-    val cmd = nativeTestLinkCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeTestLinkCommand(testConfig(target = "linuxX64"), konanDataDir = "/managed/konan data")
 
     assertFalse(cmd.args.contains("-e"))
   }
 
   @Test
   fun nativeTestLinkCommandWithProjectName() {
-    val cmd = nativeTestLinkCommand(testConfig(name = "hello", target = "linuxX64"))
+    val cmd =
+      nativeTestLinkCommand(
+        testConfig(name = "hello", target = "linuxX64"),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals("build/debug/linuxX64/hello-test.kexe", cmd.outputPath)
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -584,11 +670,14 @@ class BuilderTest {
       nativeTestLinkCommand(
         testConfig(target = "linuxX64"),
         klibs = listOf("/cache/a.klib", "/cache/b.klib"),
+        konanDataDir = "/managed/konan data",
       )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "-p",
@@ -610,7 +699,12 @@ class BuilderTest {
   @Test
   fun nativeTestLinkCommandWithManagedKonancPath() {
     val managedKonanc = "/home/user/.kolt/toolchains/konanc/2.1.0/bin/konanc"
-    val cmd = nativeTestLinkCommand(testConfig(target = "linuxX64"), konancPath = managedKonanc)
+    val cmd =
+      nativeTestLinkCommand(
+        testConfig(target = "linuxX64"),
+        konancPath = managedKonanc,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(managedKonanc, cmd.args.first())
   }
@@ -652,7 +746,8 @@ class BuilderTest {
   fun nativeLibraryCommandInjectsLanguageVersionWhenCompilerHigherThanVersion() {
     val cmd =
       nativeLibraryCommand(
-        testConfig(target = "linuxX64", kotlinVersion = "2.1.0", kotlinCompiler = "2.3.20")
+        testConfig(target = "linuxX64", kotlinVersion = "2.1.0", kotlinCompiler = "2.3.20"),
+        konanDataDir = "/managed/konan data",
       )
 
     val langIdx = cmd.args.indexOf("-language-version")
@@ -664,7 +759,8 @@ class BuilderTest {
 
   @Test
   fun nativeLibraryCommandOmitsLanguageVersionWhenCompilerUnset() {
-    val cmd = nativeLibraryCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeLibraryCommand(testConfig(target = "linuxX64"), konanDataDir = "/managed/konan data")
 
     assertFalse(cmd.args.contains("-language-version"))
     assertFalse(cmd.args.contains("-api-version"))
@@ -674,7 +770,8 @@ class BuilderTest {
   fun nativeTestLibraryCommandInjectsLanguageVersionWhenCompilerHigherThanVersion() {
     val cmd =
       nativeTestLibraryCommand(
-        testConfig(target = "linuxX64", kotlinVersion = "2.1.0", kotlinCompiler = "2.3.20")
+        testConfig(target = "linuxX64", kotlinVersion = "2.1.0", kotlinCompiler = "2.3.20"),
+        konanDataDir = "/managed/konan data",
       )
 
     val langIdx = cmd.args.indexOf("-language-version")
@@ -686,7 +783,11 @@ class BuilderTest {
 
   @Test
   fun nativeTestLibraryCommandOmitsLanguageVersionWhenCompilerUnset() {
-    val cmd = nativeTestLibraryCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeTestLibraryCommand(
+        testConfig(target = "linuxX64"),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertFalse(cmd.args.contains("-language-version"))
     assertFalse(cmd.args.contains("-api-version"))
@@ -699,6 +800,7 @@ class BuilderTest {
         testConfig(target = "linuxX64"),
         main = "com.example.main",
         profile = Profile.Release,
+        konanDataDir = "/managed/konan data",
       )
 
     assertTrue(cmd.args.contains("-opt"))
@@ -715,6 +817,7 @@ class BuilderTest {
         testConfig(target = "linuxX64"),
         main = "com.example.main",
         profile = Profile.Debug,
+        konanDataDir = "/managed/konan data",
       )
 
     assertTrue(cmd.args.contains("-g"))
@@ -723,8 +826,18 @@ class BuilderTest {
 
   @Test
   fun nativeLibraryCommandKeepsOptAndGOutOfArgsForBothProfiles() {
-    val debug = nativeLibraryCommand(testConfig(target = "linuxX64"), profile = Profile.Debug)
-    val release = nativeLibraryCommand(testConfig(target = "linuxX64"), profile = Profile.Release)
+    val debug =
+      nativeLibraryCommand(
+        testConfig(target = "linuxX64"),
+        profile = Profile.Debug,
+        konanDataDir = "/managed/konan data",
+      )
+    val release =
+      nativeLibraryCommand(
+        testConfig(target = "linuxX64"),
+        profile = Profile.Release,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertFalse(debug.args.contains("-opt"))
     assertFalse(debug.args.contains("-g"))
@@ -734,7 +847,12 @@ class BuilderTest {
 
   @Test
   fun nativeTestLinkCommandUnderReleaseAddsOptAndOmitsG() {
-    val cmd = nativeTestLinkCommand(testConfig(target = "linuxX64"), profile = Profile.Release)
+    val cmd =
+      nativeTestLinkCommand(
+        testConfig(target = "linuxX64"),
+        profile = Profile.Release,
+        konanDataDir = "/managed/konan data",
+      )
 
     assertTrue(cmd.args.contains("-opt"))
     assertFalse(cmd.args.contains("-g"))
@@ -758,11 +876,13 @@ class BuilderTest {
 
   @Test
   fun nativeLibraryCommandSplitAddsMpFlagsCommonSourcesAndActiveLeaf() {
-    val cmd = nativeLibraryCommand(splitConfig())
+    val cmd = nativeLibraryCommand(splitConfig(), konanDataDir = "/managed/konan data")
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src/commonMain",
@@ -781,18 +901,20 @@ class BuilderTest {
 
   @Test
   fun nativeLibraryCommandSplitExcludesNonActiveLeaf() {
-    val cmd = nativeLibraryCommand(splitConfig())
+    val cmd = nativeLibraryCommand(splitConfig(), konanDataDir = "/managed/konan data")
 
     assertFalse(cmd.args.contains("src/darwinMain"))
   }
 
   @Test
   fun nativeTestLibraryCommandSplitAddsMpFlagsCommonSourcesAndActiveLeaf() {
-    val cmd = nativeTestLibraryCommand(splitConfig())
+    val cmd = nativeTestLibraryCommand(splitConfig(), konanDataDir = "/managed/konan data")
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src/commonMain",
@@ -812,21 +934,25 @@ class BuilderTest {
 
   @Test
   fun nativeTestLibraryCommandSplitExcludesNonActiveLeaf() {
-    val cmd = nativeTestLibraryCommand(splitConfig())
+    val cmd = nativeTestLibraryCommand(splitConfig(), konanDataDir = "/managed/konan data")
 
     assertFalse(cmd.args.contains("src/darwinMain"))
   }
 
-  // Non-split projects must compile with byte-identical args to before ADR 0035:
+  // Apart from the managed data directory and partial-linkage log level, non-split projects
+  // retain pre-ADR-0035 args:
   // no -Xmulti-platform, no -Xcommon-sources, and the free sources are exactly
   // [build] sources / + testSources.
   @Test
   fun nativeLibraryCommandNonSplitIsByteIdentical() {
-    val cmd = nativeLibraryCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeLibraryCommand(testConfig(target = "linuxX64"), konanDataDir = "/managed/konan data")
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",
@@ -844,11 +970,17 @@ class BuilderTest {
 
   @Test
   fun nativeTestLibraryCommandNonSplitIsByteIdentical() {
-    val cmd = nativeTestLibraryCommand(testConfig(target = "linuxX64"))
+    val cmd =
+      nativeTestLibraryCommand(
+        testConfig(target = "linuxX64"),
+        konanDataDir = "/managed/konan data",
+      )
 
     assertEquals(
       listOf(
         "konanc",
+        "-Xkonan-data-dir=/managed/konan data",
+        "-Xpartial-linkage-loglevel=WARNING",
         "-target",
         "linux_x64",
         "src",

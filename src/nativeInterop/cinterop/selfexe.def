@@ -2,7 +2,6 @@ headers = selfexe_compat.h
 # The wrapper directory must be on the include path for every target so the
 # header resolves; only Apple targets emit a binding (see selfexe_compat.h).
 compilerOpts.macos_arm64 = -Isrc/nativeInterop/cinterop
-compilerOpts.macos_x64 = -Isrc/nativeInterop/cinterop
 compilerOpts.linux_x64 = -Isrc/nativeInterop/cinterop
 compilerOpts.linux_arm64 = -Isrc/nativeInterop/cinterop
 compilerOpts.mingw_x64 = -Isrc/nativeInterop/cinterop
