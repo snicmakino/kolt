@@ -11,7 +11,7 @@ date: 2026-04-16
 - Scope: JVM daemon path only (main + test sources). Subprocess fallback and native/`konanc` compilation remain full-recompile. (§2)
 - Isolate all `@ExperimentalBuildToolsApi` types in a thin `BtaIncrementalCompiler` adapter (`kolt-compiler-daemon/ic/`). Daemon core must not import any `-api`/`-impl` type. (§3)
 - `Message.Compile` wire format gained `compileScope` and `friendPaths` fields in #376 (multi-target-per-project shape). Strict deserialization (no `ignoreUnknownKeys`) is intentional: stale daemons fail-loud at frame parse rather than silently dropping the scope discriminator. BTA performs its own change detection via `SourcesChanges.ToBeCalculated`. (§4)
-- IC state lives at `~/.kolt/daemon/ic/<kotlinVersion>/<sha256(projectRoot)>/<scope>/`, daemon-owned and outside `build/`. The `<scope>` segment (`main` / `test`) was added in #376 so each compile scope owns its own BTA `inputsCache`; `kolt clean` does not destroy IC caches. (§5)
+- IC state lives at `~/.kolt/daemon/ic/<kotlinVersion>/<sha256(projectRoot)>/<scope>/`, daemon-owned and outside `build/`. The `<scope>` segment (`main` / `test`) was added in #376 so each compile scope owns its own BTA `inputsCache`; `kolt clean` and subprocess JVM compiles drop a project's IC state. (§5)
 - On any non-`VirtualMachineError` BTA failure the adapter wipes `workingDir` and retries full recompile silently; `VirtualMachineError` is rethrown so `FallbackCompilerBackend` (ADR 0016 §5) handles it. (§7)
 - BuildCache's 0.00–0.01 s no-op path is preserved; IC is only invoked after `BuildCache` returns `Stale`. (§8)
 
@@ -74,6 +74,7 @@ data class IcRequest(
 data class IcResponse(
     val wallMillis: Long,
     val compiledFileCount: Int?,  // null if metrics unavailable
+    val messages: List<String>,   // warnings, rendered as kotlinc prints them (§7)
 )
 
 sealed interface IcError {
@@ -100,11 +101,13 @@ The fail-loud guarantee is asymmetric: `kotlinx.serialization` defaults `encodeD
 ~/.kolt/daemon/ic/<kotlinVersion>/<sha256(projectRoot)>/<scope>/
 ```
 
-Daemon-owned: the daemon is the sole writer, reader, and invalidation authority. Outside `build/`: `kolt clean` destroys source/dependency outputs, not IC caches — a user investigating a build problem is not asking to pay a cold IC penalty. Version-stamped: a `kotlinc` bump invalidates the cache by switching the directory segment; the old segment is left for a future reaper. `sha256(projectRoot)` matches ADR 0016's socket path convention — renaming a project invalidates both the daemon and IC state in the same move.
+Daemon-owned: the daemon is the sole writer and reader. The client invalidates a project's state in two places only: `kolt clean` (#135) and before any subprocess JVM compile (#562), which rewrites the output dir behind BTA's back; if that removal fails, the subprocess compile does not run. Outside `build/`: a `build/` deletion the daemon never observes is handled by the output-desync guard below. Version-stamped: the segment is the bundled baseline version, so a kolt upgrade that bumps it switches the directory and the old segment is left for a future reaper; a project's own Kotlin version change shares the directory and relies on configuration-input tracking (below, and ADR 0022 §7). `sha256(projectRoot)` matches ADR 0016's socket path convention — renaming a project invalidates both the daemon and IC state in the same move.
 
 **Scope segment (#376).** The original "1 project ⇒ 1 module ⇒ 1 outputDir" framing this section assumed does not match the JVM `kolt test` shape, which compiles the same project twice — once for main (`build/classes/`) and once for test (`build/test-classes/`). BTA persists its `inputsCache` under `workingDir/inputs/` keyed by source-file path. Sharing one workingDir across the two compiles makes BTA see the *other* compile's source list as "removed" and invoke `removeOutputForSourceFiles` against the previously-tracked outputs — wiping `build/classes/` after a test compile. The `<scope>` segment (`main` / `test`) gives each scope its own workingDir under the shared `<projectIdHash>` directory, mirroring Gradle KGP's one-task-one-workingDir model. `LOCK` and the `project.path` breadcrumb stay at the `<projectIdHash>` level (one per project) so the reaper continues to see one entry per project regardless of scope.
 
-**Output-desync guard.** Because IC state lives outside `build/`, it survives a `build/` deletion the daemon never observes — `kolt clean`, a `rm -rf build`, or a CI fresh checkout paired with a cached `~/.kolt`. With unchanged sources, `SourcesChanges.ToBeCalculated` then finds no delta and emits zero classes against the empty output dir, shipping an empty artifact (the v0.21.0/v0.22.0 empty JVM-daemon-jar regression). The adapter guards this: when the request's `outputDir` holds no `.class` file but `btaWorkingDir` is non-empty, the stale IC state is cleared so the compile takes the cold full-recompile path that repopulates the output. Production uses per-scope workingDirs, so this only ever fires on a genuine missing-output desync, not on the cross-scope sharing above.
+**Output-desync guard.** Because IC state lives outside `build/`, it survives a `build/` deletion the daemon never observes — a `rm -rf build`, or a CI fresh checkout paired with a cached `~/.kolt`. With unchanged sources, `SourcesChanges.ToBeCalculated` then finds no delta and emits zero classes against the empty output dir, shipping an empty artifact (the v0.21.0/v0.22.0 empty JVM-daemon-jar regression). The adapter guards this: when the request's `outputDir` holds no `.class` file but `btaWorkingDir` is non-empty, the stale IC state is cleared so the compile takes the cold full-recompile path that repopulates the output. Production uses per-scope workingDirs, so this only ever fires on a genuine missing-output desync, not on the cross-scope sharing above.
+
+**Configuration inputs (#562).** The adapter sets BTA's `TRACK_CONFIGURATION_INPUTS`, so a compiler-argument or compiler-version change, a classpath change included, is a full rebuild instead of a silent reuse of the old output. It does not replace the guard: the option watches configuration inputs, the guard watches output presence. With the option, a workingDir shared across scopes would cost a full rebuild per scope switch instead of the wipe above; impls below 2.4.0 ignore it, so the scope segment stays load-bearing.
 
 **Future axes (#382).** A third flat scope (Benchmark, IntegrationTest) is additive: the wire enum and the layout absorb it without migration. A KMP-target axis (e.g. `linuxX64`, `jvmMain`) collides at `<scope>` and forces a layout reshape — either `<projectIdHash>/<target>/<scope>/` or one packed segment. Inserting a `<LAYOUT_VERSION>` segment would make such a migration detectable on disk and let the reaper drop the prior version; deferred until the second axis is real because the migration also needs a reaper rule for the prior layout.
 
@@ -130,6 +133,8 @@ Kotlin 2.5.0 BTA keeps compiler caches for a session's lifetime, so a daemon-lif
 
 Self-heal wipes `workingDir` before retrying so the next request does not read the same broken state. Observability: structured metrics (`ic.success`, `ic.fallback_to_full`, `ic.self_heal`). One stderr `warning` line on self-heal; routine `fallback_to_full` is metrics-only.
 
+**Diagnostics (#562).** The adapter installs a `CompilerMessageRenderer` that reproduces kotlinc's colourless CLI text (path relative to the project root, kotlinc's message casing, source line and caret), and passes `-no-stdlib -no-reflect` so the impl's missing Kotlin home does not add warnings. Errors and warnings travel in `CompileResult.stderr` on failure and on success, so the daemon path prints what the subprocess path prints. Impls below 2.4.0 never call the renderer and print BTA's default `file://<path>:<line>:<col> <message>` text.
+
 ### §8 Relation to BuildCache: non-negotiable
 
 `BuildCache.kt` in the native client short-circuits to 0.00–0.01 s when nothing has changed. IC is only invoked when `BuildCache` returns `Stale`. BuildCache's interface is unchanged. Dispatching to the daemon on every `kolt build` — even with a fast IC result — would reintroduce the ~0.70 s floor to the most frequent interaction (nothing changed); BTA's change detection is not free (source walk, hash, state dir read).
@@ -154,7 +159,7 @@ IC is the default compile path from the first B-2 release. No opt-in flag, no `k
 - ABI-neutral edits (the common iterative case) achieve 6.9–7.5× speedup with a 1-file recompile set.
 - A 2.3.x → 2.4 BTA API change requires only changes inside `kolt-compiler-daemon/ic/`.
 - Phase A clients talk to Phase B daemons unchanged; no downgrade/upgrade ceremony.
-- `kolt clean` does not destroy IC state; post-clean builds re-benefit from IC immediately.
+- IC state survives `build/` deletions the daemon never sees; `kolt clean` and subprocess compiles drop it explicitly (§5).
 - Cache corruption recovers within one request without touching the warm JVM.
 - BuildCache's 0.00–0.01 s no-op path is unchanged.
 

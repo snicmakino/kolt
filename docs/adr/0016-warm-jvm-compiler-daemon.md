@@ -144,7 +144,7 @@ Methodology limitations (not fixed): fixed block-per-cell mode ordering, no page
 
 **Negative**
 - Reflection on `K2JVMCompiler` and `CLICompiler.exec` by string name. A compiler rename in Kotlin 2.4+ breaks at runtime, not compile time. Mitigated by version pinning and `SharedCompilerHostTest` (compiles Hello.kt on every build).
-- Structured diagnostics deferred: Phase A returns `diagnostics = emptyList()` with stderr as a blob.
+- No structured diagnostics: `CompileResult.diagnostics` stays empty and `stderr` carries kotlinc-style text, warnings included (ADR 0019 §7).
 - One connection at a time: concurrent `kolt build` or future `kolt watch` on the same project serialises. Acceptable for Phase A; must be revisited before #15.
 - Daemons accumulate under `~/.kolt/daemon/` and need a reaper eventually.
 - Own protocol means no benefit from JetBrains daemon improvements. JSON is human-debuggable but adds microseconds per frame vs a binary protocol — acceptable at these message sizes.

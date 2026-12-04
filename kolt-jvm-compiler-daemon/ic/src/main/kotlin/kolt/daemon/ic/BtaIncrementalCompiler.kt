@@ -17,6 +17,8 @@ import java.nio.file.StandardOpenOption
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
+import org.jetbrains.kotlin.buildtools.api.BaseCompilationOperation
+import org.jetbrains.kotlin.buildtools.api.BaseIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.BuildOperation
 import org.jetbrains.kotlin.buildtools.api.CompilationResult
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
@@ -29,11 +31,7 @@ import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain.Companion.jv
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.trackers.BuildMetricsCollector
 
-// Adapter over kotlin-build-tools-api 2.5.0 per ADR 0019 §3. B-2a drives a
-// **full recompile** through BTA (no SourcesChanges / workingDirectory state,
-// no IC configuration attached to the JvmCompilationOperation). The goal of
-// this class in B-2a is to prove classloader topology + compile path work end
-// to end; IC enablement + self-heal land in B-2b.
+// Adapter over kotlin-build-tools-api 2.5.0 per ADR 0019 §3.
 //
 // Classloader topology (issue #112 acceptance criterion 2 relies on this):
 //
@@ -210,7 +208,15 @@ private constructor(
     val friendPathArgs =
       if (request.friendPaths.isEmpty()) emptyList()
       else listOf("-Xfriend-paths=" + request.friendPaths.joinToString(",") { it.toString() })
-    val freeArgs = translatedPluginArgs + translatedLanguageArgs + classpathArgs + friendPathArgs
+    // The impl has no Kotlin home, so without these kotlinc warns that it cannot find the
+    // stdlib and reflect jars there. The client already puts kotlin-stdlib on the classpath.
+    val noKotlinHomeArgs = listOf("-no-stdlib", "-no-reflect")
+    val freeArgs =
+      translatedPluginArgs +
+        translatedLanguageArgs +
+        classpathArgs +
+        friendPathArgs +
+        noKotlinHomeArgs
     if (freeArgs.isNotEmpty()) {
       builder.compilerArguments.applyArgumentStrings(freeArgs)
     }
@@ -230,14 +236,15 @@ private constructor(
     // failure are logged by the cache itself; nothing branches here.
     shrunkSnapshotCache.lookupAndPlace(request.classpath, shrunkClasspathSnapshot)
 
-    val icConfig =
-      builder
-        .snapshotBasedIcConfigurationBuilder(
-          workingDirectory = btaWorkingDir,
-          sourcesChanges = SourcesChanges.ToBeCalculated,
-          dependenciesSnapshotFiles = dependenciesSnapshotFiles,
-        )
-        .build()
+    val icConfigBuilder =
+      builder.snapshotBasedIcConfigurationBuilder(
+        workingDirectory = btaWorkingDir,
+        sourcesChanges = SourcesChanges.ToBeCalculated,
+        dependenciesSnapshotFiles = dependenciesSnapshotFiles,
+      )
+    // Impls below 2.4.0 accept the key and ignore it (verified 2.3.0): ADR 0022 §7.
+    icConfigBuilder[BaseIncrementalCompilationConfiguration.TRACK_CONFIGURATION_INPUTS] = true
+    val icConfig = icConfigBuilder.build()
     builder[JvmCompilationOperation.INCREMENTAL_COMPILATION] = icConfig
 
     // ADR 0019 §7 "observability via metrics": attach a BTA-level
@@ -257,30 +264,16 @@ private constructor(
         }
       }
 
-    // ADR 0019 §7: diagnostic capture via `KotlinLogger`. BTA does not
-    // return compile diagnostics in the `CompilationResult` value; the
-    // only path to per-source-position messages is to inject a logger
-    // and collect what BTA writes through it during the compile. We
-    // keep the captured messages on a local collector and, on
-    // `COMPILATION_ERROR`, fold the `error`-level lines into
-    // `IcError.CompilationFailed.messages` so daemon core (and the
-    // native client) can surface real compile errors to the user.
-    // Info / warn / debug lines are forwarded to the metrics sink as
-    // coarse `ic.log.<level>` counters so they stay observable without
-    // crowding the user-facing diagnostics stream.
+    // ADR 0019 §7: BTA returns no diagnostics in `CompilationResult`; the renderer
+    // formats each one and BTA hands the text to the injected logger.
+    // Impls below 2.4.0 accept the key and never call the renderer (verified 2.3.0); their
+    // diagnostics keep BTA's default `file://<path>:<line>:<col> <message>` text.
+    builder[BaseCompilationOperation.COMPILER_MESSAGE_RENDERER] =
+      KotlincTextRenderer(request.projectRoot)
+
     val diagnostics = CapturingKotlinLogger(metrics)
 
-    // ADR 0019 §6: per-request `BuildSession` open/close. The session
-    // is JVM-local and AutoCloseable; caching it across requests was
-    // explicitly considered and rejected (B-2b sync note) because the
-    // daemon serialises compile traffic and the payoff is not worth
-    // the classloader-leak / state-mixing debugging surface.
-    //
-    // NB: `builder.build()` is a pure configuration snapshot and
-    // lives outside the session scope — same pattern the spike #104
-    // reference uses. `executeOperation` is the only BTA call that
-    // needs the session to be open, and it is the only one inside
-    // the `use { }` block.
+    // Per-request `BuildSession`: ADR 0019 §6.
     val policy = toolchain.createInProcessExecutionPolicy()
     val start = TimeSource.Monotonic.markNow()
     val op = builder.build()
@@ -313,10 +306,12 @@ private constructor(
         // a torn shrunk file behind. Cache errors are logged and never
         // propagate to the compile Result.
         shrunkSnapshotCache.storeIfNew(request.classpath, shrunkClasspathSnapshot)
-        Ok(IcResponse(wallMillis = wall, compiledFileCount = null))
+        Ok(
+          IcResponse(wallMillis = wall, compiledFileCount = null, messages = diagnostics.messages())
+        )
       }
       // User source does not type-check. The captured logger
-      // `error` lines are the actual kotlinc diagnostics; we fall
+      // lines are the actual kotlinc diagnostics; we fall
       // back to a synthetic "kotlinc reported ..." line only when
       // BTA reports COMPILATION_ERROR without emitting any error
       // log entry (shouldn't happen in practice, but we must not
@@ -325,7 +320,7 @@ private constructor(
       // this path: a wipe+retry would just reproduce the same
       // type error.
       CompilationResult.COMPILATION_ERROR -> {
-        val captured = diagnostics.errorMessages()
+        val captured = diagnostics.messages()
         Err(
           IcError.CompilationFailed(
             messages = captured.ifEmpty { listOf("kotlinc reported $compilationResult") }
