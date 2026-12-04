@@ -4,7 +4,7 @@
 #
 # Runs `kolt build` serially in three projects (root, kolt-jvm-compiler-daemon,
 # kolt-native-compiler-daemon), fetches the `kotlin-build-tools-impl`
-# classpath from Maven Central with sha256 pins, populates the ADR 0018 §1
+# classpath from Maven Central or its GCS mirror with sha256 pins, populates the ADR 0018 §1
 # tarball layout under `dist/kolt-<version>-linux-x64/`, and packs it into
 # `dist/kolt-<version>-linux-x64.tar.gz`.
 #
@@ -73,10 +73,11 @@ BTA_IMPL_SHA256=(
 )
 
 MAVEN_CENTRAL_BASE="https://repo1.maven.org/maven2"
+MAVEN_MIRROR_BASE="https://maven-central.storage-download.googleapis.com/maven2"
 
 # fetch_bta_impl — download the pinned `-impl` classpath into
 # `${DIST_ROOT}/libexec/kolt-bta-impl/` and verify sha256s. Non-zero exit on
-# any curl failure or sha mismatch (set -e carries the sha256sum -c failure).
+# failure from both sources or a sha mismatch (set -e carries the sha256sum -c failure).
 fetch_bta_impl() {
   local target_dir="$DIST_ROOT/libexec/kolt-bta-impl"
   mkdir -p "$target_dir"
@@ -88,7 +89,10 @@ fetch_bta_impl() {
     echo "assemble-dist: fetching ${group}:${artifact}:${version}"
     # Maven Central answers 429 or resets connections under shared-IP rate
     # limiting. `--retry-all-errors` because plain `--retry` skips resets.
-    curl -fsSL --retry 5 --retry-all-errors -o "${target_dir}/${filename}" "$url"
+    if ! curl -fsSL --retry 5 --retry-all-errors -o "${target_dir}/${filename}" "$url"; then
+      curl -fsSL --retry 5 --retry-all-errors -o "${target_dir}/${filename}" \
+        "${MAVEN_MIRROR_BASE}/${group_path}/${artifact}/${version}/${filename}"
+    fi
   done
   echo "assemble-dist: verifying sha256 for kolt-bta-impl"
   (
@@ -139,7 +143,7 @@ for project in "." "kolt-jvm-compiler-daemon" "kolt-native-compiler-daemon"; do
   )
 done
 
-# Fetch kotlin-build-tools-impl from Maven Central (Task 3.2). Runs after the
+# Fetch kotlin-build-tools-impl from Maven Central or its mirror. Runs after the
 # three `kolt build` invocations so that a broken local build fails before we
 # touch the network.
 fetch_bta_impl
