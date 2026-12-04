@@ -17,6 +17,7 @@ import java.nio.file.StandardOpenOption
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
+import org.jetbrains.kotlin.buildtools.api.BaseIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.BuildOperation
 import org.jetbrains.kotlin.buildtools.api.CompilationResult
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
@@ -29,11 +30,7 @@ import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain.Companion.jv
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.trackers.BuildMetricsCollector
 
-// Adapter over kotlin-build-tools-api 2.5.0 per ADR 0019 §3. B-2a drives a
-// **full recompile** through BTA (no SourcesChanges / workingDirectory state,
-// no IC configuration attached to the JvmCompilationOperation). The goal of
-// this class in B-2a is to prove classloader topology + compile path work end
-// to end; IC enablement + self-heal land in B-2b.
+// Adapter over kotlin-build-tools-api 2.5.0 per ADR 0019 §3.
 //
 // Classloader topology (issue #112 acceptance criterion 2 relies on this):
 //
@@ -230,14 +227,15 @@ private constructor(
     // failure are logged by the cache itself; nothing branches here.
     shrunkSnapshotCache.lookupAndPlace(request.classpath, shrunkClasspathSnapshot)
 
-    val icConfig =
-      builder
-        .snapshotBasedIcConfigurationBuilder(
-          workingDirectory = btaWorkingDir,
-          sourcesChanges = SourcesChanges.ToBeCalculated,
-          dependenciesSnapshotFiles = dependenciesSnapshotFiles,
-        )
-        .build()
+    val icConfigBuilder =
+      builder.snapshotBasedIcConfigurationBuilder(
+        workingDirectory = btaWorkingDir,
+        sourcesChanges = SourcesChanges.ToBeCalculated,
+        dependenciesSnapshotFiles = dependenciesSnapshotFiles,
+      )
+    // Impls below 2.4.0 accept the key and ignore it (verified 2.3.0): ADR 0022 §7.
+    icConfigBuilder[BaseIncrementalCompilationConfiguration.TRACK_CONFIGURATION_INPUTS] = true
+    val icConfig = icConfigBuilder.build()
     builder[JvmCompilationOperation.INCREMENTAL_COMPILATION] = icConfig
 
     // ADR 0019 §7 "observability via metrics": attach a BTA-level
@@ -270,17 +268,7 @@ private constructor(
     // crowding the user-facing diagnostics stream.
     val diagnostics = CapturingKotlinLogger(metrics)
 
-    // ADR 0019 §6: per-request `BuildSession` open/close. The session
-    // is JVM-local and AutoCloseable; caching it across requests was
-    // explicitly considered and rejected (B-2b sync note) because the
-    // daemon serialises compile traffic and the payoff is not worth
-    // the classloader-leak / state-mixing debugging surface.
-    //
-    // NB: `builder.build()` is a pure configuration snapshot and
-    // lives outside the session scope — same pattern the spike #104
-    // reference uses. `executeOperation` is the only BTA call that
-    // needs the session to be open, and it is the only one inside
-    // the `use { }` block.
+    // Per-request `BuildSession`: ADR 0019 §6.
     val policy = toolchain.createInProcessExecutionPolicy()
     val start = TimeSource.Monotonic.markNow()
     val op = builder.build()
