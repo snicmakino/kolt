@@ -16,6 +16,7 @@ import kolt.daemon.ic.IcRequest
 import kolt.daemon.ic.IcResponse
 import kolt.daemon.ic.IcStateLayout
 import kolt.daemon.ic.IncrementalCompiler
+import kolt.daemon.protocol.CompileScope as WireCompileScope
 import kolt.daemon.protocol.FrameCodec
 import kolt.daemon.protocol.Message
 import kotlin.test.AfterTest
@@ -48,13 +49,14 @@ class DaemonServerTest {
     runCatching { icRoot.toFile().deleteRecursively() }
   }
 
-  private fun startServer(compiler: IncrementalCompiler) {
+  private fun startServer(compiler: IncrementalCompiler, trace: ((String) -> Unit)? = null) {
     server =
       DaemonServer(
         socketPath = socketPath,
         compiler = compiler,
         icRoot = icRoot,
         kotlinVersion = "2.3.20",
+        trace = trace,
       )
     serverThread =
       Thread({ server.serve() }, "daemon-server-test").apply {
@@ -82,6 +84,54 @@ class DaemonServerTest {
       val response = FrameCodec.readFrame(input).get()
       assertEquals(Message.Pong, response)
     }
+  }
+
+  @Test
+  fun `traces each compile and its EOF on the same connection before accepting the next`() {
+    val events = mutableListOf<String>()
+    startServer(FakeCompiler()) { events += it }
+    for (scope in WireCompileScope.entries) {
+      connect().use { ch ->
+        FrameCodec.writeFrame(
+          Channels.newOutputStream(ch),
+          Message.Compile(
+            workingDir = "/w",
+            classpath = emptyList(),
+            sources = listOf("Main.kt"),
+            outputPath = "build/classes",
+            moduleName = "m",
+            compileScope = scope,
+          ),
+        )
+        assertEquals(
+          0,
+          (FrameCodec.readFrame(Channels.newInputStream(ch)).get() as Message.CompileResult)
+            .exitCode,
+        )
+      }
+    }
+    connect().use { ch -> FrameCodec.writeFrame(Channels.newOutputStream(ch), Message.Shutdown) }
+    serverThread.join(2_000)
+    assertEquals(false, serverThread.isAlive)
+    val expected =
+      WireCompileScope.entries.flatMapIndexed { index, scope ->
+        val connection = "connection=${index + 1}"
+        listOf(
+          "$connection accept",
+          "$connection read header start",
+          "$connection read header end bytes=4",
+          "$connection compile scope=$scope",
+          "$connection send reply start",
+          "$connection send reply end status=ok",
+          "$connection read header start",
+          "$connection read header end bytes=0",
+          "$connection eof",
+        )
+      }
+    assertEquals(
+      expected,
+      events.filter { it.startsWith("connection=1 ") || it.startsWith("connection=2 ") },
+    )
   }
 
   @Test

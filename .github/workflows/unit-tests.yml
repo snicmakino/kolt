@@ -972,6 +972,8 @@ jobs:
 
       - name: Build and test a JVM fixture with a fresh Windows toolchain cache
         shell: pwsh
+        env:
+          KOLT_JVM_DAEMON_TRACE: "1"
         run: |
           & ./scripts/check-windows-self-host.ps1 -ClientDirectory build/windows-client `
             -RuntimeDllDirectory build/mingw64/bin -WorkDirectory (Join-Path $env:RUNNER_TEMP 'w')

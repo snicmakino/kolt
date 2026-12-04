@@ -65,6 +65,8 @@ Wire format spec (sufficient to write a client without reading `FrameCodec.kt`):
 - **Max body**: `FrameCodec.MAX_BODY_BYTES = 64 MiB`. Both read and write paths reject frames exceeding this as `FrameError.Malformed`.
 - **Concurrency**: `serve()` accepts one client at a time; multiple in-flight compiles on a single daemon never overlap. Phase A contract only — must be revisited before `kolt watch` (#15) lands.
 
+Windows JVM CI sets `KOLT_JVM_DAEMON_TRACE=1` to record client socket operations and daemon connection and frame boundaries in the existing stderr logs (#594). The trace records compile scope without including request bodies.
+
 Socket path lifecycle:
 
 - The native client picks the socket path and passes it to the daemon via `--socket <path>`.

@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.mapBoth
 import java.io.File
 import java.nio.file.Path
+import java.time.Instant
 import kolt.daemon.ic.BtaIncrementalCompiler
 import kolt.daemon.ic.IcStateLayout
 import kolt.daemon.ic.SelfHealingIncrementalCompiler
@@ -142,6 +143,7 @@ fun main(args: Array<String>) {
       kotlinVersion = KOLT_DAEMON_KOTLIN_VERSION,
       config = DaemonConfig(),
       preServeHook = { IcReaper.runDetached(cli.icRoot, KOLT_DAEMON_KOTLIN_VERSION, metrics) },
+      trace = if (System.getenv("KOLT_JVM_DAEMON_TRACE") == "1") ::traceDaemonIpc else null,
     )
   val reason =
     server
@@ -155,6 +157,12 @@ fun main(args: Array<String>) {
       )
   System.err.println("kolt-jvm-compiler-daemon: exiting (${reason::class.simpleName})")
   exitProcess(0)
+}
+
+private fun traceDaemonIpc(event: String) {
+  System.err.println(
+    "jvm-daemon ipc server ${Instant.now()} pid=${ProcessHandle.current().pid()} $event"
+  )
 }
 
 internal fun parseArgs(args: Array<String>): Result<CliArgs, CliError> {

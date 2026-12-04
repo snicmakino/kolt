@@ -44,7 +44,10 @@ object FrameCodec {
     }
   }
 
-  fun readFrame(input: InputStream): Result<Message, FrameError> {
+  fun readFrame(
+    input: InputStream,
+    onHeader: ((Int) -> Unit)? = null,
+  ): Result<Message, FrameError> {
     val header = ByteArray(4)
     val headerRead =
       try {
@@ -52,6 +55,7 @@ object FrameCodec {
       } catch (e: IOException) {
         return Err(FrameError.Io(e.message ?: "read failed"))
       }
+    onHeader?.invoke(headerRead)
     if (headerRead == 0) return Err(FrameError.Eof)
     if (headerRead < 4) return Err(FrameError.Truncated(wantedBytes = 4, gotBytes = headerRead))
 
