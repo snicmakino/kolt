@@ -9,6 +9,7 @@ import kolt.infra.fileExists
 import kolt.infra.readFileAsString
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
+import kolt.tool.detectHostTarget
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,12 +87,8 @@ class DaemonDiagnosticsParityIT {
       val buf = allocArray<ByteVar>(PATH_MAX)
       getcwd(buf, PATH_MAX.toULong())?.toKString()
     } ?: error("DaemonDiagnosticsParityIT: getcwd() failed")
-    val candidates =
-      listOf("debug", "release").flatMap { profile ->
-        listOf("linuxX64", "linuxArm64", "macosArm64").map { target ->
-          "$cwd/build/$profile/$target/kolt.kexe"
-        }
-      }
+    val host = detectHostTarget() ?: error("DaemonDiagnosticsParityIT: unknown host target")
+    val candidates = listOf("debug", "release").map { "$cwd/build/$it/$host/kolt.kexe" }
     return candidates.firstOrNull { fileExists(it) }
       ?: error("DaemonDiagnosticsParityIT: kolt.kexe not built; looked under $candidates")
   }

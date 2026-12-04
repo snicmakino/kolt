@@ -71,14 +71,20 @@ internal fun wipeNativeIcCache(config: KoltConfig, profile: Profile): Boolean {
 // The subprocess path writes the JVM output dir without BTA seeing it, so BTA's
 // configuration-input tracking (ADR 0019 §5) cannot notice that the classes on disk
 // came from another configuration. Dropping the project's daemon IC state makes the
-// next daemon compile start cold. A failed removal is not fatal to this compile.
+// next daemon compile start cold; if it cannot be dropped, the subprocess must not write.
 internal class DaemonIcInvalidatingBackend(
   private val inner: CompilerBackend,
   private val paths: KoltPaths,
   private val absProjectPath: String,
 ) : CompilerBackend {
   override fun compile(request: CompileRequest): Result<CompileOutcome, CompileError> {
-    cleanDaemonIcStateForProject(paths, absProjectPath)
+    cleanDaemonIcStateForProject(paths, absProjectPath).getOrElse { err ->
+      return Err(
+        CompileError.BackendUnavailable.Other(
+          "could not remove daemon incremental state at ${err.path}; remove it and retry"
+        )
+      )
+    }
     return inner.compile(request)
   }
 }
