@@ -7,6 +7,7 @@ import kolt.infra.fileExists
 import kolt.infra.readFileAsString
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.writeFileAsString
+import kolt.tool.detectHostTarget
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,7 +50,7 @@ class TestStateAfterKilledRunIT {
   @Test
   fun nativeRunKilledDuringTestsIsNotUpToDate() {
     if (!enabled()) return
-    assertRerunsAfterKilledRun(createFixture("kolt-it-killed-native-", NATIVE_TOML, NATIVE_TEST))
+    assertRerunsAfterKilledRun(createFixture("kolt-it-killed-native-", nativeToml(hostTarget()), NATIVE_TEST))
   }
 
   private fun assertRerunsAfterKilledRun(fixture: String) {
@@ -90,14 +91,16 @@ class TestStateAfterKilledRunIT {
     )
   }
 
+  private fun hostTarget(): String = detectHostTarget() ?: fail("no kolt target for this host")
+
   @OptIn(ExperimentalForeignApi::class)
   private fun locateKoltKexe(): String {
     val cwd = memScoped {
       val buf = allocArray<ByteVar>(PATH_MAX)
       getcwd(buf, PATH_MAX.toULong())?.toKString()
     } ?: fail("could not determine the working directory")
-    val candidates =
-      listOf("$cwd/build/debug/linuxX64/kolt.kexe", "$cwd/build/release/linuxX64/kolt.kexe")
+    val host = hostTarget()
+    val candidates = listOf("$cwd/build/debug/$host/kolt.kexe", "$cwd/build/release/$host/kolt.kexe")
     return candidates.firstOrNull { fileExists(it) }
       ?: fail("KOLT_INTEGRATION=1 but kolt.kexe is not built. Looked under: $candidates")
   }
@@ -151,7 +154,7 @@ class TestStateAfterKilledRunIT {
             """
         .trimIndent()
 
-    private val NATIVE_TOML =
+    private fun nativeToml(target: String) =
       """
             name = "killed-native-it"
             version = "0.0.1"
@@ -161,7 +164,7 @@ class TestStateAfterKilledRunIT {
             version = "2.3.20"
 
             [build]
-            target = "linuxX64"
+            target = "$target"
             main = "main"
             sources = ["src"]
             test_sources = ["test"]
