@@ -145,11 +145,11 @@ jobs:
 
       - name: Install libcurl dev headers
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       - name: Cache kolt toolchains
         uses: actions/cache@v4
@@ -204,13 +204,13 @@ jobs:
             "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${codename}-updates main restricted universe multiverse" \
             "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${codename}-security main restricted universe multiverse" \
             | sudo tee /etc/apt/sources.list.d/arm64-ports.list >/dev/null
-          scripts/apt-update.sh
+          scripts/apt-get.sh update
           # The :amd64 -dev packages are already installed (the x64 dist was assembled
           # above). Their :arm64 counterparts ship arch-independent files such as
           # /usr/bin/curl-config that are not co-installable across architectures, so
           # force past the file-overwrite conflict — cinterop only needs the arm64
           # headers and .so, and the x64 build is already done.
-          sudo apt-get install -y --no-install-recommends \
+          scripts/apt-get.sh install -y --no-install-recommends \
             -o Dpkg::Options::=--force-overwrite \
             libcurl4-openssl-dev:arm64 \
             libarchive-dev:arm64
