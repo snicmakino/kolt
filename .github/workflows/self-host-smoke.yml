@@ -67,11 +67,11 @@ jobs:
       # libcurl headers are required by the libcurl cinterop binding.
       - name: Install libcurl dev headers
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # Every job that resolves a different dependency set has its own key: an
       # exact hit is never re-saved, so a shared key leaves whichever job did
@@ -198,11 +198,11 @@ jobs:
       - name: Install libcurl dev headers
         run: |
           set -euo pipefail
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # One entry serves all three self-host-* jobs; see the note above
       # self-host-native, the only job that saves it. No bootstrap tag: these
@@ -466,11 +466,11 @@ jobs:
       - name: Install libcurl dev headers
         run: |
           set -euo pipefail
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # One entry serves all three self-host-* jobs; see the note above
       # self-host-native, the only job that saves it. No bootstrap tag: these

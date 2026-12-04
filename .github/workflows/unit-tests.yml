@@ -73,11 +73,11 @@ jobs:
       # compiles as part of the main klib that tests depend on.
       - name: Install libcurl dev headers
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # Every job that resolves a different dependency set has its own key: an
       # exact hit is never re-saved, so a shared key leaves whichever job did
@@ -122,8 +122,8 @@ jobs:
       - name: Check macos-relevant.sh
         run: test/macos_relevant_test.sh
 
-      - name: Check apt-update.sh
-        run: test/apt_update_test.sh
+      - name: Check apt-get.sh
+        run: test/apt_get_test.sh
 
       - name: Check rerun-no-runner.sh
         run: test/rerun_no_runner_test.sh
@@ -279,11 +279,11 @@ jobs:
 
       - name: Install libcurl dev headers
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
-        run: sudo apt-get install -y --no-install-recommends libarchive-dev
+        run: scripts/apt-get.sh install -y --no-install-recommends libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580).
       - name: Restore kolt toolchains, tools and Maven artifacts
@@ -740,8 +740,8 @@ jobs:
 
       - name: Install Linux bootstrap build dependencies
         run: |
-          scripts/apt-update.sh
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
+          scripts/apt-get.sh update
+          scripts/apt-get.sh install -y --no-install-recommends libcurl4-openssl-dev libarchive-dev
 
       # Own key and cache scope: see the note on the linuxX64-test job (#580).
       - name: Restore kolt toolchains, tools and Maven artifacts
