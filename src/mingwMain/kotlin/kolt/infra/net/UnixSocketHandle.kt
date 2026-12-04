@@ -9,7 +9,6 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.reinterpret
 import platform.posix.AF_UNIX
 import platform.posix.INVALID_SOCKET
 import platform.posix.SD_SEND
@@ -22,12 +21,11 @@ import platform.posix.WSAECONNREFUSED
 import platform.posix.WSAGetLastError
 import platform.posix.WSAStartup
 import platform.posix.closesocket
-import platform.posix.connect
 import platform.posix.recv
 import platform.posix.send
 import platform.posix.shutdown
-import platform.posix.sockaddr
 import platform.posix.socket
+import un.kolt_connect_unix
 import un.sockaddr_un
 
 internal actual class UnixSocketHandle(private val socket: SOCKET) {
@@ -63,8 +61,8 @@ internal actual fun connectUnixSocket(path: String): Result<UnixSocketHandle, So
     }
     val addr = alloc<sockaddr_un>()
     val addrLen = fillSockaddrUn(addr, path.replace('/', '\\').encodeToByteArray())
-    if (connect(socket, addr.ptr.reinterpret<sockaddr>(), addrLen) != 0) {
-      val error = WSAGetLastError()
+    val error = kolt_connect_unix(socket, addr.ptr, addrLen)
+    if (error != 0) {
       closesocket(socket)
       WSACleanup()
       return@memScoped Err(winsockFailure(error))

@@ -14,6 +14,10 @@ test_sources = []
 [repositories.maven_central]
 url = "https://repo1.maven.org/maven2"
 
+# Fallback when Central rate-limits or is unreachable from shared CI egress (#604).
+[repositories.mirror]
+url = "https://maven-central.storage-download.googleapis.com/maven2"
+
 # io.ktor:ktor-utils-linuxx64 publishes both the platform klib and a
 # `cinterop-threadUtils` sub-klib in its linuxX64ApiElements-published
 # variant. Depending on ktor-utils alone exercises kolt's multi-klib

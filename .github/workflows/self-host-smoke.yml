@@ -13,10 +13,20 @@ name: Self-host smoke test
 # below (one-line PR). The tag must be reachable via `gh release
 # download` and ship `kolt-<version>-linux-x64.tar.gz`.
 
+# Docs-only changes reach neither workflow (#591). There are no required
+# checks on main; adding one would need a job that reports for skipped runs.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
 
 # Cancel superseded runs on the same PR. Each push to main gets its own
 # group: a shared group would cancel (or, without cancel-in-progress,
@@ -30,7 +40,7 @@ permissions:
   contents: read
 
 env:
-  KOLT_BOOTSTRAP_TAG: v0.27.0
+  KOLT_BOOTSTRAP_TAG: v0.28.1
   # Run the bootstrap kolt from inside the extracted release tree so
   # `DaemonJarResolver` can find `libexec/<daemon>/*.jar` siblings and
   # spawn the warm daemon. Copying the binary out (as the original
@@ -57,7 +67,7 @@ jobs:
       # libcurl headers are required by the libcurl cinterop binding.
       - name: Install libcurl dev headers
         run: |
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -71,8 +81,9 @@ jobs:
       # tag where one builds. ~/.kolt/daemon stays out: restoring daemon IC
       # state without the matching build/ shipped an empty daemon jar in
       # v0.22.0.
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -145,6 +156,18 @@ jobs:
         if: always()
         run: scripts/kolt-home-delta.sh report
 
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
+
   # Companion job — exercises the full self-host path end to end on top of the
   # kolt.kexe that the `self-host` job just uploaded: 3 × `kolt build` + the
   # assemble-dist stitcher + a tarball install + a fixture smoke build via the
@@ -170,7 +193,7 @@ jobs:
       - name: Install libcurl dev headers
         run: |
           set -euo pipefail
-          sudo apt-get update
+          scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install libarchive dev headers
@@ -178,8 +201,9 @@ jobs:
 
       # Own key and cache scope: see the note on the linuxX64-test / self-host job (#580). No
       # bootstrap tag: this job runs the kolt.kexe built from HEAD.
-      - name: Cache kolt toolchains, tools and Maven artifacts
-        uses: actions/cache@v4
+      - name: Restore kolt toolchains, tools and Maven artifacts
+        id: kolt-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.kolt/cache
@@ -310,10 +334,15 @@ jobs:
           rm -rf "$HOME/.kolt/daemon"
           cd spike/native-ktor-cinterop-smoke
           rm -rf build
-          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr
+          status=0
+          "$GITHUB_WORKSPACE/bootstrap-kexe/kolt.kexe" run 2> kolt-run.stderr || status=$?
           echo "--- kolt-run.stderr ---"
           cat kolt-run.stderr
           echo "--- end stderr ---"
+          if [ "$status" -ne 0 ]; then
+            echo "kolt run exited with $status" >&2
+            exit "$status"
+          fi
           CINTEROP="$HOME/.kolt/cache/io/ktor/ktor-utils-linuxx64/3.4.3/ktor-utils-linuxx64-3.4.3-cinterop-threadUtils.klib"
           if [ ! -f "$CINTEROP" ]; then
             echo "#430 regression: cinterop sub-klib was not fetched to $CINTEROP" >&2
@@ -697,3 +726,15 @@ jobs:
       - name: Report what the kolt cache did not provide
         if: always()
         run: scripts/kolt-home-delta.sh report
+
+      # Only pushes to main save (#593): a PR-scoped entry serves nothing but
+      # that PR's re-runs and evicts main's entries from the 10 GB budget.
+      - name: Save kolt cache
+        if: success() && github.event_name == 'push' && steps.kolt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.kolt/cache
+            ~/.kolt/toolchains
+            ~/.kolt/tools
+          key: ${{ steps.kolt-cache.outputs.cache-primary-key }}
