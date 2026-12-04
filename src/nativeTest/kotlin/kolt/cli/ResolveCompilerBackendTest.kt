@@ -67,7 +67,7 @@ class ResolveCompilerBackendTest {
     assertEquals(emptyList(), warnings)
   }
 
-  // ADR 0022 floor (#138): a Kotlin version below 2.3.0 enters the same
+  // ADR 0022 floor (#138): a compiler version below 2.4.0 enters the same
   // "precondition error" warning rail as every other daemon-probe
   // failure (ADR 0016 §5). DaemonPreconditionsTest covers that the real
   // resolver surfaces this error without any probing; this test pins
@@ -114,13 +114,16 @@ class ResolveCompilerBackendTest {
     var seenBundled: String? = null
     val backend =
       resolveCompilerBackend(
-        config = minimalConfig(kotlincVersion = "2.3.20"),
+        config =
+          minimalConfig(kotlincVersion = "2.3.20")
+            .copy(kotlin = KotlinSection(version = "2.3.20", compiler = "2.4.0")),
         paths = paths,
         subprocessBackend = subprocess,
         useDaemon = true,
         absProjectPath = absProject,
-        bundledKotlinVersion = "2.3.20",
-        preconditionResolver = { _, _, _, bundled ->
+        bundledKotlinVersion = "2.5.0",
+        preconditionResolver = { _, requested, _, bundled ->
+          assertEquals("2.4.0", requested)
           seenBundled = bundled
           Ok(okSetup)
         },
@@ -129,7 +132,7 @@ class ResolveCompilerBackendTest {
         warningSink = { error("happy path must not warn") },
       )
 
-    assertEquals("2.3.20", seenBundled)
+    assertEquals("2.5.0", seenBundled)
     assertNotNull(backend as? FallbackCompilerBackend)
   }
 

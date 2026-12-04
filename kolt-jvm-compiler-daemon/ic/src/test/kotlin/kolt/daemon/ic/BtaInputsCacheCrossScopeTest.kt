@@ -25,12 +25,13 @@ import kotlin.test.fail
 // which spins up a real daemon process and a JUnit run; here BTA is driven
 // in-process against a tiny fixture.
 //
-// Runs on the floor impl: from impl 2.4.0 TRACK_CONFIGURATION_INPUTS turns a
-// shared workingDir into a full rebuild of the test scope instead of the wipe.
+// Runs on the old 2.3.0 impl independently of the supported floor: from impl
+// 2.4.0 TRACK_CONFIGURATION_INPUTS turns a shared workingDir into a full
+// rebuild of the test scope instead of the wipe.
 class BtaInputsCacheCrossScopeTest {
 
-  private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplFloorClasspath")
-  private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureFloorClasspath")
+  private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplOldClasspath")
+  private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureOldClasspath")
 
   @Test
   fun `per-scope workingDir keeps main outputDir intact after a test compile`() {

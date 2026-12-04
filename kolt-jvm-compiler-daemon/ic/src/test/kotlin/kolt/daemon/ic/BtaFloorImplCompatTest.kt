@@ -17,7 +17,7 @@ import kotlin.test.fail
 
 // The adapter is compiled against the bundled BTA API but loads whichever
 // impl the project's `[kotlin] version` asks for (ADR 0022 §7). These run it
-// against the soft-floor impl (2.3.0). Path-valued arguments are where the
+// against the soft-floor impl (2.4.0). Path-valued arguments are where the
 // impl families diverge: structured keys are `List<Path>` from 2.5.0 and
 // `String` / `Array<String>` before.
 class BtaFloorImplCompatTest {
