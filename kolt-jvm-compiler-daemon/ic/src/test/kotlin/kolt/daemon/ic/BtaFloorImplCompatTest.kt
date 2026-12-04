@@ -11,6 +11,7 @@ import kotlin.io.path.extension
 import kotlin.io.path.walk
 import kotlin.io.path.writeText
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -43,7 +44,7 @@ class BtaFloorImplCompatTest {
     val workingDir = workRoot.resolve("ic").resolve("main").apply { createDirectories() }
 
     val compiler =
-      BtaIncrementalCompiler.create(btaImplJars).getOrElse {
+      BtaIncrementalCompiler.create(btaImplJars, jvmTarget = "17").getOrElse {
         fail("failed to load BTA toolchain: $it")
       }
 
@@ -65,6 +66,8 @@ class BtaFloorImplCompatTest {
       classFiles.any { it.fileName.toString() == "Main.class" },
       "expected fixture.Main.class in output: $classFiles",
     )
+    val bytes = Files.readAllBytes(outputDir.resolve("fixture/Main.class"))
+    assertEquals(61, ((bytes[6].toInt() and 255) shl 8) or (bytes[7].toInt() and 255))
   }
 
   @Test

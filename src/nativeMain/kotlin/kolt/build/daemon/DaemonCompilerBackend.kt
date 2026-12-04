@@ -50,6 +50,7 @@ internal constructor(
   private val pluginJars: Map<String, List<String>> = emptyMap(),
   private val kotlinLanguageVersion: String? = null,
   private val kotlinCompilerVersion: String? = null,
+  private val jvmTarget: String? = null,
   private val connector: DaemonConnector = defaultDaemonConnector,
   private val spawner: DaemonSpawner = defaultDaemonSpawner,
   private val clockMs: () -> Long = ::monotonicMs,
@@ -73,6 +74,7 @@ internal constructor(
     pluginJars: Map<String, List<String>> = emptyMap(),
     kotlinLanguageVersion: String? = null,
     kotlinCompilerVersion: String? = null,
+    jvmTarget: String? = null,
     onSpawn: () -> Unit = {},
   ) : this(
     javaBin = javaBin,
@@ -84,6 +86,7 @@ internal constructor(
     pluginJars = pluginJars,
     kotlinLanguageVersion = kotlinLanguageVersion,
     kotlinCompilerVersion = kotlinCompilerVersion,
+    jvmTarget = jvmTarget,
     connector = defaultDaemonConnector,
     spawner = defaultDaemonSpawner,
     onSpawn = onSpawn,
@@ -193,6 +196,10 @@ internal constructor(
         add("--plugin-jar")
         add("$alias=$path")
       }
+    }
+    if (jvmTarget != null) {
+      add("--jvm-target")
+      add(jvmTarget)
     }
     if (kotlinLanguageVersion != null) {
       add("--kotlin-language-version")
