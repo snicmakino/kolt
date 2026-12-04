@@ -13,10 +13,20 @@ name: Self-host smoke test
 # below (one-line PR). The tag must be reachable via `gh release
 # download` and ship `kolt-<version>-linux-x64.tar.gz`.
 
+# Docs-only changes reach neither workflow (#591). There are no required
+# checks on main; adding one would need a job that reports for skipped runs.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.kiro/**'
 
 # Cancel superseded runs on the same PR. Each push to main gets its own
 # group: a shared group would cancel (or, without cancel-in-progress,
