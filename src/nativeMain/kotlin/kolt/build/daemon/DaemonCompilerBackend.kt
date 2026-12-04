@@ -5,6 +5,7 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
+import com.github.michaelbull.result.getOrElse
 import kolt.build.CompileError
 import kolt.build.CompileOutcome
 import kolt.build.CompileRequest
@@ -21,13 +22,16 @@ import kolt.infra.output.ColorPolicy
 import kolt.infra.output.Stream
 import kolt.infra.pathListSeparator
 import kolt.infra.spawnDetached
+import kotlin.time.Clock
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.toKString
 import platform.posix.CLOCK_MONOTONIC
 import platform.posix.clock_gettime
+import platform.posix.getenv
 import platform.posix.timespec
 import platform.posix.usleep
 
@@ -56,6 +60,7 @@ internal constructor(
   // ColorPolicy. Production callers leave the default and the CLI's
   // startup `ColorPolicy.install` governs behavior.
   private val colorPolicy: () -> ColorPolicy = ColorPolicy::current,
+  private val trace: ((String) -> Unit)? = null,
 ) : CompilerBackend {
 
   constructor(
@@ -82,22 +87,31 @@ internal constructor(
     connector = defaultDaemonConnector,
     spawner = defaultDaemonSpawner,
     onSpawn = onSpawn,
+    trace =
+      if (jvmDaemonTraceEnabled()) {
+        { event -> eprintln("jvm-daemon ipc client ${Clock.System.now()} $event") }
+      } else null,
   )
 
   override fun compile(request: CompileRequest): Result<CompileOutcome, CompileError> {
+    val scope = request.compileScope
+    trace?.invoke("scope=$scope connect start")
     val connection =
-      connectOrSpawn().let { result ->
-        result.getError()?.let {
-          return Err(it)
-        }
-        result.get()!!
+      connectOrSpawn().getOrElse {
+        trace?.invoke("scope=$scope connect end status=error")
+        return Err(it)
       }
-    connection.use {
+    trace?.invoke("scope=$scope connect end status=ok")
+    try {
       val wire = request.toWireMessage()
-      val sendErr = it.sendRequest(wire).getError()
+      trace?.invoke("scope=$scope send start")
+      val sendErr = connection.sendRequest(wire).getError()
+      trace?.invoke("scope=$scope send end status=${if (sendErr == null) "ok" else "error"}")
       if (sendErr != null) return Err(mapFrameErrorToSendError(sendErr))
-      val reply = it.receiveReply()
+      trace?.invoke("scope=$scope receive start")
+      val reply = connection.receiveReply()
       val replyErr = reply.getError()
+      trace?.invoke("scope=$scope receive end status=${if (replyErr == null) "ok" else "error"}")
       val mapped: Result<CompileOutcome, CompileError> =
         if (replyErr != null) Err(mapFrameErrorToReceiveError(replyErr))
         else mapReplyToOutcome(reply.get()!!)
@@ -107,11 +121,15 @@ internal constructor(
       // failure is logged but does not change the returned error.
       val errored = mapped.getError()
       if (errored is CompileError.BackendUnavailable.WireMismatch) {
-        it.sendRequest(Message.Shutdown).getError()?.let { shutdownErr ->
+        connection.sendRequest(Message.Shutdown).getError()?.let { shutdownErr ->
           warnSink("warning: failed to send Shutdown to stale daemon: $shutdownErr")
         }
       }
       return mapped
+    } finally {
+      trace?.invoke("scope=$scope close start")
+      connection.close()
+      trace?.invoke("scope=$scope close end")
     }
   }
 
@@ -192,6 +210,9 @@ internal constructor(
     internal const val CONNECT_TOTAL_BUDGET_MS: Long = 10_000L
   }
 }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun jvmDaemonTraceEnabled(): Boolean = getenv("KOLT_JVM_DAEMON_TRACE")?.toKString() == "1"
 
 internal interface DaemonConnection : AutoCloseable {
   fun sendRequest(message: Message): Result<Unit, FrameError>

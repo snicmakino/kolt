@@ -74,6 +74,7 @@ class DaemonServer(
   // terse. Any throwable out of the hook is swallowed so a reaper
   // failure cannot abort daemon startup.
   private val preServeHook: () -> Unit = {},
+  private val trace: ((String) -> Unit)? = null,
 ) {
   private val stopRequested = AtomicBoolean(false)
   private val compilesServed = AtomicInteger(0)
@@ -110,6 +111,7 @@ class DaemonServer(
     val watchdog = startWatchdog()
     try {
       server.use {
+        var connectionNumber = 0L
         while (!stopRequested.get()) {
           val client =
             try {
@@ -118,7 +120,11 @@ class DaemonServer(
               break
             }
           lastActivityNanos.set(System.nanoTime())
-          client.use { handleConnection(it) }
+          val id = ++connectionNumber
+          val connectionTrace =
+            trace?.let { emit -> { event: String -> emit("connection=$id $event") } }
+          connectionTrace?.invoke("accept")
+          client.use { handleConnection(it, connectionTrace) }
           lastActivityNanos.set(System.nanoTime())
         }
       }
@@ -164,13 +170,18 @@ class DaemonServer(
         start()
       }
 
-  private fun handleConnection(client: SocketChannel) {
+  private fun handleConnection(client: SocketChannel, trace: ((String) -> Unit)?) {
     val input = Channels.newInputStream(client)
     val output = Channels.newOutputStream(client)
+    val onHeader = trace?.let { emit -> { bytes: Int -> emit("read header end bytes=$bytes") } }
     while (!stopRequested.get()) {
+      trace?.invoke("read header start")
       val message =
-        FrameCodec.readFrame(input).getOrElse { err ->
-          if (err !is FrameError.Eof) {
+        FrameCodec.readFrame(input, onHeader).getOrElse { err ->
+          if (err is FrameError.Eof) {
+            trace?.invoke("eof")
+          } else {
+            trace?.invoke("read error type=${err::class.simpleName}")
             writeProtocolError(output, "protocol error: $err")
           }
           return
@@ -184,7 +195,8 @@ class DaemonServer(
           return
         }
         is Message.Compile -> {
-          if (handleCompile(message, output).isErr) return
+          trace?.invoke("compile scope=${message.compileScope}")
+          if (handleCompile(message, output, trace).isErr) return
           val served = compilesServed.incrementAndGet()
           if (served >= config.maxCompiles) {
             requestExit(ExitReason.MaxCompilesReached)
@@ -217,6 +229,7 @@ class DaemonServer(
   private fun handleCompile(
     request: Message.Compile,
     output: OutputStream,
+    trace: ((String) -> Unit)?,
   ): Result<Unit, FrameError> {
     val icRequest = toIcRequest(request)
     val reply: Message =
@@ -226,7 +239,10 @@ class DaemonServer(
           success = { icResponse -> icResponseToReply(icResponse) },
           failure = { icError -> icErrorToReply(icError) },
         )
-    return FrameCodec.writeFrame(output, reply)
+    trace?.invoke("send reply start")
+    val result = FrameCodec.writeFrame(output, reply)
+    trace?.invoke("send reply end status=${if (result.isErr) "error" else "ok"}")
+    return result
   }
 
   private fun toIcRequest(request: Message.Compile): IcRequest {
