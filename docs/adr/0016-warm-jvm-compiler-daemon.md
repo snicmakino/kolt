@@ -12,6 +12,7 @@ date: 2026-04-14
 - Transport is a Unix domain socket at `~/.kolt/daemon/<projectHash>/daemon.sock`. Frame format: big-endian u32 length prefix + UTF-8 JSON body; `classDiscriminator = "type"`; max body 64 MiB. One connection at a time (Phase A contract). (§3)
 - Bound leaks with periodic restart: thresholds are 1000 compiles, 30 min idle, 1.5 GiB heap (live set via `MemoryMXBean`). `ExitReason` tags the cause on exit. (§4)
 - The daemon is the default compile backend from day one (`FallbackCompilerBackend(DaemonCompilerBackend, SubprocessCompilerBackend)`). `--no-daemon` bypasses it per invocation. Only `BackendUnavailable` / `InternalMisuse` trigger fallback; `CompilationFailed` does not. (§5)
+- Use the compiler native image for eligible linuxX64 subprocess compiles with x86-64-v3 CPU/OS support and glibc >= 2.34; static ineligibility is silent and provisioning failure warns before using the JVM launcher. (§5)
 - Cold-spawn connect budget is 10s (was 3s through 2026-04-30). Budget covers cold spawn only — warm reconnects short-circuit before the retry loop and are unaffected. (§5)
 - `kolt-compiler-daemon/` is an independent Gradle build included via `includeBuild`, not a subproject, to allow separate distribution per ADR 0018. (§6)
 - A reply the client cannot decode (`FrameError.*`, payload deserialize failure, or unexpected reply variant) raises `BackendUnavailable.WireMismatch`; the client sends `Message.Shutdown` best-effort, prints one stderr line via `StaleDaemonNotice`, falls back to subprocess for the in-flight compile, and lets the next invocation spawn a fresh daemon (introduced in #379). (§7)
@@ -91,6 +92,13 @@ Client action: exit 0 → spawn fresh daemon next build; exit 64 → kolt bug, f
 ### §5 Default-on with subprocess fallback
 
 The daemon is the default backend from PR3 of #14. `kolt build` wires `FallbackCompilerBackend(DaemonCompilerBackend, SubprocessCompilerBackend)`. `BackendUnavailable` (missing JDK, unwritable daemon dir, stale socket, connect refused) and `InternalMisuse` (kolt bug) trigger fallback. `CompilationFailed` (user code errors) does not — the daemon's verdict is the build's verdict.
+
+On linuxX64 with x86-64-v3 CPU/OS support, glibc >= 2.34, Kotlin 2.5.0 or later and only verified plugins (serialization, allopen, noarg), the shared subprocess selection uses the GraalVM compiler image for fallback, `--no-daemon`, test compiles, and `kolt check` (#566).
+Unsupported hosts, CPU capabilities, libc versions, compiler versions, or plugins select the managed JVM launcher silently; only failure to provision an eligible image emits a selection warning explaining the JVM fallback (Decision 2026-12-04, review round 1 of #648). Selection is shared by main and test compilation within one invocation. Image compilation errors are not retried, and the image backend stays inside `DaemonIcInvalidatingBackend`.
+
+The CPU check requires the cumulative x86-64-v3 features to be exposed by Linux for every reported processor; missing or unreadable feature information selects the JVM launcher silently, before any image download (Merge gate findings on #648, 2026-12-04).
+
+The image also requires glibc >= 2.34, matching the 2.5.0 ELF version requirements. Missing or unrecognized runtime libc information selects the JVM launcher silently before provisioning.
 
 On Windows the subprocess backend starts the bundled Kotlin preloader directly with the managed Java executable.
 

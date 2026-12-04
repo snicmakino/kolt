@@ -1,0 +1,136 @@
+{
+  "jvm": {
+    "allopen": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "allopen OK\n",
+        "stderr": ""
+      }
+    },
+    "noarg": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "noarg OK\n",
+        "stderr": ""
+      }
+    },
+    "serialization": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+        "stderr": ""
+      }
+    },
+    "friend_main": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "friend_test": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "friend OK\n",
+        "stderr": ""
+      }
+    },
+    "warning": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "warning/Main.kt:2:36: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.\nfun warn(s: String): Int { return s!!.length }\n                                   ^^\n"
+    },
+    "check": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "mpp": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "mpp OK\n",
+        "stderr": ""
+      }
+    }
+  },
+  "image": {
+    "allopen": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "allopen OK\n",
+        "stderr": ""
+      }
+    },
+    "noarg": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "noarg OK\n",
+        "stderr": ""
+      }
+    },
+    "serialization": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "{\"value\":\"native image\",\"count\":7}\n",
+        "stderr": ""
+      }
+    },
+    "friend_main": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "friend_test": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "friend OK\n",
+        "stderr": ""
+      }
+    },
+    "warning": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "warning/Main.kt:2:36: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.\nfun warn(s: String): Int { return s!!.length }\n                                   ^^\n"
+    },
+    "check": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "mpp": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "runtime": {
+        "exit_code": 0,
+        "stdout": "mpp OK\n",
+        "stderr": ""
+      }
+    }
+  }
+}

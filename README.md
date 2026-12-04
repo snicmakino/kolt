@@ -107,7 +107,7 @@ kolt clean             Remove build artifacts
 
 kolt publish           Publish a library to a Maven repository (or Maven Central)
 
-kolt toolchain install Install kotlinc version defined in kolt.toml
+kolt toolchain install Preinstall toolchains defined in kolt.toml
 
 kolt daemon stop       Stop the compiler daemon for this project
 kolt daemon stop --all Stop all compiler daemons
@@ -238,9 +238,9 @@ Enable Kotlin compiler plugins in `[kotlin.plugins]`:
 serialization = true
 ```
 
-Supported plugins: `serialization`, `allopen`, `noarg`. Plugin JARs are resolved from the Kotlin compiler distribution.
+Supported plugins: `serialization`, `allopen`, `noarg`. Plugin JARs are fetched from Maven Central for the configured compiler version.
 
-Plugins work for both `target = "jvm"` and native targets (`"linuxX64"`, etc.). On native, kolt compiles the project in two konanc stages (`-p library` then `-p program -Xinclude=...`) so the plugin registrars run on the library stage; this is a workaround for a konanc quirk where single-step `-p program` invocations silently skip compiler plugins. See ADR 0014 for details. Enabling a plugin on a native project currently provisions the kotlinc distribution as a sidecar purely to borrow plugin jars from `<kotlincHome>/lib/`; a follow-up will switch to resolving them from Maven Central directly.
+Plugins work for both `target = "jvm"` and native targets (`"linuxX64"`, etc.). On native, kolt compiles the project in two konanc stages (`-p library` then `-p program -Xinclude=...`) so the plugin registrars run on the library stage; this is a workaround for a konanc quirk where single-step `-p program` invocations silently skip compiler plugins. See ADR 0014 for details. Plugin jars for JVM and native builds are fetched from Maven Central; native plugin use does not require the JVM compiler distribution.
 
 ### C Interop (native target)
 
@@ -372,10 +372,20 @@ To publish to **Maven Central** through the Sonatype Central Portal, add a `[pub
 kolt can manage its own kotlinc installation, so you don't need to install it system-wide.
 
 ```sh
-kolt toolchain install   # Download kotlinc version specified in kolt.toml
+kolt toolchain install   # Preinstall configured toolchains
+kolt toolchain list      # List installed toolchains
+kolt toolchain remove kotlinc-native-image 2.5.0
 ```
 
-Toolchains are stored under `~/.kolt/toolchains/kotlinc/{version}/`. When a managed toolchain is available, kolt uses it automatically; otherwise it falls back to system `kotlinc` on PATH.
+Toolchains are installed automatically under `~/.kolt/toolchains/` for the configured compiler and JDK versions; kolt does not select a compiler from PATH.
+The JVM launcher lives in `kotlinc/<version>/`, and the optional GraalVM compiler image lives in `kotlinc-native-image/<version>/` with its own listing and removal entry.
+
+On Linux x64 with x86-64-v3 CPU/OS support, glibc >= 2.34, and Kotlin 2.5.0 or later, subprocess compilation uses the image when the enabled plugins are serialization, allopen, noarg, or none.
+This applies to daemon fallback, `--no-daemon` builds, test compilation, and `kolt check`; the warm daemon is unchanged.
+Other hosts, CPU capabilities, libc versions, compiler versions, or plugin sets use the JVM launcher silently.
+Only failure to provision an eligible image emits a selection warning, explaining why the JVM launcher is used instead; a compilation error from the image is returned directly and is not retried on the JVM.
+The image still needs a JDK, and builds that attempt the daemon also provision the JVM compiler distribution for its compiler libraries.
+`kolt info` identifies the JVM subprocess compiler without downloading it. Missing or incomplete installations are shown as `(not installed)`, and JSON omits `compilerPath` until it is installed; an eligible missing image will be provisioned on the next compile, with JVM fallback if provisioning fails.
 
 ### Not yet supported
 
@@ -388,7 +398,7 @@ Planned post-1.0:
 
 kolt supports Kotlin **2.3.0 through 2.5.x** as a first-class daemon target. Any `kolt.toml` with `[kotlin] version` in that range uses the warm compiler daemon, including `[kotlin.plugins]` projects. Kotlin 2.5.0 ships bundled so the first build pays no download; other versions are fetched from Maven Central on first use and cached under `~/.kolt/cache/`.
 
-Below 2.3.0 is a soft floor: `kolt build` still works via subprocess compile and prints a one-line warning per affected build. Pass `--no-daemon` to silence the warning — it bypasses the daemon entirely and is always available regardless of Kotlin version.
+Below 2.3.0 is a soft floor: `kolt build` still works via subprocess compile and prints a one-line warning per affected build. Pass `--no-daemon` to silence this daemon warning; it bypasses the daemon regardless of Kotlin version.
 
 Support for future Kotlin language releases (2.6.0, …) is re-evaluated at each release rather than promised ahead of time. See [ADR 0022](docs/adr/0022-supported-kotlin-version-policy.md) for the policy.
 
