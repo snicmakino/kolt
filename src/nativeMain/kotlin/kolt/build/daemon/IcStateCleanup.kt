@@ -38,11 +38,11 @@ internal fun cleanDaemonIcStateForProject(
   val icRoot = paths.daemonIcDir
   if (!fileExists(icRoot)) return Ok(Unit)
   val projectId = daemonIcProjectIdOf(absProjectPath)
-  // Listing failure after the existence check is exotic (TOCTOU / perm flip);
-  // treat it as "nothing to clean" rather than failing the user-visible clean.
+  // An unlistable root is an Err, not "nothing to clean": the subprocess path relies on
+  // removal having happened. `kolt clean` turns the Err into a warning.
   val versions =
     listSubdirectories(icRoot).getOrElse {
-      return Ok(Unit)
+      return Err(RemoveFailed(icRoot))
     }
   for (version in versions) {
     val projectIcDir = "$icRoot/$version/$projectId"

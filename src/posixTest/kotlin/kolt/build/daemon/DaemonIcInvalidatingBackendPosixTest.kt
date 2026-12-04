@@ -27,9 +27,39 @@ class DaemonIcInvalidatingBackendPosixTest {
 
   @AfterTest
   fun cleanup() {
+    chmod(KoltPaths(homeDir).daemonIcDir, 0b111101101u)
     chmod(versionDir, 0b111101101u)
     if (fileExists(homeDir)) removeDirectoryRecursive(homeDir)
   }
+
+  @Test
+  fun anUnlistableIcRootStopsTheSubprocessCompile() {
+    ensureDirectoryRecursive("$versionDir/${daemonIcProjectIdOf(projectPath)}/main")
+    chmod(KoltPaths(homeDir).daemonIcDir, 0b011000000u)
+    var innerCalls = 0
+    val inner =
+      object : CompilerBackend {
+        override fun compile(request: CompileRequest): Result<CompileOutcome, CompileError> {
+          innerCalls++
+          return Ok(CompileOutcome(stdout = "", stderr = ""))
+        }
+      }
+
+    val result =
+      DaemonIcInvalidatingBackend(inner, KoltPaths(homeDir), projectPath).compile(request())
+
+    assertIs<CompileError.BackendUnavailable.Other>(result.getError())
+    assertEquals(0, innerCalls)
+  }
+
+  private fun request(): CompileRequest =
+    CompileRequest(
+      workingDir = projectPath,
+      classpath = emptyList(),
+      sources = emptyList(),
+      outputPath = "$projectPath/build/classes",
+      moduleName = "m",
+    )
 
   @Test
   fun aFailedRemovalStopsTheSubprocessCompile() {
