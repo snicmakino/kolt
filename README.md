@@ -383,7 +383,8 @@ The JVM launcher lives in `kotlinc/<version>/`, and the optional GraalVM compile
 On Linux x64 with x86-64-v3 CPU/OS support, glibc >= 2.34, and Kotlin 2.5.0 or later, subprocess compilation uses the image when the enabled plugins are serialization, allopen, noarg, or none.
 This applies to daemon fallback, `--no-daemon` builds, test compilation, and `kolt check`; the warm daemon is unchanged.
 Other hosts, CPU capabilities, libc versions, compiler versions, or plugin sets use the JVM launcher silently.
-Only failure to provision an eligible image emits a selection warning, explaining why the JVM launcher is used instead; a compilation error from the image is returned directly and is not retried on the JVM.
+A failure to provision an eligible image is remembered indefinitely for its effective compiler version in the shared toolchain store; later compiler selections skip provisioning and emit one warning directing users to `kolt toolchain install` to retry.
+A complete installed image takes precedence over that record; a compilation error from the image is returned directly and is not retried on the JVM.
 The image still needs a JDK, and builds that attempt the daemon also provision the JVM compiler distribution for its compiler libraries.
 `kolt info` identifies the JVM subprocess compiler without downloading it. Missing or incomplete installations are shown as `(not installed)`, and JSON omits `compilerPath` until it is installed; an eligible missing image will be provisioned on the next compile, with JVM fallback if provisioning fails.
 
