@@ -171,7 +171,9 @@ IC is the default compile path from the first B-2 release. No opt-in flag, no `k
 - `@ExperimentalBuildToolsApi` is load-bearing. BTA surface can change on any minor compiler release. Mitigated by version pinning and the adapter integration test that exercises the cold-then-incremental cycle on every build.
 - `~/.kolt/daemon/ic/` accumulates state without a reaper (resolved: #125/PR #126 `cdf5da9` ships a reaper for non-current `<kotlinVersion>` segments and dangling projectId dirs).
 - The JVM adapter parsed `kolt.toml` for plugin and language-version translation; both call sites stopped parsing once the values reached the adapter via wire flags (resolved: #159 plugins, #399 language version).
-- Classpath snapshot cost was ~310 ms per request before caching (resolved: #127 `ClasspathSnapshotCache` caches snapshots keyed by `(path, mtime, size)` in `<icRoot>/<kotlinVersion>/classpath-snapshots/`).
+- Classpath snapshot cost was ~310 ms per request before caching (resolved: #127 `ClasspathSnapshotCache` caches jar snapshots keyed by `(path, mtime, size)` in `<icRoot>/<kotlinVersion>/classpath-snapshots/`).
+
+Directory entries use a shared digest of their absolute path, sorted relative file paths, and file contents in both snapshot caches (#644); file bytes detect same-size rewrites even when filesystem timestamps do not advance. Jar entry keys remain unchanged.
 
 ### Confirmation
 

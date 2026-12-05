@@ -66,7 +66,7 @@ private constructor(
   // dogfood runs leave a parsable structured-metric trail.
   private val metrics: IcMetricsSink,
   // ADR 0019 §Negative follow-up (#127): caches ClasspathEntrySnapshot
-  // files keyed by (path, mtime, size). Shared across projects under a
+  // files keyed by classpathEntryDigest. Shared across projects under a
   // version-stamped directory so kotlin-stdlib and common deps are
   // snapshotted once per daemon lifetime.
   private val classpathSnapshotCache: ClasspathSnapshotCache,

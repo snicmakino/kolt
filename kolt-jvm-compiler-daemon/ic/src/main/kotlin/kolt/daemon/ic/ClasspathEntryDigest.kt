@@ -1,0 +1,44 @@
+package kolt.daemon.ic
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
+
+internal fun classpathEntryDigest(entry: Path): ByteArray {
+  val digest = MessageDigest.getInstance("SHA-256")
+  if (Files.isDirectory(entry)) {
+    digest.update("${entry.toAbsolutePath()}|directory|".toByteArray(Charsets.UTF_8))
+    Files.walk(entry).use { paths ->
+      paths
+        .filter { Files.isRegularFile(it) }
+        .sorted()
+        .forEach { file ->
+          digest.update(entry.relativize(file).toString().toByteArray(Charsets.UTF_8))
+          digest.update(0.toByte())
+          val content = MessageDigest.getInstance("SHA-256")
+          Files.newInputStream(file).use { input ->
+            val buffer = ByteArray(8192)
+            var count = input.read(buffer)
+            while (count != -1) {
+              content.update(buffer, 0, count)
+              count = input.read(buffer)
+            }
+          }
+          digest.update(content.digest())
+        }
+    }
+  } else {
+    val (mtime, size) =
+      if (Files.exists(entry)) {
+        val attrs = Files.readAttributes(entry, BasicFileAttributes::class.java)
+        attrs.lastModifiedTime().toMillis() to attrs.size()
+      } else {
+        // Stable sentinel for missing entries: keys for missing files
+        // do not collide with present-file keys at the same path.
+        0L to -1L
+      }
+    digest.update("${entry.toAbsolutePath()}|$mtime|$size".toByteArray(Charsets.UTF_8))
+  }
+  return digest.digest()
+}
