@@ -1,5 +1,6 @@
 package kolt.daemon.ic
 
+import java.nio.file.FileVisitOption
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
@@ -9,7 +10,7 @@ internal fun classpathEntryDigest(entry: Path): ByteArray {
   val digest = MessageDigest.getInstance("SHA-256")
   if (Files.isDirectory(entry)) {
     digest.update("${entry.toAbsolutePath()}|directory|".toByteArray(Charsets.UTF_8))
-    Files.walk(entry).use { paths ->
+    Files.walk(entry, FileVisitOption.FOLLOW_LINKS).use { paths ->
       paths
         .filter { Files.isRegularFile(it) }
         .sorted()

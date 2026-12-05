@@ -8,14 +8,17 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
+import java.util.jar.JarFile
 import kotlin.io.path.createDirectories
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
 import org.jetbrains.kotlin.buildtools.api.SharedApiClassesClassLoader
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class ClasspathSnapshotCacheTest {
 
@@ -26,6 +29,43 @@ class ClasspathSnapshotCacheTest {
     val urls = btaImplJars.map { it.toUri().toURL() }.toTypedArray()
     val loader = URLClassLoader(urls, SharedApiClassesClassLoader())
     return KotlinToolchains.loadImplementation(loader)
+  }
+
+  @Test
+  fun `removing a class behind a directory link invalidates both snapshot caches`() {
+    val workDir = Files.createTempDirectory("cp-directory-link-")
+    try {
+      assumeTrue(Files.getFileStore(workDir).supportsFileAttributeView("posix"))
+      val target = Files.createDirectories(workDir.resolve("target"))
+      val classes =
+        JarFile(fixtureClasspath.last().toFile()).use { jar ->
+          jar
+            .entries()
+            .asSequence()
+            .filter { it.name.endsWith(".class") }
+            .map { entry ->
+              val file = target.resolve(entry.name)
+              Files.createDirectories(file.parent)
+              jar.getInputStream(entry).use { Files.copy(it, file) }
+              file
+            }
+            .toList()
+        }
+      val link = Files.createSymbolicLink(workDir.resolve("classes"), target)
+      val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
+      val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
+      Files.setLastModifiedTime(target, FileTime.fromMillis(1_700_000_000_000))
+      val before = cache.getOrComputeSnapshots(listOf(link)).single()
+      val shrunkBefore = shrunk.classpathKey(listOf(link))
+
+      Files.delete(classes.first())
+      Files.setLastModifiedTime(target, FileTime.fromMillis(1_700_000_002_000))
+
+      assertNotEquals(before, cache.getOrComputeSnapshots(listOf(link)).single())
+      assertNotEquals(shrunkBefore, shrunk.classpathKey(listOf(link)))
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
   }
 
   @Test
