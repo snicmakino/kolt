@@ -57,6 +57,38 @@ class KotlinCompilerInfoTest {
   }
 
   @Test
+  fun infoPrefersACompleteImageOverARememberedFailure() {
+    val paths = KoltPaths(root)
+    val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(ensureDirectoryRecursive(marker.substringBeforeLast('/')).isOk)
+    assertTrue(writeFileAsString(marker, "1\n2.5.0\n").isOk)
+    val imageFiles =
+      listOf(
+          "bin/kotlinc-native-image.sh",
+          "bin/kotlinc-native-image",
+          "lib/compiler.jar",
+          "lib/kotlin-stdlib.jar",
+        )
+        .map { "${paths.kotlincImagePath("2.5.0")}/$it" }
+        .toSet()
+    val info =
+      kotlinInfoFor(
+        testConfig().copy(kotlin = KotlinSection("2.5.0")),
+        paths,
+        root,
+        verbose = true,
+        host = "linuxX64",
+        exists = { it in imageFiles || fileExists(it) },
+        readCpuInfo = { Ok(x86V3CpuInfo()) },
+        readGlibcVersion = { "2.34" },
+      )
+    assertEquals("daemon; subprocess: native image", info.mode)
+    assertEquals(abbreviateHomePath(paths.kotlincImageBin("2.5.0"), root), info.path)
+    assertNull(info.subprocessFallbackReason)
+    assertTrue(fileExists(marker))
+  }
+
+  @Test
   fun infoReportsTheEligibleInstalledSubprocessCompiler() {
     val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.4.0", compiler = "2.5.0"))
