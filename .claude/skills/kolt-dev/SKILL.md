@@ -17,6 +17,8 @@ cd kolt-native-compiler-daemon && kolt build     # Build Native daemon thin jar
 
 Binary: `build/debug/linuxX64/kolt.kexe`
 
+Manual image-retry CLI check: `bash test/image_retry_test.sh build/debug/linuxX64/kolt.kexe`. It requires an image-eligible Linux host, unprivileged user/mount/network namespaces, and cached kotlinc 2.5.0, JDK 25, kotlin-stdlib 2.5.0 and annotations 13.0. The script isolates its own store and processes; it is not part of CI.
+
 ## Tech Stack
 
 - Kotlin 2.5.0 / Kotlin/Native (linuxX64)
@@ -46,7 +48,7 @@ Rows are per-package. Files are only called out when the nuance is load-bearing;
 | `infra.net` | AF_UNIX stream socket client (`UnixSocket` — `connect` / `sendAll` / `recvExact` / `shutdownWrite` / `close`; all entry points return `Result<_, UnixSocketError>`). Shared by both daemon clients. |
 | `tool` | External tool download + caching (`ToolManager` — ktfmt, JUnit Console Launcher), kotlinc / JVM compiler image / konanc / JDK toolchain management under `~/.kolt/toolchains/` (`ToolchainManager`). |
 
-For JVM subprocess compilation, linuxX64 with x86-64-v3 CPU/OS support, glibc >= 2.34, compiler >= 2.5.0, and verified plugins selects the native image. Static host, CPU, libc, version, or plugin ineligibility selects the JVM launcher silently; only eligible-image provisioning failure emits a selection warning through the shared warning writer. Main and test compilation share one selection per invocation. `--no-daemon` silences the separate below-floor daemon warning (ADR 0016 §5, ADR 0022 §1).
+For JVM subprocess compilation, linuxX64 with x86-64-v3 CPU/OS support, glibc >= 2.34, compiler >= 2.5.0, and verified plugins selects the native image. Static host, CPU, libc, version, or plugin ineligibility selects the JVM launcher silently; eligible-image provisioning failures are remembered indefinitely per effective compiler version at `KoltPaths.kotlincImageFailurePath` under `~/.kolt/state/kotlinc-native-image/`, outside portable toolchains and dependency caches, and a suppressed selection emits one warning through the shared warning writer directing users to `kolt toolchain install` to retry. A complete installed image takes precedence over the record; only a successful explicit retry clears it. `kolt info` reads the same record without provisioning and reports JVM selection with retry guidance unless a complete image takes precedence. Main and test compilation share one selection per invocation. `--no-daemon` silences the separate below-floor daemon warning (ADR 0016 §5, ADR 0022 §1).
 
 ### JVM compiler daemon — `kolt-jvm-compiler-daemon/src/main/kotlin/kolt/`
 

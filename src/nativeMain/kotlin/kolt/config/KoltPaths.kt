@@ -15,6 +15,7 @@ internal data class KoltPaths(val home: String) {
   val cacheBase: String = "$home/.kolt/cache"
   val toolsDir: String = "$home/.kolt/tools"
   val toolchainsDir: String = "$home/.kolt/toolchains"
+  val stateDir: String = "$home/.kolt/state"
   val daemonBaseDir: String = "$home/.kolt/daemon"
   val daemonIcDir: String = "$daemonBaseDir/ic"
 
@@ -42,6 +43,9 @@ internal data class KoltPaths(val home: String) {
   fun kotlincBin(version: String): String = "${kotlincPath(version)}/bin/kotlinc"
 
   fun kotlincImagePath(version: String): String = "$toolchainsDir/kotlinc-native-image/$version"
+
+  fun kotlincImageFailurePath(version: String): String =
+    "$stateDir/kotlinc-native-image/$version.failed"
 
   fun kotlincImageBin(version: String): String =
     "${kotlincImagePath(version)}/bin/kotlinc-native-image.sh"

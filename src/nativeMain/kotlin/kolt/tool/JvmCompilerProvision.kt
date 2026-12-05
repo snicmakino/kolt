@@ -16,13 +16,15 @@ internal fun ensureJvmCompilerBin(
   paths: KoltPaths,
   requireJvmLibraries: Boolean,
   host: String? = detectHostTarget(),
-  provisionImage: (String, KoltPaths) -> Result<String, ToolchainError> = { version, p ->
-    ensureKotlincImageBin(version, p)
-  },
+  provisionImage: (String, KoltPaths, Boolean) -> Result<String, ToolchainError> =
+    { version, p, retry ->
+      ensureKotlincImageBin(version, p, retryFailed = retry)
+    },
   provisionJvm: (String, KoltPaths) -> Result<String, ToolchainError> = ::ensureKotlincBin,
   warningSink: (String) -> Unit = { eprintWarning(it) },
   readCpuInfo: (String) -> Result<String, OpenFailed> = ::readFileAsString,
   readGlibcVersion: () -> String? = ::hostGlibcVersion,
+  retryImage: Boolean = false,
 ): Result<String, ToolchainError> {
   val version = kotlin.effectiveCompiler
   val reason =
@@ -37,7 +39,7 @@ internal fun ensureJvmCompilerBin(
     return provisionJvm(version, paths)
   }
   val image =
-    provisionImage(version, paths).getOrElse {
+    provisionImage(version, paths, retryImage).getOrElse {
       val message = it.message.replace('\n', ' ').replace('\r', ' ')
       warningSink("subprocess compiler uses JVM launcher: $message")
       return provisionJvm(version, paths)

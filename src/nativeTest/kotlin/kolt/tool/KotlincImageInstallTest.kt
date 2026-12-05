@@ -9,10 +9,12 @@ import kolt.concurrency.LockError
 import kolt.config.KoltPaths
 import kolt.infra.DownloadError
 import kolt.infra.ExtractError
+import kolt.infra.OpenFailed
 import kolt.infra.RemoveFailed
 import kolt.infra.ensureDirectoryRecursive
 import kolt.infra.fileExists
 import kolt.infra.listSubdirectories
+import kolt.infra.readFileAsString
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.renameReplacing
 import kolt.infra.sha256Hex
@@ -65,6 +67,162 @@ class KotlincImageInstallTest {
     )
 
   @Test
+  fun failureRecordsStayOutsidePortableToolchainsAndCaches() {
+    assertTrue(
+      ensureKotlincImageBin(
+          "2.5.0",
+          paths,
+          KotlincImageInstallDeps(
+            download = { url, _, _ -> Err(DownloadError.NetworkError(url, "offline")) }
+          ),
+        )
+        .isErr
+    )
+    assertFalse(fileExists("${paths.toolchainsDir}/kotlinc-native-image/2.5.0.failed"))
+    assertEquals(
+      "1\n2.5.0\n",
+      readFileAsString("$root/.kolt/state/kotlinc-native-image/2.5.0.failed").get(),
+    )
+    assertFalse(fileExists(paths.cacheBase))
+  }
+
+  @Test
+  fun corruptOrUnreadableRecordsWarnAndAllowProvisioning() {
+    for (unreadable in listOf(false, true)) {
+      val paths = KoltPaths("$root/$unreadable")
+      val marker = paths.kotlincImageFailurePath("2.5.0")
+      assertTrue(ensureDirectoryRecursive(marker.substringBeforeLast('/')).isOk)
+      assertTrue(writeFileAsString(marker, if (unreadable) "1\n2.5.0\n" else "broken").isOk)
+      val fixture = deps()
+      val warnings = mutableListOf<String>()
+      val io =
+        KotlincImageInstallDeps(
+          download = fixture.download,
+          extract = fixture.extract,
+          read = { path ->
+            if (unreadable && path == marker) Err(OpenFailed(path)) else fixture.read(path)
+          },
+        )
+      assertEquals(
+        paths.kotlincImageBin("2.5.0"),
+        ensureKotlincImageBin("2.5.0", paths, io, warningSink = warnings::add).get(),
+      )
+      assertEquals(1, warnings.size)
+      assertTrue("failure record; ignoring it" in warnings.single())
+    }
+    assertEquals(4, requests.size)
+  }
+
+  @Test
+  fun aCompleteImageBypassesARecordWithoutClearingItOnAutomaticSelection() {
+    assertTrue(
+      ensureDirectoryRecursive(paths.kotlincImagePath("2.5.0").substringBeforeLast('/')).isOk
+    )
+    val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(ensureDirectoryRecursive(marker.substringBeforeLast('/')).isOk)
+    assertTrue(writeFileAsString(marker, "1\n2.5.0\n").isOk)
+    deps().extract("unused", "$root/complete").getOrElse { fail("stage image") }
+    assertEquals(
+      0,
+      renameReplacing("$root/complete/upstream-directory", paths.kotlincImagePath("2.5.0")),
+    )
+    val noProvision =
+      KotlincImageInstallDeps(
+        download = { _, _, _ -> fail("complete image must not download") },
+        read = { _ -> fail("complete image must win before reading a record") },
+      )
+    assertEquals(
+      paths.kotlincImageBin("2.5.0"),
+      ensureKotlincImageBin("2.5.0", paths, noProvision).get(),
+    )
+    assertTrue(fileExists(marker))
+  }
+
+  @Test
+  fun aConcurrentCompleteImageWinsOverAFailedRetryAndClearsTheRecord() {
+    val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(
+      ensureKotlincImageBin(
+          "2.5.0",
+          paths,
+          KotlincImageInstallDeps(
+            download = { url, _, _ -> Err(DownloadError.NetworkError(url, "offline")) }
+          ),
+        )
+        .isErr
+    )
+    val fixture = deps()
+    val warnings = mutableListOf<String>()
+    val retry =
+      KotlincImageInstallDeps(
+        download = { url, _, _ ->
+          assertTrue(fileExists(marker))
+          fixture.extract("unused", "$root/concurrent").getOrElse { fail("stage concurrent image") }
+          assertEquals(
+            0,
+            renameReplacing("$root/concurrent/upstream-directory", paths.kotlincImagePath("2.5.0")),
+          )
+          Err(DownloadError.NetworkError(url, "offline"))
+        },
+        write = { _, _ -> fail("a complete image must win before recording a failure") },
+      )
+    assertEquals(
+      paths.kotlincImageBin("2.5.0"),
+      ensureKotlincImageBin("2.5.0", paths, retry, warningSink = warnings::add, retryFailed = true)
+        .get(),
+    )
+    assertFalse(fileExists(marker))
+    assertTrue(warnings.isEmpty())
+  }
+
+  @Test
+  fun checksumFailureIsRememberedWithoutKeepingTheErrorOrArchive() {
+    checksum = "0".repeat(64)
+    assertTrue(ensureKotlincImageBin("2.5.0", paths, deps()).isErr)
+    assertEquals("1\n2.5.0\n", readFileAsString(paths.kotlincImageFailurePath("2.5.0")).get())
+    val noDownload =
+      KotlincImageInstallDeps(
+        download = { _, _, _ -> fail("checksum failure must suppress downloads") }
+      )
+    assertTrue(ensureKotlincImageBin("2.5.0", paths, noDownload).isErr)
+    assertFalse(fileExists(paths.kotlincImagePath("2.5.0")))
+    assertEquals(emptyList(), listSubdirectories("${paths.toolchainsDir}/.install").get())
+    assertEquals(
+      emptyList(),
+      listSubdirectories("${paths.toolchainsDir}/kotlinc-native-image").get(),
+    )
+  }
+
+  @Test
+  fun explicitRetryKeepsTheRecordUntilTheImageIsPublished() {
+    val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(
+      ensureKotlincImageBin(
+          "2.5.0",
+          paths,
+          KotlincImageInstallDeps(
+            download = { url, _, _ -> Err(DownloadError.NetworkError(url, "offline")) }
+          ),
+        )
+        .isErr
+    )
+    val fixture = deps()
+    val retry =
+      KotlincImageInstallDeps(
+        download = { url, destination, headers ->
+          assertTrue(fileExists(marker), "the old failure stays during retry")
+          fixture.download(url, destination, headers)
+        },
+        extract = fixture.extract,
+      )
+    assertEquals(
+      paths.kotlincImageBin("2.5.0"),
+      ensureKotlincImageBin("2.5.0", paths, retry, retryFailed = true).get(),
+    )
+    assertFalse(fileExists(marker))
+  }
+
+  @Test
   fun extractedImageIsPublishedAndReusedWithoutAnotherDownload() {
     val expected = paths.kotlincImageBin("2.5.0")
     assertEquals(expected, ensureKotlincImageBin("2.5.0", paths, deps()).get())
@@ -112,7 +270,9 @@ class KotlincImageInstallTest {
         DownloadError.WriteFailed("archive") to "could not write",
       )
     for (checksumStep in listOf(false, true)) {
-      for ((failure, expected) in failures) {
+      for ((index, failureAndExpected) in failures.withIndex()) {
+        val (failure, expected) = failureAndExpected
+        val paths = KoltPaths("$root/$checksumStep/$index")
         val fixture = deps()
         val io =
           KotlincImageInstallDeps(
@@ -176,7 +336,6 @@ class KotlincImageInstallTest {
 
   @Test
   fun incompleteDestinationsAreReplacedWithoutDamagingCompleteInstallations() {
-    val destination = paths.kotlincImagePath("2.5.0")
     for (scenario in
       listOf(
         "replace",
@@ -185,6 +344,8 @@ class KotlincImageInstallTest {
         "publishFailure",
         "completedWhileStaging",
       )) {
+      val paths = KoltPaths("$root/$scenario")
+      val destination = paths.kotlincImagePath("2.5.0")
       if (fileExists(destination))
         removeDirectoryRecursive(destination).getOrElse { fail("reset fixture") }
       ensureDirectoryRecursive("$destination/bin").getOrElse { fail("mkdir incomplete install") }

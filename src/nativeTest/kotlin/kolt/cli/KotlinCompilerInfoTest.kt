@@ -6,9 +6,15 @@ import com.github.michaelbull.result.get
 import kolt.config.KoltPaths
 import kolt.config.KotlinSection
 import kolt.infra.OpenFailed
+import kolt.infra.ensureDirectoryRecursive
+import kolt.infra.fileExists
+import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
+import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kolt.tool.ensureJvmCompilerBin
 import kolt.tool.testfixture.x86V3CpuInfo
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -16,9 +22,75 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KotlinCompilerInfoTest {
+  private val root = createTestTempDir("kolt_compiler_test_")
+
+  @AfterTest
+  fun cleanup() {
+    removeDirectoryRecursive(root)
+  }
+
+  @Test
+  fun infoReportsTheRememberedJvmFallbackWithoutProvisioning() {
+    val paths = KoltPaths(root)
+    val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(ensureDirectoryRecursive(marker.substringBeforeLast('/')).isOk)
+    assertTrue(writeFileAsString(marker, "1\n2.5.0\n").isOk)
+    assertTrue(ensureDirectoryRecursive(paths.kotlincBin("2.5.0").substringBeforeLast('/')).isOk)
+    assertTrue(writeFileAsString(paths.kotlincBin("2.5.0"), "JVM launcher").isOk)
+    val info =
+      kotlinInfoFor(
+        testConfig().copy(kotlin = KotlinSection("2.4.0", compiler = "2.5.0")),
+        paths,
+        root,
+        verbose = true,
+        host = "linuxX64",
+        readCpuInfo = { Ok(x86V3CpuInfo()) },
+        readGlibcVersion = { "2.34" },
+      )
+    assertEquals("daemon; subprocess: JVM launcher", info.mode)
+    assertEquals(abbreviateHomePath(paths.kotlincBin("2.5.0"), root), info.path)
+    assertTrue("kolt toolchain install" in info.subprocessFallbackReason.orEmpty())
+    assertFalse(fileExists(paths.kotlincImagePath("2.5.0")))
+    val snapshot = InfoSnapshot("test", null, null, null, info, null, "linuxX64", null)
+    assertTrue("JVM launcher" in formatInfo(snapshot, verbose = true))
+    assertTrue("JVM launcher" in formatInfoJson(snapshot))
+  }
+
+  @Test
+  fun infoPrefersACompleteImageOverARememberedFailure() {
+    val paths = KoltPaths(root)
+    val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(ensureDirectoryRecursive(marker.substringBeforeLast('/')).isOk)
+    assertTrue(writeFileAsString(marker, "1\n2.5.0\n").isOk)
+    val imageFiles =
+      listOf(
+          "bin/kotlinc-native-image.sh",
+          "bin/kotlinc-native-image",
+          "lib/compiler.jar",
+          "lib/kotlin-stdlib.jar",
+        )
+        .map { "${paths.kotlincImagePath("2.5.0")}/$it" }
+        .toSet()
+    val info =
+      kotlinInfoFor(
+        testConfig().copy(kotlin = KotlinSection("2.5.0")),
+        paths,
+        root,
+        verbose = true,
+        host = "linuxX64",
+        exists = { it in imageFiles || fileExists(it) },
+        readCpuInfo = { Ok(x86V3CpuInfo()) },
+        readGlibcVersion = { "2.34" },
+      )
+    assertEquals("daemon; subprocess: native image", info.mode)
+    assertEquals(abbreviateHomePath(paths.kotlincImageBin("2.5.0"), root), info.path)
+    assertNull(info.subprocessFallbackReason)
+    assertTrue(fileExists(marker))
+  }
+
   @Test
   fun infoReportsTheEligibleInstalledSubprocessCompiler() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.4.0", compiler = "2.5.0"))
     for ((host, image) in listOf("linuxX64" to true, "macosArm64" to false)) {
       val info =
@@ -43,7 +115,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun incompleteInstallationsNeverExposeACompilerPathInTextOrJson() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
     for ((host, existing) in
       listOf(
@@ -72,7 +144,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun nativeProjectsReportKonancWithoutRequiringTheJvmToolchain() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config =
       testConfig().let {
         it.copy(kotlin = KotlinSection("2.5.0"), build = it.build.copy(target = "linuxX64"))
@@ -91,7 +163,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun nativeCompiler23KeepsItsOwnDaemonBaseline() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config =
       testConfig().let {
         it.copy(kotlin = KotlinSection("2.3.20"), build = it.build.copy(target = "linuxX64"))
@@ -105,7 +177,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun unsupportedCpuFeaturesSilentlySelectTheJvmForProvisioningAndInfo() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
     val supported = x86V3CpuInfo()
     val flags = supported.substringAfter("flags : ").trim().split(' ')
@@ -136,7 +208,7 @@ class KotlinCompilerInfoTest {
           host = "linuxX64",
           readCpuInfo = readCpuInfo,
           readGlibcVersion = { "2.34" },
-          provisionImage = { _, _ ->
+          provisionImage = { _, _, _ ->
             imageRequests++
             Ok("image")
           },
@@ -168,7 +240,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun incompatibleLibcSilentlySelectsTheJvmForProvisioningAndInfo() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
     for ((version, eligible) in
       listOf(
@@ -193,7 +265,7 @@ class KotlinCompilerInfoTest {
           host = "linuxX64",
           readCpuInfo = { Ok(x86V3CpuInfo()) },
           readGlibcVersion = { version },
-          provisionImage = { _, _ ->
+          provisionImage = { _, _, _ ->
             imageRequests++
             Ok("image")
           },
