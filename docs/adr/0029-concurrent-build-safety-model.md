@@ -134,6 +134,10 @@ Lock semantics rely on Linux `flock(2)`:
 - The kernel releases the lock when the process exits (clean exit,
   crash, `SIGKILL`, or power loss), so stale lock files left behind
   do not block the next `kolt` run.
+- The lock file is opened close-on-exec (`O_CLOEXEC`; `O_NOINHERIT`
+  on Windows) so no compiler or daemon spawned under the lock shares
+  the open-file description and keeps the lock after kolt is killed
+  (#662).
 - The lock is **advisory**: only processes that explicitly call
   `flock(2)` participate. kolt is the only writer to `build/` and
   `kolt.lock` by contract, so this is sufficient.
@@ -142,7 +146,7 @@ Lock semantics rely on Linux `flock(2)`:
 
 `ProjectLock.acquire(buildDir, timeoutMs = 30_000)`:
 
-1. Open `build/.kolt-build.lock` with `O_CREAT | O_RDWR` (empty file;
+1. Open `build/.kolt-build.lock` with `O_CREAT | O_RDWR | O_CLOEXEC` (empty file;
    the lock is on the FD, the file content is unused).
 2. Try `flock(LOCK_EX | LOCK_NB)`.
 3. On `EWOULDBLOCK`, emit one stderr line

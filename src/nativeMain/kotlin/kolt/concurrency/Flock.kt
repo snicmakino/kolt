@@ -11,3 +11,8 @@ internal const val LOCK_UN: Int = 8
 // operation constants are identical and live in platform.posix on both. This expect bridges
 // only the function so ProjectLock stays target-agnostic.
 internal expect fun flock(fd: Int, operation: Int): Int
+
+// The lock file is opened with this flag so no child inherits the lock's open file
+// description: a compiler or daemon spawned under the lock would otherwise keep the
+// lock held after kolt itself is killed.
+internal expect val NO_INHERIT_OPEN_FLAG: Int
