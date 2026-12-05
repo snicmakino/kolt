@@ -15,6 +15,48 @@ internal fun ensureKotlincImageBin(
   deps: KotlincImageInstallDeps = KotlincImageInstallDeps(),
   progressSink: (String) -> Unit = ::println,
   warningSink: (String) -> Unit = { eprintWarning(it) },
+  retryFailed: Boolean = false,
+): Result<String, ToolchainError> {
+  if (completeKotlincImage(paths.kotlincImagePath(version), deps.exists)) {
+    if (retryFailed)
+      clearKotlincImageFailure(version, paths, deps).getError()?.let { warningSink(it.message) }
+    return Ok(paths.kotlincImageBin(version))
+  }
+  val remembered =
+    !retryFailed &&
+      readKotlincImageFailure(version, paths, deps).getOrElse {
+        warningSink(it.message)
+        false
+      }
+  if (remembered) {
+    return Err(
+      ToolchainError(
+        "native image $version provisioning skipped because of an earlier failure; run kolt toolchain install to retry"
+      )
+    )
+  }
+  val binary =
+    installKotlincImageBin(version, paths, deps, progressSink, warningSink).getOrElse { failure ->
+      val recorded =
+        recordKotlincImageFailure(version, paths, deps, warningSink).getOrElse {
+          warningSink(it.message)
+          return Err(failure)
+        }
+      if (recorded)
+        return Err(ToolchainError("${failure.message}; run kolt toolchain install to retry"))
+      paths.kotlincImageBin(version)
+    }
+  if (retryFailed)
+    clearKotlincImageFailure(version, paths, deps).getError()?.let { warningSink(it.message) }
+  return Ok(binary)
+}
+
+private fun installKotlincImageBin(
+  version: String,
+  paths: KoltPaths,
+  deps: KotlincImageInstallDeps,
+  progressSink: (String) -> Unit,
+  warningSink: (String) -> Unit,
 ): Result<String, ToolchainError> {
   val binary = paths.kotlincImageBin(version)
   val destination = paths.kotlincImagePath(version)

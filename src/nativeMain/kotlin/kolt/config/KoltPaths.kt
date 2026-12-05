@@ -43,6 +43,8 @@ internal data class KoltPaths(val home: String) {
 
   fun kotlincImagePath(version: String): String = "$toolchainsDir/kotlinc-native-image/$version"
 
+  fun kotlincImageFailurePath(version: String): String = "${kotlincImagePath(version)}.failed"
+
   fun kotlincImageBin(version: String): String =
     "${kotlincImagePath(version)}/bin/kotlinc-native-image.sh"
 

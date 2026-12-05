@@ -45,6 +45,7 @@ The version declared in `[build] kotlinc_version` and `[build] jdk` is what runs
 
 For JVM compilation, `ensureJvmCompilerBin` selects the native image or the managed JVM launcher under ADR 0016 §5 and ADR 0022 (#566).
 The image has its own `kotlinc-native-image/<version>/` toolchain; its installer verifies the archive's SHA-256 sidecar and publishes only a complete extraction from a fresh `.install` workspace, while daemon use still provisions the JVM compiler libraries.
+Image provisioning failures use the adjacent `<version>.failed` file, containing only a format number and compiler version, published atomically under the image installation lock after rechecking completeness; unreadable or corrupt records warn and are treated as absent, and a failed record write warns without blocking JVM fallback (#649, ADR 0022 §1).
 
 ### §3 Removal of system-fallback paths
 

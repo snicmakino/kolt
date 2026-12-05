@@ -60,7 +60,7 @@ private fun doToolchainInstall(): Result<Unit, Int> {
     if (config.build.target in NATIVE_TARGETS) {
       installKotlincToolchain(config.kotlin.effectiveCompiler, paths)
     } else {
-      ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = true)
+      ensureJvmCompilerBin(config.kotlin, paths, requireJvmLibraries = true, retryImage = true)
     }
   compiler.getOrElse {
     eprintError("${it.message}")

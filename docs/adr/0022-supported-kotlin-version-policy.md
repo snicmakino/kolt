@@ -68,6 +68,8 @@ Versions below 2.3.0 retain the existing best-effort subprocess policy; the olde
 
 The native-image subprocess compiler is eligible only on linuxX64 with x86-64-v3 CPU/OS support and glibc >= 2.34 for compiler versions >= 2.5.0, with serialization, allopen, noarg, or no plugins; all other combinations retain the managed JVM launcher (#566).
 This is independent of daemon eligibility. Static host, CPU, libc, version, or plugin ineligibility is silent; only failure to provision an eligible image emits a selection warning before falling back to the JVM launcher, without failing compilation merely because the image is unavailable (Decision 2026-12-04, review round 1 of #648).
+From the release shipping #649, any eligible-image provisioning error is remembered without expiry for every project using the same toolchain store and effective compiler version; ordinary selection skips provisioning and emits one warning naming the version, the earlier failure and `kolt toolchain install` to retry.
+Only a successful explicit retry from `kolt toolchain install` in a JVM project clears the record, which remains during the retry; a complete installed image always wins, and language-version changes, elapsed time, kolt upgrades, `kolt clean`, JVM launcher installs and JDK installs do not clear it (Decision 2026-12-04, #649).
 
 ### §2 Warning frequency: cache-miss only
 
@@ -155,7 +157,7 @@ The supported daemon range retains incremental compilation, self-healing and cla
 - First-build cost per new Kotlin version: BTA-impl JAR fetch adds seconds on the first build of a new version.
 - Test matrix grows with the supported range; each additional GREEN version is another CI configuration.
 - Backward deferral can chain across multiple language releases if forward spikes stay RED. Each deferral is individually bounded (§6), but the chain has no pre-committed terminus.
-- `--no-daemon` exits this ADR's policy surface entirely; the below-floor warning policy does not apply to `--no-daemon` invocations either.
+- `--no-daemon` bypasses the daemon floor policy and its warning; §1's subprocess image selection still applies.
 
 ### Confirmation
 

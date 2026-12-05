@@ -6,9 +6,12 @@ import com.github.michaelbull.result.get
 import kolt.config.KoltPaths
 import kolt.config.KotlinSection
 import kolt.infra.OpenFailed
+import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.testConfig
 import kolt.tool.ensureJvmCompilerBin
 import kolt.tool.testfixture.x86V3CpuInfo
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -16,9 +19,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KotlinCompilerInfoTest {
+  private val root = createTestTempDir("kolt_compiler_test_")
+
+  @AfterTest
+  fun cleanup() {
+    removeDirectoryRecursive(root)
+  }
+
   @Test
   fun infoReportsTheEligibleInstalledSubprocessCompiler() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.4.0", compiler = "2.5.0"))
     for ((host, image) in listOf("linuxX64" to true, "macosArm64" to false)) {
       val info =
@@ -43,7 +53,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun incompleteInstallationsNeverExposeACompilerPathInTextOrJson() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
     for ((host, existing) in
       listOf(
@@ -72,7 +82,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun nativeProjectsReportKonancWithoutRequiringTheJvmToolchain() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config =
       testConfig().let {
         it.copy(kotlin = KotlinSection("2.5.0"), build = it.build.copy(target = "linuxX64"))
@@ -91,7 +101,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun nativeCompiler23KeepsItsOwnDaemonBaseline() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config =
       testConfig().let {
         it.copy(kotlin = KotlinSection("2.3.20"), build = it.build.copy(target = "linuxX64"))
@@ -105,7 +115,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun unsupportedCpuFeaturesSilentlySelectTheJvmForProvisioningAndInfo() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
     val supported = x86V3CpuInfo()
     val flags = supported.substringAfter("flags : ").trim().split(' ')
@@ -136,7 +146,7 @@ class KotlinCompilerInfoTest {
           host = "linuxX64",
           readCpuInfo = readCpuInfo,
           readGlibcVersion = { "2.34" },
-          provisionImage = { _, _ ->
+          provisionImage = { _, _, _ ->
             imageRequests++
             Ok("image")
           },
@@ -168,7 +178,7 @@ class KotlinCompilerInfoTest {
 
   @Test
   fun incompatibleLibcSilentlySelectsTheJvmForProvisioningAndInfo() {
-    val paths = KoltPaths("fixture")
+    val paths = KoltPaths(root)
     val config = testConfig().copy(kotlin = KotlinSection("2.5.0"))
     for ((version, eligible) in
       listOf(
@@ -193,7 +203,7 @@ class KotlinCompilerInfoTest {
           host = "linuxX64",
           readCpuInfo = { Ok(x86V3CpuInfo()) },
           readGlibcVersion = { version },
-          provisionImage = { _, _ ->
+          provisionImage = { _, _, _ ->
             imageRequests++
             Ok("image")
           },
