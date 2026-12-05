@@ -3,13 +3,19 @@ package kolt.daemon.server
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.get
+import com.github.michaelbull.result.getOrElse
+import java.io.File
 import java.net.StandardProtocolFamily
+import java.net.URLClassLoader
 import java.net.UnixDomainSocketAddress
 import java.nio.channels.Channels
 import java.nio.channels.SocketChannel
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.util.concurrent.atomic.AtomicInteger
+import kolt.daemon.ic.BtaIncrementalCompiler
 import kolt.daemon.ic.CompileScope
 import kolt.daemon.ic.IcError
 import kolt.daemon.ic.IcRequest
@@ -24,6 +30,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class DaemonServerTest {
 
@@ -73,6 +81,88 @@ class DaemonServerTest {
     SocketChannel.open(StandardProtocolFamily.UNIX).also {
       it.connect(UnixDomainSocketAddress.of(socketPath))
     }
+
+  @Test
+  fun `main signature change rebuilds unchanged test callers through the daemon`() {
+    fun classpath(property: String): List<Path> =
+      System.getProperty(property).split(File.pathSeparator).map { Path.of(it) }
+
+    val fixtureClasspath = classpath("kolt.ic.fixtureClasspath")
+    val compiler =
+      BtaIncrementalCompiler.create(
+          classpath("kolt.ic.btaImplClasspath"),
+          classpathSnapshotsDir = icRoot.resolve("snapshots"),
+          shrunkSnapshotsDir = icRoot.resolve("shrunk"),
+        )
+        .getOrElse { fail("toolchain creation failed: $it") }
+    startServer(compiler)
+    val project = Files.createDirectories(icRoot.resolve("project"))
+    val mainSource = project.resolve("Main.kt")
+    val testSource = project.resolve("Caller.kt")
+    Files.writeString(mainSource, "package fixture; object Main { fun value(): Int = 42 }")
+    Files.writeString(testSource, "package fixture; fun call(): Long = Main.value().toLong()")
+    Files.setLastModifiedTime(mainSource, FileTime.fromMillis(1_700_000_000_000))
+    val mainOutput = project.resolve("classes")
+    val testOutput = project.resolve("test-classes")
+
+    fun compile(scope: WireCompileScope, source: Path, output: Path, deps: List<Path>) {
+      connect().use { ch ->
+        FrameCodec.writeFrame(
+          Channels.newOutputStream(ch),
+          Message.Compile(
+            workingDir = project.toString(),
+            sources = listOf(source.toString()),
+            classpath = deps.map { it.toString() },
+            outputPath = output.toString(),
+            moduleName = "directory-snapshot",
+            compileScope = scope,
+          ),
+        )
+        val response =
+          FrameCodec.readFrame(Channels.newInputStream(ch)).getOrElse { fail("read failed: $it") }
+            as Message.CompileResult
+        assertEquals(0, response.exitCode, response.stderr)
+      }
+    }
+
+    fun call(): Any? =
+      URLClassLoader(
+          (listOf(testOutput, mainOutput) + fixtureClasspath)
+            .map { it.toUri().toURL() }
+            .toTypedArray(),
+          null,
+        )
+        .use { it.loadClass("fixture.CallerKt").getMethod("call").invoke(null) }
+
+    compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+    val before = Files.readAttributes(mainOutput, BasicFileAttributes::class.java)
+    compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+    assertEquals(42L, call())
+    val callerBefore = Files.readAllBytes(testOutput.resolve("fixture/CallerKt.class"))
+
+    Files.writeString(mainSource, "package fixture; object Main { fun value(): Long = 42L }")
+    Files.setLastModifiedTime(mainSource, FileTime.fromMillis(1_700_000_002_000))
+    compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+    Files.setLastModifiedTime(mainOutput, before.lastModifiedTime())
+    assertEquals(before.size(), Files.size(mainOutput))
+    compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+
+    assertTrue(
+      !callerBefore.contentEquals(Files.readAllBytes(testOutput.resolve("fixture/CallerKt.class"))),
+      "unchanged test source must be rebuilt against the new main signature",
+    )
+    assertEquals(42L, call())
+
+    Files.writeString(mainSource, "package fixture; object Main { fun value(): Int = 42 }")
+    Files.setLastModifiedTime(mainSource, FileTime.fromMillis(1_700_000_004_000))
+    compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+    Files.setLastModifiedTime(
+      mainOutput,
+      FileTime.fromMillis(before.lastModifiedTime().toMillis() + 4000),
+    )
+    compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+    assertEquals(42L, call())
+  }
 
   @Test
   fun `responds to Ping with Pong`() {

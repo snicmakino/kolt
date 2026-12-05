@@ -1,0 +1,4 @@
+{"variant": "before-1", "wall_ms": [43.375, 69.297, 37.029, 43.573, 52.644], "median_ms": 43.573, "snapshot_ms": [0, 0, 0, 0, 0], "bta_ms": [32, 58, 26, 31, 41], "daemon_successes": 22, "output_files": 53, "output_unchanged": true}
+{"variant": "after-1", "wall_ms": [37.389, 65.541, 34.439, 37.977, 35.574], "median_ms": 37.389, "snapshot_ms": [1, 1, 1, 1, 1], "bta_ms": [26, 54, 24, 26, 25], "daemon_successes": 22, "output_files": 53, "output_unchanged": true}
+{"variant": "after-2", "wall_ms": [44.516, 60.628, 37.95, 38.474, 34.416], "median_ms": 38.474, "snapshot_ms": [1, 1, 1, 1, 1], "bta_ms": [34, 48, 27, 26, 23], "daemon_successes": 22, "output_files": 53, "output_unchanged": true}
+{"variant": "before-2", "wall_ms": [38.033, 62.362, 33.215, 38.788, 33.657], "median_ms": 38.033, "snapshot_ms": [0, 0, 0, 0, 0], "bta_ms": [29, 54, 24, 28, 24], "daemon_successes": 22, "output_files": 53, "output_unchanged": true}

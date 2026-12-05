@@ -6,13 +6,19 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.security.MessageDigest
+import java.util.jar.JarFile
 import kotlin.io.path.createDirectories
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
 import org.jetbrains.kotlin.buildtools.api.SharedApiClassesClassLoader
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class ClasspathSnapshotCacheTest {
 
@@ -23,6 +29,98 @@ class ClasspathSnapshotCacheTest {
     val urls = btaImplJars.map { it.toUri().toURL() }.toTypedArray()
     val loader = URLClassLoader(urls, SharedApiClassesClassLoader())
     return KotlinToolchains.loadImplementation(loader)
+  }
+
+  @Test
+  fun `files excluded from BTA snapshots do not change either directory cache key`() {
+    val workDir = Files.createTempDirectory("cp-ignored-files-")
+    try {
+      val classes = Files.createDirectories(workDir.resolve("classes"))
+      val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
+      val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
+      val before = cache.getOrComputeSnapshots(listOf(classes))
+      assertEquals(1, before.size)
+      val shrunkBefore = shrunk.classpathKey(listOf(classes))
+      Files.writeString(classes.resolve("Module-Info.ClAsS"), "ignored module descriptor")
+      val metadata = Files.createDirectories(classes.resolve("mEtA-InF"))
+      Files.writeString(metadata.resolve("Ignored.class"), "ignored metadata class")
+      val resource = Files.writeString(classes.resolve("asset.bin"), "unrelated resource")
+      if (Files.getFileStore(workDir).supportsFileAttributeView("posix")) {
+        Files.setPosixFilePermissions(resource, emptySet())
+      }
+
+      assertEquals(before, cache.getOrComputeSnapshots(listOf(classes)))
+      assertEquals(shrunkBefore, shrunk.classpathKey(listOf(classes)))
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `removing a class behind a directory link invalidates both snapshot caches`() {
+    val workDir = Files.createTempDirectory("cp-directory-link-")
+    try {
+      assumeTrue(Files.getFileStore(workDir).supportsFileAttributeView("posix"))
+      val target = Files.createDirectories(workDir.resolve("target"))
+      val classes =
+        JarFile(fixtureClasspath.last().toFile()).use { jar ->
+          jar
+            .entries()
+            .asSequence()
+            .filter { it.name.endsWith(".class") }
+            .map { entry ->
+              val file = target.resolve(entry.name)
+              Files.createDirectories(file.parent)
+              jar.getInputStream(entry).use { Files.copy(it, file) }
+              file
+            }
+            .toList()
+        }
+      val link = Files.createSymbolicLink(workDir.resolve("classes"), target)
+      val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
+      val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
+      Files.setLastModifiedTime(target, FileTime.fromMillis(1_700_000_000_000))
+      val before = cache.getOrComputeSnapshots(listOf(link)).single()
+      val shrunkBefore = shrunk.classpathKey(listOf(link))
+
+      Files.delete(classes.first())
+      Files.setLastModifiedTime(target, FileTime.fromMillis(1_700_000_002_000))
+
+      assertNotEquals(before, cache.getOrComputeSnapshots(listOf(link)).single())
+      assertNotEquals(shrunkBefore, shrunk.classpathKey(listOf(link)))
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `jar keys retain the original path mtime size digest in both caches`() {
+    val workDir = Files.createTempDirectory("cp-jar-key-")
+    try {
+      val jar = Files.copy(fixtureClasspath.last(), workDir.resolve("dependency.jar"))
+      val timestamp = FileTime.fromMillis(1_700_000_000_000)
+      Files.setLastModifiedTime(jar, timestamp)
+      val digest = MessageDigest.getInstance("SHA-256")
+      val expected =
+        digest.digest(
+          "${jar.toAbsolutePath()}|${timestamp.toMillis()}|${Files.size(jar)}"
+            .toByteArray(Charsets.UTF_8)
+        )
+      assertContentEquals(expected, classpathEntryDigest(jar))
+      val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
+      val entryHex = expected.take(16).joinToString("") { "%02x".format(it) }
+      assertEquals(
+        "dependency-$entryHex.snapshot",
+        cache.getOrComputeSnapshots(listOf(jar)).single().fileName.toString(),
+      )
+      val shrunkHex = digest.digest(expected).take(16).joinToString("") { "%02x".format(it) }
+      assertEquals(
+        ShrunkClasspathSnapshotCache.ClasspathKey(shrunkHex),
+        ShrunkClasspathSnapshotCache(workDir.resolve("shrunk")).classpathKey(listOf(jar)),
+      )
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
   }
 
   @Test

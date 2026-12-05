@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -11,7 +12,7 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 // Global content-keyed cache for BTA `shrunk-classpath-snapshot.bin`
-// files. Keyed by the ordered classpath's `(path|mtime|size)` tuple set
+// files. Keyed by the ordered classpath entry digests
 // so that two compiles with the same effective classpath share the
 // shrunk snapshot file across scopes and projects. See ADR 0019 §5 and
 // the 380-share-classpath-snapshots design.
@@ -37,11 +38,6 @@ class ShrunkClasspathSnapshotCache(
   private val metrics: IcMetricsSink = NoopIcMetricsSink,
 ) {
 
-  // Key derivation digests `(absolutePath|mtime|size)` per classpath
-  // entry, accumulates the per-entry digests in classpath order, and
-  // returns the first 16 bytes of the accumulator digest as 32-char
-  // lowercase hex. Mirrors `ClasspathSnapshotCache.keyFor` so the two
-  // cache layers share the same identity story.
   @JvmInline value class ClasspathKey(val hex: String)
 
   sealed interface PlacementOutcome {
@@ -62,22 +58,8 @@ class ShrunkClasspathSnapshotCache(
 
   fun classpathKey(classpath: List<Path>): ClasspathKey {
     val accumulator = MessageDigest.getInstance("SHA-256")
-    val perEntry = MessageDigest.getInstance("SHA-256")
     for (entry in classpath) {
-      perEntry.reset()
-      val abs = entry.toAbsolutePath().toString()
-      val (mtime, size) =
-        if (Files.exists(entry)) {
-          val attrs =
-            Files.readAttributes(entry, java.nio.file.attribute.BasicFileAttributes::class.java)
-          attrs.lastModifiedTime().toMillis() to attrs.size()
-        } else {
-          // Stable sentinel for missing entries: keys for missing files
-          // do not collide with present-file keys at the same path.
-          0L to -1L
-        }
-      perEntry.update("$abs|$mtime|$size".toByteArray(Charsets.UTF_8))
-      accumulator.update(perEntry.digest())
+      accumulator.update(classpathEntryDigest(entry))
     }
     val finalDigest = accumulator.digest()
     val hex = finalDigest.take(16).joinToString("") { "%02x".format(it) }
@@ -118,6 +100,9 @@ class ShrunkClasspathSnapshotCache(
       Ok(PlacementOutcome.Empty)
     } catch (vme: VirtualMachineError) {
       throw vme
+    } catch (ioe: UncheckedIOException) {
+      recordLookupFailure()
+      Err(CacheError.IoFailure(ioe.cause ?: IOException(ioe)))
     } catch (ioe: IOException) {
       recordLookupFailure()
       Err(CacheError.IoFailure(ioe))
@@ -199,6 +184,9 @@ class ShrunkClasspathSnapshotCache(
       Ok(Unit)
     } catch (vme: VirtualMachineError) {
       throw vme
+    } catch (ioe: UncheckedIOException) {
+      recordStoreFailure()
+      Err(CacheError.IoFailure(ioe.cause ?: IOException(ioe)))
     } catch (ioe: IOException) {
       recordStoreFailure()
       Err(CacheError.IoFailure(ioe))
