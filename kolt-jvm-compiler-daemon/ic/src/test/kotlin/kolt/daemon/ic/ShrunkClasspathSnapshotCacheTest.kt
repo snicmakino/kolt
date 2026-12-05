@@ -13,8 +13,36 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class ShrunkClasspathSnapshotCacheTest {
+
+  @Test
+  fun `unreadable nested directory returns cache errors for lookup and store`() {
+    val workDir = Files.createTempDirectory("shrunk-unreadable-")
+    val nested = Files.createDirectories(workDir.resolve("classes/nested"))
+    assumeTrue(Files.getFileStore(nested).supportsFileAttributeView("posix"))
+    val permissions = Files.getPosixFilePermissions(nested)
+    try {
+      val produced = Files.write(workDir.resolve("produced.bin"), byteArrayOf(7))
+      Files.setPosixFilePermissions(nested, emptySet())
+      assumeFalse(Files.isReadable(nested), "privileged users can still read the directory")
+      val cache = ShrunkClasspathSnapshotCache(workDir.resolve("cache"))
+      val classpath = listOf(nested.parent)
+      assertTrue(
+        cache.lookupAndPlace(classpath, workDir.resolve("placed.bin")).getError()
+          is ShrunkClasspathSnapshotCache.CacheError.IoFailure
+      )
+      assertTrue(
+        cache.storeIfNew(classpath, produced).getError()
+          is ShrunkClasspathSnapshotCache.CacheError.IoFailure
+      )
+    } finally {
+      Files.setPosixFilePermissions(nested, permissions)
+      workDir.toFile().deleteRecursively()
+    }
+  }
 
   @Test
   fun `same size nested file rewrite cannot place a stale directory snapshot`() {

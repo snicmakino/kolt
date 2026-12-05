@@ -30,3 +30,9 @@ All four series recorded 22 successful daemon compiles (including warm-up), no s
 Before daemon JAR SHA-256: `e203a15a859e8ff54f8c95ce1af004f9c7901083d88e9a1dd5dee9b6013646ae`.
 
 After daemon JAR SHA-256: `57cb001618861170b371216528f1d525c3d0b46f0ea5e4881218ad6a9ac66d8e`.
+
+## Review limitations
+
+Production test requests place the main classes directory first, whereas this fixture places it last. The measured unchanged exact-hit path still reads the directory three times: per-entry lookup, shrunk exact lookup, and shrunk store. After a main edit, production prefix searches can add up to eight more directory reads (up to eleven including those three); this changed-input case was not measured. Reusing digests within a request is deferred while snapshot retention policy awaits maintainer judgment.
+
+The after JAR measured here is from `abdbde2a`. The subsequent review fix only converts directory-walk I/O failures to cache errors; it does not change the successful measured path. Content-keyed directory snapshots accumulate in both caches because the current-version reaper excludes their directories. Whether to bound retention here, handle it in a follow-up, or stop caching directory snapshots remains undecided.

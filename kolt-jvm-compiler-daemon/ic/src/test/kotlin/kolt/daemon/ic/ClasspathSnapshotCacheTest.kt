@@ -6,8 +6,11 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.security.MessageDigest
 import kotlin.io.path.createDirectories
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
@@ -23,6 +26,36 @@ class ClasspathSnapshotCacheTest {
     val urls = btaImplJars.map { it.toUri().toURL() }.toTypedArray()
     val loader = URLClassLoader(urls, SharedApiClassesClassLoader())
     return KotlinToolchains.loadImplementation(loader)
+  }
+
+  @Test
+  fun `jar keys retain the original path mtime size digest in both caches`() {
+    val workDir = Files.createTempDirectory("cp-jar-key-")
+    try {
+      val jar = Files.copy(fixtureClasspath.last(), workDir.resolve("dependency.jar"))
+      val timestamp = FileTime.fromMillis(1_700_000_000_000)
+      Files.setLastModifiedTime(jar, timestamp)
+      val digest = MessageDigest.getInstance("SHA-256")
+      val expected =
+        digest.digest(
+          "${jar.toAbsolutePath()}|${timestamp.toMillis()}|${Files.size(jar)}"
+            .toByteArray(Charsets.UTF_8)
+        )
+      assertContentEquals(expected, classpathEntryDigest(jar))
+      val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
+      val entryHex = expected.take(16).joinToString("") { "%02x".format(it) }
+      assertEquals(
+        "dependency-$entryHex.snapshot",
+        cache.getOrComputeSnapshots(listOf(jar)).single().fileName.toString(),
+      )
+      val shrunkHex = digest.digest(expected).take(16).joinToString("") { "%02x".format(it) }
+      assertEquals(
+        ShrunkClasspathSnapshotCache.ClasspathKey(shrunkHex),
+        ShrunkClasspathSnapshotCache(workDir.resolve("shrunk")).classpathKey(listOf(jar)),
+      )
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
   }
 
   @Test

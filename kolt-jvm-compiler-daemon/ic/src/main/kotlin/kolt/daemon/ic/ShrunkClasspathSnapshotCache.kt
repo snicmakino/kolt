@@ -4,6 +4,7 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -99,6 +100,9 @@ class ShrunkClasspathSnapshotCache(
       Ok(PlacementOutcome.Empty)
     } catch (vme: VirtualMachineError) {
       throw vme
+    } catch (ioe: UncheckedIOException) {
+      recordLookupFailure()
+      Err(CacheError.IoFailure(ioe.cause ?: IOException(ioe)))
     } catch (ioe: IOException) {
       recordLookupFailure()
       Err(CacheError.IoFailure(ioe))
@@ -180,6 +184,9 @@ class ShrunkClasspathSnapshotCache(
       Ok(Unit)
     } catch (vme: VirtualMachineError) {
       throw vme
+    } catch (ioe: UncheckedIOException) {
+      recordStoreFailure()
+      Err(CacheError.IoFailure(ioe.cause ?: IOException(ioe)))
     } catch (ioe: IOException) {
       recordStoreFailure()
       Err(CacheError.IoFailure(ioe))
