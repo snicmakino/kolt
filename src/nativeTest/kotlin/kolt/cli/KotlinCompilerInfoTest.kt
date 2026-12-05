@@ -6,8 +6,11 @@ import com.github.michaelbull.result.get
 import kolt.config.KoltPaths
 import kolt.config.KotlinSection
 import kolt.infra.OpenFailed
+import kolt.infra.ensureDirectoryRecursive
+import kolt.infra.fileExists
 import kolt.infra.removeDirectoryRecursive
 import kolt.infra.testfixture.createTestTempDir
+import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kolt.tool.ensureJvmCompilerBin
 import kolt.tool.testfixture.x86V3CpuInfo
@@ -24,6 +27,33 @@ class KotlinCompilerInfoTest {
   @AfterTest
   fun cleanup() {
     removeDirectoryRecursive(root)
+  }
+
+  @Test
+  fun infoReportsTheRememberedJvmFallbackWithoutProvisioning() {
+    val paths = KoltPaths(root)
+    val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(ensureDirectoryRecursive(marker.substringBeforeLast('/')).isOk)
+    assertTrue(writeFileAsString(marker, "1\n2.5.0\n").isOk)
+    assertTrue(ensureDirectoryRecursive(paths.kotlincBin("2.5.0").substringBeforeLast('/')).isOk)
+    assertTrue(writeFileAsString(paths.kotlincBin("2.5.0"), "JVM launcher").isOk)
+    val info =
+      kotlinInfoFor(
+        testConfig().copy(kotlin = KotlinSection("2.4.0", compiler = "2.5.0")),
+        paths,
+        root,
+        verbose = true,
+        host = "linuxX64",
+        readCpuInfo = { Ok(x86V3CpuInfo()) },
+        readGlibcVersion = { "2.34" },
+      )
+    assertEquals("daemon; subprocess: JVM launcher", info.mode)
+    assertEquals(abbreviateHomePath(paths.kotlincBin("2.5.0"), root), info.path)
+    assertTrue("kolt toolchain install" in info.subprocessFallbackReason.orEmpty())
+    assertFalse(fileExists(paths.kotlincImagePath("2.5.0")))
+    val snapshot = InfoSnapshot("test", null, null, null, info, null, "linuxX64", null)
+    assertTrue("JVM launcher" in formatInfo(snapshot, verbose = true))
+    assertTrue("JVM launcher" in formatInfoJson(snapshot))
   }
 
   @Test

@@ -383,10 +383,12 @@ The JVM launcher lives in `kotlinc/<version>/`, and the optional GraalVM compile
 On Linux x64 with x86-64-v3 CPU/OS support, glibc >= 2.34, and Kotlin 2.5.0 or later, subprocess compilation uses the image when the enabled plugins are serialization, allopen, noarg, or none.
 This applies to daemon fallback, `--no-daemon` builds, test compilation, and `kolt check`; the warm daemon is unchanged.
 Other hosts, CPU capabilities, libc versions, compiler versions, or plugin sets use the JVM launcher silently.
-A failure to provision an eligible image is remembered indefinitely for its effective compiler version in the shared toolchain store; later compiler selections skip provisioning and emit one warning directing users to `kolt toolchain install` to retry.
+A failure to provision an eligible image is remembered indefinitely for its effective compiler version in machine-local state; later compiler selections skip provisioning and emit one warning directing users to `kolt toolchain install` to retry.
 A complete installed image takes precedence over that record; a compilation error from the image is returned directly and is not retried on the JVM.
 The image still needs a JDK, and builds that attempt the daemon also provision the JVM compiler distribution for its compiler libraries.
-`kolt info` identifies the JVM subprocess compiler without downloading it. Missing or incomplete installations are shown as `(not installed)`, and JSON omits `compilerPath` until it is installed; an eligible missing image will be provisioned on the next compile, with JVM fallback if provisioning fails.
+`kolt info` reads local installation and failure state without downloading. A remembered failure selects the JVM launcher unless a complete image is installed; `kolt info --verbose` gives the reason and the `kolt toolchain install` retry command. Missing or incomplete selected compilers are shown as `(not installed)`, and JSON omits `compilerPath` until that compiler is installed.
+
+Failure records live in `~/.kolt/state/kotlinc-native-image/<version>.failed`, outside both `~/.kolt/toolchains/` and `~/.kolt/cache/`. A fresh CI runner restoring only those caches tries a missing eligible image once per run. To carry retry suppression across runs deliberately, cache `~/.kolt/state/` explicitly as well.
 
 ### Not yet supported
 

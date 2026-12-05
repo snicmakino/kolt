@@ -40,7 +40,7 @@ run() {
   output=$("$binary" "$@" 2>&1) || { echo "$output" >&2; exit 1; }
 }
 image="$scratch/store/toolchains/kotlinc-native-image/2.5.0"
-marker="$image.failed"
+marker="$scratch/store/state/kotlinc-native-image/2.5.0.failed"
 run build --no-daemon
 [[ -f $marker ]] || fail 'first provisioning failure must be recorded'
 [[ $output == *'run kolt toolchain install to retry'* ]] || fail 'first failure must explain retry'

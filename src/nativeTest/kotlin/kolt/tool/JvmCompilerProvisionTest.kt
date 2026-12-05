@@ -34,10 +34,14 @@ class JvmCompilerProvisionTest {
     assertTrue(ensureDirectoryRecursive("${paths.kotlincPath("2.5.0")}/bin").isOk)
     assertTrue(writeFileAsString(paths.kotlincBin("2.5.0"), "installed").isOk)
     val warnings = mutableListOf<String>()
+    var failedWritePath = ""
     val deps =
       KotlincImageInstallDeps(
         download = { url, _, _ -> Err(DownloadError.NetworkError(url, "offline")) },
-        write = { path, _ -> Err(WriteFailed(path)) },
+        write = { path, _ ->
+          failedWritePath = path
+          Err(WriteFailed(path))
+        },
       )
     val result =
       ensureJvmCompilerBin(
@@ -55,6 +59,7 @@ class JvmCompilerProvisionTest {
     assertEquals(paths.kotlincBin("2.5.0"), result.get())
     assertEquals(2, warnings.size)
     assertTrue("could not remember" in warnings.first())
+    assertTrue("could not write $failedWritePath" in warnings.first())
     assertTrue("offline" in warnings.last())
     assertTrue(!fileExists(paths.kotlincImageFailurePath("2.5.0")))
   }
@@ -190,7 +195,7 @@ class JvmCompilerProvisionTest {
         }
       }
       assertEquals(1, downloads)
-      assertTrue(fileExists("${store.kotlincImagePath("2.5.0")}.failed"))
+      assertTrue(fileExists(store.kotlincImageFailurePath("2.5.0")))
     } finally {
       removeDirectoryRecursive(root)
     }

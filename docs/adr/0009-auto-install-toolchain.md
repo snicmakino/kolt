@@ -11,7 +11,7 @@ date: 2026-04-11
 - The resolve→install→resolve pattern is applied via `ensureKotlincBin` and `ensureJdkBins` in `ToolchainManager.kt`, reusing the shape already in use for `ktfmt` and the JUnit Console Launcher. (§2)
 - `checkVersion()` and all system-fallback paths are deleted. (§3)
 - Downloads are SHA-256 verified before installation, inheriting the check already in place for explicit `kolt toolchain install`. (§4)
-- `kolt toolchain install` remains available as an explicit pre-install step; auto-install is idempotent alongside it. (§5)
+- `kolt toolchain install` remains available as an explicit pre-install step and retries remembered image failures; ordinary builds skip those attempts. (§5)
 
 ## Context and Problem Statement
 
@@ -45,7 +45,7 @@ The version declared in `[build] kotlinc_version` and `[build] jdk` is what runs
 
 For JVM compilation, `ensureJvmCompilerBin` selects the native image or the managed JVM launcher under ADR 0016 §5 and ADR 0022 (#566).
 The image has its own `kotlinc-native-image/<version>/` toolchain; its installer verifies the archive's SHA-256 sidecar and publishes only a complete extraction from a fresh `.install` workspace, while daemon use still provisions the JVM compiler libraries.
-Image provisioning failures use the adjacent `<version>.failed` file, containing only a format number and compiler version, published atomically under the image installation lock after rechecking completeness; unreadable or corrupt records warn and are treated as absent, and a failed record write warns without blocking JVM fallback (#649, ADR 0022 §1).
+From the release shipping #649, image provisioning failures use the machine-local `~/.kolt/state/kotlinc-native-image/<version>.failed` file, outside portable `toolchains/` and dependency `cache/`, containing only a format number and compiler version, staged in that state directory and published atomically under the image installation lock after rechecking completeness; unreadable or corrupt records warn and are treated as absent, and a failed record write warns without blocking JVM fallback (Decision 2026-12-05, #649; ADR 0022 §1).
 
 ### §3 Removal of system-fallback paths
 
@@ -62,7 +62,7 @@ Missing or ambiguous assets, invalid digests, API failures (including rate limit
 
 Windows JDK and Kotlin/Native distributions use upstream ZIP archives with the same checksum verification and managed directory layout.
 
-Users who want to pre-populate `~/.kolt/toolchains/` for CI timing predictability or offline use can still run `kolt toolchain install` explicitly. Auto-install is idempotent: the `ensure*` functions skip to the re-resolve step when the toolchain directory already exists.
+Users who want to pre-populate `~/.kolt/toolchains/` for CI timing predictability or offline use can still run `kolt toolchain install` explicitly. Auto-install is idempotent: the `ensure*` functions skip to the re-resolve step when the toolchain directory already exists. From the release shipping #649, JVM projects on an image-eligible host also use this command to retry a remembered image provisioning failure for their effective compiler; only successful image selection during that explicit retry clears the record (ADR 0022 §1).
 
 ### Consequences
 

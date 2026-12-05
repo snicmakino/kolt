@@ -67,6 +67,26 @@ class KotlincImageInstallTest {
     )
 
   @Test
+  fun failureRecordsStayOutsidePortableToolchainsAndCaches() {
+    assertTrue(
+      ensureKotlincImageBin(
+          "2.5.0",
+          paths,
+          KotlincImageInstallDeps(
+            download = { url, _, _ -> Err(DownloadError.NetworkError(url, "offline")) }
+          ),
+        )
+        .isErr
+    )
+    assertFalse(fileExists("${paths.toolchainsDir}/kotlinc-native-image/2.5.0.failed"))
+    assertEquals(
+      "1\n2.5.0\n",
+      readFileAsString("$root/.kolt/state/kotlinc-native-image/2.5.0.failed").get(),
+    )
+    assertFalse(fileExists(paths.cacheBase))
+  }
+
+  @Test
   fun corruptOrUnreadableRecordsWarnAndAllowProvisioning() {
     for (unreadable in listOf(false, true)) {
       val paths = KoltPaths("$root/$unreadable")
@@ -99,6 +119,7 @@ class KotlincImageInstallTest {
       ensureDirectoryRecursive(paths.kotlincImagePath("2.5.0").substringBeforeLast('/')).isOk
     )
     val marker = paths.kotlincImageFailurePath("2.5.0")
+    assertTrue(ensureDirectoryRecursive(marker.substringBeforeLast('/')).isOk)
     assertTrue(writeFileAsString(marker, "1\n2.5.0\n").isOk)
     deps().extract("unused", "$root/complete").getOrElse { fail("stage image") }
     assertEquals(

@@ -24,12 +24,15 @@ import kolt.infra.homeDirectory
 import kolt.infra.hostGlibcVersion
 import kolt.infra.hostUname
 import kolt.infra.output.eprintError
+import kolt.infra.output.eprintWarning
 import kolt.infra.readFileAsString
 import kolt.infra.readSelfExe
 import kolt.resolve.compareVersions
 import kolt.tool.completeKotlincImage
 import kolt.tool.detectHostTarget
 import kolt.tool.nativeImageFallbackReason
+import kolt.tool.readKotlincImageFailure
+import kolt.tool.rememberedKotlincImageFailureReason
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -278,7 +281,7 @@ internal fun kotlinInfoFor(
   val daemonBaseline = if (jvm) KOTLIN_VERSION_FLOOR else NATIVE_KOTLIN_VERSION_FLOOR
   val onDaemon = compareVersions(version, daemonBaseline) >= 0
   val daemonMode = if (onDaemon) "daemon" else "subprocess [<$daemonBaseline]"
-  val reason =
+  var reason =
     nativeImageFallbackReason(
       host,
       version,
@@ -286,6 +289,18 @@ internal fun kotlinInfoFor(
       readCpuInfo,
       readGlibcVersion,
     )
+  if (
+    jvm &&
+      reason == null &&
+      paths != null &&
+      !completeKotlincImage(paths.kotlincImagePath(version), exists) &&
+      readKotlincImageFailure(version, paths, exists).getOrElse {
+        eprintWarning(it.message)
+        false
+      }
+  ) {
+    reason = rememberedKotlincImageFailureReason(version)
+  }
   val image = jvm && reason == null
   val compiler = if (image) "native image" else "JVM launcher"
   val rawPath =

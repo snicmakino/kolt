@@ -24,16 +24,12 @@ internal fun ensureKotlincImageBin(
   }
   val remembered =
     !retryFailed &&
-      readKotlincImageFailure(version, paths, deps).getOrElse {
+      readKotlincImageFailure(version, paths, deps.exists, deps.read).getOrElse {
         warningSink(it.message)
         false
       }
   if (remembered) {
-    return Err(
-      ToolchainError(
-        "native image $version provisioning skipped because of an earlier failure; run kolt toolchain install to retry"
-      )
-    )
+    return Err(ToolchainError(rememberedKotlincImageFailureReason(version)))
   }
   val binary =
     installKotlincImageBin(version, paths, deps, progressSink, warningSink).getOrElse { failure ->

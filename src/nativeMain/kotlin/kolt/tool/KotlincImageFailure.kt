@@ -6,6 +6,12 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.getOrElse
 import kolt.config.KoltPaths
+import kolt.infra.OpenFailed
+import kolt.infra.fileExists
+import kolt.infra.readFileAsString
+
+internal fun rememberedKotlincImageFailureReason(version: String): String =
+  "native image $version provisioning skipped because of an earlier failure; run kolt toolchain install to retry"
 
 private fun failureRecord(version: String): String = "1\n$version\n"
 
@@ -16,15 +22,18 @@ internal fun clearKotlincImageFailure(
 ): Result<Unit, ToolchainError> {
   val marker = paths.kotlincImageFailurePath(version)
   if (!deps.exists(marker)) return Ok(Unit)
-  val failure = ToolchainError("could not clear native image $version failure record")
+  fun failure(detail: String) =
+    ToolchainError("could not clear native image $version failure record: $detail")
+  val parent = "${paths.toolchainsDir}/kotlinc-native-image"
   val lock =
-    deps.lock("${paths.toolchainsDir}/kotlinc-native-image").getOrElse {
-      return Err(failure)
+    deps.lock(parent).getOrElse {
+      return Err(failure("could not lock $parent: $it"))
     }
   try {
-    if (!completeKotlincImage(paths.kotlincImagePath(version), deps.exists)) return Err(failure)
+    if (!completeKotlincImage(paths.kotlincImagePath(version), deps.exists))
+      return Err(failure("image is incomplete at ${paths.kotlincImagePath(version)}"))
     deps.delete(marker)
-    return if (deps.exists(marker)) Err(failure) else Ok(Unit)
+    return if (deps.exists(marker)) Err(failure("could not delete $marker")) else Ok(Unit)
   } finally {
     lock.close()
   }
@@ -33,12 +42,13 @@ internal fun clearKotlincImageFailure(
 internal fun readKotlincImageFailure(
   version: String,
   paths: KoltPaths,
-  deps: KotlincImageInstallDeps,
+  exists: (String) -> Boolean = ::fileExists,
+  read: (String) -> Result<String, OpenFailed> = ::readFileAsString,
 ): Result<Boolean, ToolchainError> {
   val path = paths.kotlincImageFailurePath(version)
-  if (!deps.exists(path)) return Ok(false)
+  if (!exists(path)) return Ok(false)
   val content =
-    deps.read(path).getOrElse {
+    read(path).getOrElse {
       return Err(ToolchainError("could not read native image $version failure record; ignoring it"))
     }
   if (content != failureRecord(version)) {
@@ -53,37 +63,42 @@ internal fun recordKotlincImageFailure(
   deps: KotlincImageInstallDeps,
   warningSink: (String) -> Unit,
 ): Result<Boolean, ToolchainError> {
-  val failure =
+  fun failure(detail: String) =
     ToolchainError(
-      "could not remember native image $version provisioning failure; subsequent builds may retry"
+      "could not remember native image $version provisioning failure: $detail; subsequent builds may retry"
     )
   val parent = "${paths.toolchainsDir}/kotlinc-native-image"
   deps.mkdir(parent).getOrElse {
-    return Err(failure)
+    return Err(failure("could not create directory ${it.path}"))
   }
   val lock =
     deps.lock(parent).getOrElse {
-      return Err(failure)
+      return Err(failure("could not lock $parent: $it"))
     }
   try {
     if (completeKotlincImage(paths.kotlincImagePath(version), deps.exists)) return Ok(false)
+    val marker = paths.kotlincImageFailurePath(version)
+    val stateParent = marker.substringBeforeLast('/')
+    deps.mkdir(stateParent).getOrElse {
+      return Err(failure("could not create directory ${it.path}"))
+    }
     val workspace =
-      deps.createWorkspace("${paths.toolchainsDir}/.install").getOrElse {
-        return Err(failure)
+      deps.createWorkspace(stateParent).getOrElse {
+        return Err(failure("could not create workspace ${it.path}"))
       }
     try {
       val temp = "$workspace/failure"
       val content = failureRecord(version)
       deps.write(temp, content).getOrElse {
-        return Err(failure)
+        return Err(failure("could not write ${it.path}"))
       }
       if (
         deps.read(temp).getOrElse {
-          return Err(failure)
+          return Err(failure("could not read ${it.path}"))
         } != content
       )
-        return Err(failure)
-      if (deps.move(temp, paths.kotlincImageFailurePath(version)) != 0) return Err(failure)
+        return Err(failure("record content mismatch at $temp"))
+      if (deps.move(temp, marker) != 0) return Err(failure("could not move $temp to $marker"))
       return Ok(true)
     } finally {
       deps.remove(workspace).getError()?.let {
