@@ -71,7 +71,7 @@ private constructor(
   // snapshotted once per daemon lifetime.
   private val classpathSnapshotCache: ClasspathSnapshotCache,
   // Global content-keyed cache for BTA's `shrunk-classpath-snapshot.bin`,
-  // shared across projectIds and scopes. Pre-compile `lookupAndPlace`
+  // shared across projectIds and scopes. Cold-state `lookupAndPlace`
   // may seed the per-scope shrunk file from an exact or longest-prefix
   // cache hit; post-compile `storeIfNew` returns the freshly produced
   // file to the cache. Cache failures are logged by the cache itself
@@ -235,12 +235,11 @@ private constructor(
     // caller-supplied path. The seed and harvest below depend on the name.
     val shrunkClasspathSnapshot = btaWorkingDir.resolve(SHRUNK_CLASSPATH_SNAPSHOT)
 
-    // Best-effort seed: place an exact-match or longest-prefix cache
-    // file at the per-scope shrunk path before BTA runs. BTA always
-    // executes — it will consume the pre-placed file if present or
-    // shrink from scratch if not. The placement outcome and any I/O
-    // failure are logged by the cache itself; nothing branches here.
-    shrunkSnapshotCache.lookupAndPlace(request.classpath, shrunkClasspathSnapshot)
+    // A warm scope must retain its own baseline: a historical shared snapshot can hide
+    // ABI changes when directory contents repeat (A -> B -> A, #644).
+    if (wasEmptyBeforeCompile) {
+      shrunkSnapshotCache.lookupAndPlace(request.classpath, shrunkClasspathSnapshot)
+    }
 
     val icConfigBuilder =
       builder.snapshotBasedIcConfigurationBuilder(

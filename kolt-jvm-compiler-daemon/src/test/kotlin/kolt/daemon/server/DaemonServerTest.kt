@@ -152,6 +152,16 @@ class DaemonServerTest {
       "unchanged test source must be rebuilt against the new main signature",
     )
     assertEquals(42L, call())
+
+    Files.writeString(mainSource, "package fixture; object Main { fun value(): Int = 42 }")
+    Files.setLastModifiedTime(mainSource, FileTime.fromMillis(1_700_000_004_000))
+    compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+    Files.setLastModifiedTime(
+      mainOutput,
+      FileTime.fromMillis(before.lastModifiedTime().toMillis() + 4000),
+    )
+    compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+    assertEquals(42L, call())
   }
 
   @Test
