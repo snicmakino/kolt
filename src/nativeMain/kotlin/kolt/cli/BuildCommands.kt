@@ -1301,6 +1301,7 @@ private fun doTestInner(
       testArtifactMtime =
         if (fileExists(TEST_CLASSES_DIR)) newestMtimeAll(TEST_CLASSES_DIR) else null,
       lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
+      runnerArgs = testArgs,
     )
   val cachedState =
     readFileAsString(testStateFile).getOrElse { null }?.let { parseTestBuildState(it) }
@@ -1482,7 +1483,11 @@ internal fun jvmTestSourceDirs(
   exists: (String) -> Boolean = ::fileExists,
 ): List<String> = filterExistingDirs(effectiveTestSourceDirs(config), "test source", exists)
 
-internal fun nativeTestBuildState(testConfig: KoltConfig, testKexePath: String): TestBuildState =
+internal fun nativeTestBuildState(
+  testConfig: KoltConfig,
+  testKexePath: String,
+  runnerArgs: List<String>,
+): TestBuildState =
   TestBuildState(
     configMtime = fileMtime(KOLT_TOML) ?: 0L,
     sourcesNewestMtime = sourcesNewestMtimeForCache(testConfig),
@@ -1490,6 +1495,7 @@ internal fun nativeTestBuildState(testConfig: KoltConfig, testKexePath: String):
     testArtifactMtime = if (fileExists(testKexePath)) fileMtime(testKexePath) else null,
     defNewestMtime = newestDefMtime(testConfig),
     lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
+    runnerArgs = runnerArgs,
   )
 
 private fun doNativeTest(
@@ -1510,7 +1516,7 @@ private fun doNativeTest(
   val testConfig = config.copy(build = config.build.copy(testSources = existingTestSources))
   val testKexePath = outputNativeTestKexePath(testConfig, profile)
 
-  val currentState = nativeTestBuildState(testConfig, testKexePath)
+  val currentState = nativeTestBuildState(testConfig, testKexePath, testArgs)
   val cachedState =
     readFileAsString(testStateFile).getOrElse { null }?.let { parseTestBuildState(it) }
 

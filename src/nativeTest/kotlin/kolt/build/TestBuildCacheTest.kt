@@ -194,6 +194,13 @@ class TestBuildCacheTest {
     assertFalse(isTestBuildUpToDate(current = current, cached = cached))
   }
 
+  @Test
+  fun notUpToDateWhenRunnerArgsChanged() {
+    val filtered = recordedState.copy(runnerArgs = listOf("--ktest_filter=PassTest.*"))
+    assertFalse(isTestBuildUpToDate(current = recordedState, cached = filtered))
+    assertFalse(isTestBuildUpToDate(current = filtered, cached = recordedState))
+  }
+
   // Cross-check: any input newer than the test artifact means the artifact is stale.
   @Test
   fun notUpToDateWhenSourcesNewerThanTestArtifact() {
@@ -321,6 +328,21 @@ class TestBuildCacheTest {
     assertTrue(json.contains("test_artifact_mtime"), "Expected 'test_artifact_mtime' in: $json")
     assertTrue(json.contains("def_newest_mtime"), "Expected 'def_newest_mtime' in: $json")
     assertTrue(json.contains("lockfile_mtime"), "Expected 'lockfile_mtime' in: $json")
+  }
+
+  @Test
+  fun stateRecordedWithoutRunnerArgsIsNotReused() {
+    val withoutRunnerArgs =
+      """
+      {
+        "config_mtime": 1000,
+        "sources_newest_mtime": 2000,
+        "test_sources_newest_mtime": 2500,
+        "test_artifact_mtime": 3000
+      }
+      """
+    val cached = parseTestBuildState(withoutRunnerArgs)
+    assertFalse(isTestBuildUpToDate(current = recordedState, cached = cached))
   }
 
   @Test
