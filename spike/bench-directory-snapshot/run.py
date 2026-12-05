@@ -72,9 +72,14 @@ def series(args, jar, label, root):
     reader.start()
     try:
         deadline = time.monotonic() + 30
-        while not address.exists():
+        while True:
             assert process.poll() is None and time.monotonic() < deadline, 'daemon did not start'
-            time.sleep(0.02)
+            with socket.socket(socket.AF_UNIX) as probe:
+                try:
+                    probe.connect(str(address))
+                    break
+                except (FileNotFoundError, ConnectionRefusedError):
+                    time.sleep(0.02)
         def build():
             start = time.perf_counter_ns()
             for scope, files, output, classpath in [

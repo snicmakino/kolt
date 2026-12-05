@@ -32,6 +32,31 @@ class ClasspathSnapshotCacheTest {
   }
 
   @Test
+  fun `files excluded from BTA snapshots do not change either directory cache key`() {
+    val workDir = Files.createTempDirectory("cp-ignored-files-")
+    try {
+      val classes = Files.createDirectories(workDir.resolve("classes"))
+      val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
+      val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
+      val before = cache.getOrComputeSnapshots(listOf(classes))
+      assertEquals(1, before.size)
+      val shrunkBefore = shrunk.classpathKey(listOf(classes))
+      Files.writeString(classes.resolve("Module-Info.ClAsS"), "ignored module descriptor")
+      val metadata = Files.createDirectories(classes.resolve("mEtA-InF"))
+      Files.writeString(metadata.resolve("Ignored.class"), "ignored metadata class")
+      val resource = Files.writeString(classes.resolve("asset.bin"), "unrelated resource")
+      if (Files.getFileStore(workDir).supportsFileAttributeView("posix")) {
+        Files.setPosixFilePermissions(resource, emptySet())
+      }
+
+      assertEquals(before, cache.getOrComputeSnapshots(listOf(classes)))
+      assertEquals(shrunkBefore, shrunk.classpathKey(listOf(classes)))
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
   fun `removing a class behind a directory link invalidates both snapshot caches`() {
     val workDir = Files.createTempDirectory("cp-directory-link-")
     try {

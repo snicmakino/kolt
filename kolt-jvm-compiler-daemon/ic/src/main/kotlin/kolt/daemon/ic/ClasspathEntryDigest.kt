@@ -12,7 +12,13 @@ internal fun classpathEntryDigest(entry: Path): ByteArray {
     digest.update("${entry.toAbsolutePath()}|directory|".toByteArray(Charsets.UTF_8))
     Files.walk(entry, FileVisitOption.FOLLOW_LINKS).use { paths ->
       paths
-        .filter { Files.isRegularFile(it) }
+        .filter { file ->
+          val relative = entry.relativize(file).joinToString("/")
+          relative.endsWith(".class", ignoreCase = true) &&
+            !relative.equals("module-info.class", ignoreCase = true) &&
+            !relative.startsWith("meta-inf/", ignoreCase = true) &&
+            Files.isRegularFile(file)
+        }
         .sorted()
         .forEach { file ->
           digest.update(entry.relativize(file).toString().toByteArray(Charsets.UTF_8))

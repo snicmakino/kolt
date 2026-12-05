@@ -11,7 +11,8 @@ import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain.Companion.jvm
 
-// Jar keys use (path, mtime, size); directory keys digest relative paths and file contents.
+// Jar keys use (path, mtime, size); directory keys digest snapshot-relevant class paths and
+// contents.
 // Snapshot files are persisted under a shared, version-stamped directory
 // so they survive per-project self-heal wipes and benefit all projects
 // that share the same dependency jars. See ADR 0019 §Negative follow-up.
