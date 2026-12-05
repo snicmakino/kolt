@@ -27,6 +27,8 @@ import platform.posix.mkdtemp
 
 // The fixture test SIGKILLs its parent `kolt test` while the tests run, then the
 // next `kolt test` must run the tests again instead of reporting them up to date.
+// A passing run filtered by runner arguments must not make the next unfiltered run
+// up to date either.
 // Gated behind KOLT_INTEGRATION=1: the fixtures pull JUnit, kotlin-stdlib and the
 // Kotlin/Native toolchain.
 class TestStateAfterKilledRunIT {
@@ -51,6 +53,52 @@ class TestStateAfterKilledRunIT {
   fun nativeRunKilledDuringTestsIsNotUpToDate() {
     if (!enabled()) return
     assertRerunsAfterKilledRun(createFixture("kolt-it-killed-native-", nativeToml(hostTarget()), NATIVE_TEST))
+  }
+
+  @Test
+  fun jvmFilteredPassDoesNotMakeUnfilteredRunUpToDate() {
+    if (!enabled()) return
+    assertUnfilteredRunRunsAfterFilteredPass(
+      createFixture("kolt-it-filtered-jvm-", JVM_TOML, FILTER_TEST),
+      "--select-class=PassTest",
+    )
+  }
+
+  @Test
+  fun nativeFilteredPassDoesNotMakeUnfilteredRunUpToDate() {
+    if (!enabled()) return
+    assertUnfilteredRunRunsAfterFilteredPass(
+      createFixture("kolt-it-filtered-native-", nativeToml(hostTarget()), FILTER_TEST),
+      "--ktest_filter=PassTest.*",
+    )
+  }
+
+  private fun assertUnfilteredRunRunsAfterFilteredPass(fixture: String, filter: String) {
+    val kolt = locateKoltKexe()
+    val script =
+      """
+            set -u
+            cd "$fixture"
+            "$kolt" test -- '$filter' > t1.stdout 2> t1.stderr
+            echo $D? > t1.exit
+            "$kolt" test > t2.stdout 2> t2.stderr
+            echo $D? > t2.exit
+            """
+        .trimIndent()
+    executeCommand(listOf("bash", "-c", script)).getOrElse { err ->
+      fail("harness bash failed: $err — script was:\n$script")
+    }
+    assertEquals(
+      "0",
+      read(fixture, "t1.exit").trim(),
+      "filtered run must pass; stderr=${read(fixture, "t1.stderr")}",
+    )
+    val stdout2 = read(fixture, "t2.stdout")
+    assertTrue(
+      stdout2.contains("running tests...") && !stdout2.contains("tests are up to date"),
+      "unfiltered run after a filtered pass must run the tests; stdout=$stdout2",
+    )
+    assertTrue(read(fixture, "t2.exit").trim() != "0", "unfiltered run must reach the failing test")
   }
 
   private fun assertRerunsAfterKilledRun(fixture: String) {
@@ -191,6 +239,25 @@ class TestStateAfterKilledRunIT {
                         ProcessHandle.current().parent().ifPresent { it.destroyForcibly() }
                         Thread.sleep(5000)
                     }
+                }
+            }
+            """
+        .trimIndent()
+
+    private val FILTER_TEST =
+      """
+            import kotlin.test.Test
+            import kotlin.test.fail
+
+            class PassTest {
+                @Test
+                fun passes() {}
+            }
+
+            class FailTest {
+                @Test
+                fun fails() {
+                    fail("an unfiltered run must reach this test")
                 }
             }
             """

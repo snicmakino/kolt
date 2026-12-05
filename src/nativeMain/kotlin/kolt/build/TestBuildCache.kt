@@ -6,6 +6,7 @@ import kolt.config.KoltConfig
 import kolt.infra.ProcessError
 import kolt.infra.output.eprintWarning
 import kolt.infra.writeFileAsString
+import kotlinx.serialization.Required
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -38,6 +39,7 @@ data class TestBuildState(
   @SerialName("test_artifact_mtime") val testArtifactMtime: Long?,
   @SerialName("def_newest_mtime") val defNewestMtime: Long? = null,
   @SerialName("lockfile_mtime") val lockfileMtime: Long? = null,
+  @Required @SerialName("runner_args") val runnerArgs: List<String> = emptyList(),
 )
 
 fun isTestBuildUpToDate(current: TestBuildState, cached: TestBuildState?): Boolean {
@@ -48,7 +50,8 @@ fun isTestBuildUpToDate(current: TestBuildState, cached: TestBuildState?): Boole
       current.testSourcesNewestMtime == cached.testSourcesNewestMtime &&
       current.testArtifactMtime == cached.testArtifactMtime &&
       current.defNewestMtime == cached.defNewestMtime &&
-      current.lockfileMtime == cached.lockfileMtime
+      current.lockfileMtime == cached.lockfileMtime &&
+      current.runnerArgs == cached.runnerArgs
   if (!stateMatches) return false
   // Mirror of BuildCache cross-check (#50): no input mtime may exceed
   // the test artifact mtime, even when cached state matches.
