@@ -20,9 +20,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
 import platform.posix.getenv
 
-internal fun doAdd(args: List<String>): Result<Unit, Int> = withDependencyLock { doAddInner(args) }
-
-private fun doAddInner(args: List<String>): Result<Unit, Int> {
+internal fun doAdd(args: List<String>): Result<Unit, Int> {
   val addArgs =
     parseAddArgs(args).getOrElse { error ->
       when (error) {
@@ -30,9 +28,13 @@ private fun doAddInner(args: List<String>): Result<Unit, Int> {
           eprintln("usage: kolt add <group:artifact[:version]> [--test]")
         is AddArgsError.InvalidFormat -> eprintError("invalid coordinate '${error.input}'")
       }
-      return Err(EXIT_DEPENDENCY_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
 
+  return withDependencyLock { doAddInner(addArgs) }
+}
+
+private fun doAddInner(addArgs: AddArgs): Result<Unit, Int> {
   val toml =
     readFileAsString(KOLT_TOML).getOrElse { error ->
       eprintError("could not read ${error.path}")
@@ -96,20 +98,20 @@ private fun doAddInner(args: List<String>): Result<Unit, Int> {
   return Ok(Unit)
 }
 
-internal fun doRemove(args: List<String>): Result<Unit, Int> = withDependencyLock {
-  doRemoveInner(args)
-}
-
-private fun doRemoveInner(args: List<String>): Result<Unit, Int> {
+internal fun doRemove(args: List<String>): Result<Unit, Int> {
   val groupArtifact =
     parseRemoveArgs(args).getOrElse { error ->
       when (error) {
         is RemoveArgsError.MissingCoordinate -> eprintln("usage: kolt remove <group:artifact>")
         is RemoveArgsError.InvalidFormat -> eprintError("invalid coordinate '${error.input}'")
       }
-      return Err(EXIT_DEPENDENCY_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
 
+  return withDependencyLock { doRemoveInner(groupArtifact) }
+}
+
+private fun doRemoveInner(groupArtifact: String): Result<Unit, Int> {
   val toml =
     readFileAsString(KOLT_TOML).getOrElse { error ->
       eprintError("could not read ${error.path}")

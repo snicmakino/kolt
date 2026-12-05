@@ -107,12 +107,15 @@ Critical-section scope:
   `doCheck → doBuildInner` and `doTest → doBuildInner` do not
   re-acquire under the same OFD.
 - **Released before child-process spawn**: `doTest` releases the lock
-  after the build / test-compile / state-file write phase finishes
+  after the build / test-compile phase finishes
   and before `executeCommand` for the JUnit (JVM) or test-kexe
   (native) runner. Holding the lock through the test child's
   lifetime would deadlock any nested `kolt` invocation from inside
   the test (#303), and the test runner itself does not write
-  lock-protected state. `doRun` is not locked at all — it only reads
+  lock-protected state. The test-state file is written only after
+  the test child exits 0, outside the lock, so a killed or failing run
+  leaves none behind (#653); a stale write only costs the next run a
+  rebuild. `doRun` is not locked at all — it only reads
   prebuilt artifacts and spawns the run target, with no `kolt.lock`
   rewrite or `build/` finalisation in its body.
 - **Not locked**: `kolt --help`, `kolt --version`, `kolt tree`,
@@ -131,6 +134,10 @@ Lock semantics rely on Linux `flock(2)`:
 - The kernel releases the lock when the process exits (clean exit,
   crash, `SIGKILL`, or power loss), so stale lock files left behind
   do not block the next `kolt` run.
+- The lock file is opened close-on-exec (`O_CLOEXEC`; `O_NOINHERIT`
+  on Windows) so no compiler or daemon spawned under the lock shares
+  the open-file description and keeps the lock after kolt is killed
+  (#662).
 - The lock is **advisory**: only processes that explicitly call
   `flock(2)` participate. kolt is the only writer to `build/` and
   `kolt.lock` by contract, so this is sufficient.
@@ -139,7 +146,7 @@ Lock semantics rely on Linux `flock(2)`:
 
 `ProjectLock.acquire(buildDir, timeoutMs = 30_000)`:
 
-1. Open `build/.kolt-build.lock` with `O_CREAT | O_RDWR` (empty file;
+1. Open `build/.kolt-build.lock` with `O_CREAT | O_RDWR | O_CLOEXEC` (empty file;
    the lock is on the FD, the file content is unused).
 2. Try `flock(LOCK_EX | LOCK_NB)`.
 3. On `EWOULDBLOCK`, emit one stderr line

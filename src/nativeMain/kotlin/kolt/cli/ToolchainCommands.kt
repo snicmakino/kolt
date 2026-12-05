@@ -18,7 +18,7 @@ private val KNOWN_TOOLCHAINS = listOf("kotlinc", "jdk", "konanc", "kotlinc-nativ
 internal fun doToolchain(args: List<String>): Result<Unit, Int> {
   if (args.isEmpty()) {
     printToolchainUsage()
-    return Err(EXIT_CONFIG_ERROR)
+    return Err(EXIT_USAGE_ERROR)
   }
   return when (args[0]) {
     "install" -> doToolchainInstall()
@@ -26,7 +26,7 @@ internal fun doToolchain(args: List<String>): Result<Unit, Int> {
     "remove" -> doToolchainRemove(args.drop(1))
     else -> {
       printToolchainUsage()
-      Err(EXIT_CONFIG_ERROR)
+      Err(unknownCommandExitCode(args[0]))
     }
   }
 }
@@ -170,7 +170,7 @@ private fun doToolchainRemove(args: List<String>): Result<Unit, Int> {
   val parsed =
     validateToolchainRemoveArgs(args).getOrElse { error ->
       eprintln(error)
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
 
   val paths =

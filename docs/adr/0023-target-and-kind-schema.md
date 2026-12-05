@@ -44,6 +44,8 @@ Project-level, immutable across targets. Default `"app"` so every existing `kolt
 
 When `kind = "lib"` is eventually implemented, `[build] main` will be rejected for libraries ("`main` has no meaning for a library; remove it") and `kolt run` against a library will be a usage error. Until then, `kind = "lib"` itself is rejected at parse time, so the `main` rule is reserved schema semantics rather than active validation.
 
+For releases containing #664, the argument-error code 64 in ADR 0001 §5 applies to CLI argument validation, not the project-dependent library run gate described above. That gate retains its existing behavior, including exit 2 from `rejectIfLibrary`; the watch path is unchanged.
+
 ### §2 `target` uses `KonanTarget` identifiers
 
 ```toml

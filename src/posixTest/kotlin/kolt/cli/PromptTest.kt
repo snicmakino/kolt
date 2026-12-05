@@ -579,7 +579,7 @@ class PromptTest {
 
     val exit = doInit(listOf("myapp", "--target=wasm"), io, ColorPolicy.Never).getError()
 
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
     assertFalse(fileExists("kolt.toml"), "no scaffold output on invalid target flag")
     val joined = io.outputs.joinToString("\n")
     assertFalse(joined.contains("Presets:"))

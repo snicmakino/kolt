@@ -396,25 +396,25 @@ Planned post-1.0:
 
 ## Kotlin version support
 
-kolt supports Kotlin **2.3.0 through 2.5.x** as a first-class daemon target. Any `kolt.toml` with `[kotlin] version` in that range uses the warm compiler daemon, including `[kotlin.plugins]` projects. Kotlin 2.5.0 ships bundled so the first build pays no download; other versions are fetched from Maven Central on first use and cached under `~/.kolt/cache/`.
+kolt supports Kotlin **2.4.0 through 2.5.x** as a first-class daemon target. Any `kolt.toml` whose effective compiler (`compiler`, or `version` when omitted) is in that range uses the warm compiler daemon, including `[kotlin.plugins]` projects. Kotlin 2.5.0 ships bundled so the first build pays no download; other versions are fetched from Maven Central on first use and cached under `~/.kolt/cache/`.
 
-Below 2.3.0 is a soft floor: `kolt build` still works via subprocess compile and prints a one-line warning per affected build. Pass `--no-daemon` to silence this daemon warning; it bypasses the daemon regardless of Kotlin version.
+Below 2.4.0 is a soft floor: `kolt build` still works via subprocess compile and prints a one-line warning per cache-miss compile unit (main and test may each warn). Kotlin 2.3.x uses subprocess because its BTA impl can return stale output after an option change. Pass `--no-daemon` to silence this daemon warning; it bypasses the daemon regardless of Kotlin version.
 
 Support for future Kotlin language releases (2.6.0, …) is re-evaluated at each release rather than promised ahead of time. See [ADR 0022](docs/adr/0022-supported-kotlin-version-policy.md) for the policy.
 
 ### Pinning the compiler independently of the language version
 
-To keep a project on an older language surface (e.g. Kotlin 2.1) while still
+To keep a project on an older language surface (e.g. Kotlin 2.3) while still
 benefitting from the daemon, pin `compiler` to a daemon-supported version:
 
 ```toml
 [kotlin]
-version = "2.1.0"      # language / API version
-compiler = "2.3.20"    # kotlinc + daemon version; defaults to `version`
+version = "2.3.20"     # language / API version
+compiler = "2.4.0"     # kotlinc + daemon version; defaults to `version`
 ```
 
-With both set and `compiler > version`, kolt drives the 2.3.20 daemon/kotlinc
-and passes `-language-version 2.1` / `-api-version 2.1` to the compile
+With both set and `compiler > version`, kolt drives the 2.4.0 daemon/kotlinc
+and passes `-language-version 2.3` / `-api-version 2.3` to the compile
 (`major.minor` only — kotlinc rejects the patch form). Setting `compiler <
 version` is rejected at parse time. Set only `version` to get the original
 single-pin behavior.
@@ -435,12 +435,19 @@ kolt aims to be what `go build` is to Go or `cargo build` is to Rust — a fast,
 |------|---------|
 | 0 | Success |
 | 1 | Build error |
-| 2 | Config error |
+| 2 | Configuration or project environment error |
 | 3 | Dependency error |
 | 4 | Test error |
 | 5 | Format error |
+| 6 | Project lock acquisition timeout |
+| 7 | User tool launch error |
 | 8 | Publish error |
-| 127 | Command not found |
+| 64 | Invalid command arguments |
+| 127 | Unknown command or subcommand |
+
+64 covers unknown flags, flag-shaped tokens in command-name positions, stray positional arguments, missing required arguments or subcommands, missing flag values, invalid explicit values, and rejected conflicts.
+Project-dependent execution checks retain their existing classifications.
+`kolt tool run` returns the launched tool's exit code unchanged, so that status need not have the meaning listed here.
 
 ## Architecture
 

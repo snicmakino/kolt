@@ -62,7 +62,7 @@ private const val GATE_ENV = "KOLT_DAEMON_JAR"
 // Distinct from the top-level `FIXTURE_KOTLIN_VERSION` const in
 // MultiShapeDaemonTestCoverageIT so this file's private const does not
 // collide at link time.
-private const val STALE_FIXTURE_KOTLIN_VERSION = "2.3.20"
+private const val STALE_FIXTURE_KOTLIN_VERSION = BUNDLED_DAEMON_KOTLIN_VERSION
 
 // Single literal "$" token for use inside the bash heredoc raw strings so
 // `$?` is not interpreted as a Kotlin template lookup.
@@ -81,7 +81,11 @@ class StaleDaemonRecycleIT {
 
     val fixtureDir = scaffoldFixtureWithStaleSocket()
     val daemonDir = expectedDaemonDir(fixtureDir, STALE_FIXTURE_KOTLIN_VERSION)
-    val socketPath = "$daemonDir/jvm-compiler-daemon-noplugins.sock"
+    val socketPath =
+      applyDaemonInputsFingerprintToFile(
+        "$daemonDir/jvm-compiler-daemon.sock",
+        daemonInputsFingerprint(emptyMap(), STALE_FIXTURE_KOTLIN_VERSION, null, "21"),
+      )
 
     ensureDir(daemonDir)
     val server =

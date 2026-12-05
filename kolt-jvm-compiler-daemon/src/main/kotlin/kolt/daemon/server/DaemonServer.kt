@@ -261,10 +261,15 @@ class DaemonServer(
     // - plugins flow through `--plugin-jar` → `pluginJars` →
     //   `PluginTranslator` → `-Xplugin=<jar>` freeArgs forwarded into
     //   BTA via `applyArgumentStrings` (ADR 0019 §9, post-#148).
-    // - `-jvm-target` is not forwarded; the daemon compiles at BTA's default target.
+    // - the effective JVM target flows through `--jvm-target` at startup
+    //   into the adapter's same `applyArgumentStrings` batch.
+    // - language/API versions flow through `--kotlin-language-version` /
+    //   `--kotlin-compiler-version` into that batch as well.
+    // - per-request friendPaths, commonSources, and multiPlatform reach that
+    //   batch through IcRequest (ADR 0019 §9).
     // Honouring `extraArgs` here would re-attach `-Xplugin=` as a
-    // free-text compiler arg on top of the structured `CompilerPlugin`
-    // list, double-loading the plugin classpath. If a future change
+    // free-text compiler arg on top of the translated startup plugin args,
+    // double-loading the plugin classpath. If a future change
     // wants to forward subset args, it MUST filter `-Xplugin=` first
     // (or the native client must stop emitting it on the daemon path).
     val scope = wireScopeToIcScope(request.compileScope)
@@ -281,6 +286,8 @@ class DaemonServer(
       outputDir = Path.of(request.outputPath),
       workingDir = IcStateLayout.workingDirFor(icRoot, kotlinVersion, projectRoot, scope),
       friendPaths = request.friendPaths.map { Path.of(it) },
+      commonSources = request.commonSources.map { Path.of(it) },
+      multiPlatform = request.multiPlatform,
     )
   }
 

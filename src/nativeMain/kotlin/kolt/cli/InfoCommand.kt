@@ -5,6 +5,7 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.build.daemon.KOTLIN_VERSION_FLOOR
+import kolt.build.nativedaemon.NATIVE_KOTLIN_VERSION_FLOOR
 import kolt.config.ConfigError
 import kolt.config.KOLT_VERSION
 import kolt.config.KoltConfig
@@ -248,7 +249,7 @@ internal fun doInfo(args: List<String>): Result<Unit, Int> {
   val opts =
     parseInfoArgs(args).getOrElse { msg ->
       eprintln(msg)
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
   // `--verbose --format=json` is equivalent to `--format=json` — json always
   // carries the full field set.
@@ -273,9 +274,10 @@ internal fun kotlinInfoFor(
   readGlibcVersion: () -> String? = ::hostGlibcVersion,
 ): KotlinInfo {
   val version = config.kotlin.effectiveCompiler
-  val onDaemon = compareVersions(version, KOTLIN_VERSION_FLOOR) >= 0
-  val daemonMode = if (onDaemon) "daemon" else "subprocess [<$KOTLIN_VERSION_FLOOR]"
   val jvm = config.build.target == "jvm"
+  val daemonBaseline = if (jvm) KOTLIN_VERSION_FLOOR else NATIVE_KOTLIN_VERSION_FLOOR
+  val onDaemon = compareVersions(version, daemonBaseline) >= 0
+  val daemonMode = if (onDaemon) "daemon" else "subprocess [<$daemonBaseline]"
   val reason =
     nativeImageFallbackReason(
       host,
@@ -300,12 +302,12 @@ internal fun kotlinInfoFor(
     mode = if (jvm) "$daemonMode; subprocess: $compiler" else daemonMode,
     path = rawPath?.let { abbreviateHomePath(it, home) },
     requestedVersion = if (verbose) config.kotlin.version else null,
-    daemonBaseline = if (verbose) KOTLIN_VERSION_FLOOR else null,
+    daemonBaseline = if (verbose) daemonBaseline else null,
     subprocessFallbackReason =
       if (!verbose) null
       else
         when {
-          !onDaemon -> "compiler $version is below daemon baseline $KOTLIN_VERSION_FLOOR"
+          !onDaemon -> "compiler $version is below daemon baseline $daemonBaseline"
           image && rawPath == null ->
             "native image will be provisioned on compilation; provisioning failure uses the JVM launcher"
           jvm -> reason

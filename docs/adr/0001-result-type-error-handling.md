@@ -61,6 +61,8 @@ Consumers unwrap with `getOrElse { error -> ... }` and match with an exhaustive 
 
 `ExitCode.kt` plus per-command error mapping is the single place that translates `Result<_, E>` into a numeric exit code. Stack traces never reach the user.
 
+For releases containing #664, CLI users and scripts receive 127 for unknown command names (including nested subcommands) and 64 for argument errors: unknown flags, flag-shaped command names, stray positional arguments, missing required arguments or values, invalid explicit values, and rejected conflicts; parsers keep their existing acceptance and help rules, with no compatibility branch for older releases. Exit 2 remains for configuration and project environment failures, including inferred project names and unknown `[tools]` aliases; project-dependent `run`/`-D` gates retain their existing behavior, as do codes 6–8 and child exit-code propagation (`kolt tool run` returns the child status unchanged).
+
 ### Consequences
 
 **Positive**

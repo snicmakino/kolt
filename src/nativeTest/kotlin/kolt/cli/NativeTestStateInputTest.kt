@@ -72,7 +72,7 @@ class NativeTestStateInputTest {
   fun activeLeafTestChangeEntersTheState() {
     setup(sharedMtime = 1_000_000L, activeLeafMtime = 3_000_000L, nonActiveLeafMtime = 2_000_000L)
 
-    val state = nativeTestBuildState(splitConfig(), "$root/missing.kexe")
+    val state = nativeTestBuildState(splitConfig(), "$root/missing.kexe", emptyList())
 
     assertEquals(3_000_000L, state.testSourcesNewestMtime)
   }
@@ -81,7 +81,7 @@ class NativeTestStateInputTest {
   fun nonActiveLeafTestChangeStaysOutOfTheState() {
     setup(sharedMtime = 1_000_000L, activeLeafMtime = 2_000_000L, nonActiveLeafMtime = 9_000_000L)
 
-    val state = nativeTestBuildState(splitConfig(), "$root/missing.kexe")
+    val state = nativeTestBuildState(splitConfig(), "$root/missing.kexe", emptyList())
 
     assertEquals(2_000_000L, state.testSourcesNewestMtime)
   }

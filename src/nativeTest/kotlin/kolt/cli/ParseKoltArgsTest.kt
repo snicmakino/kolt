@@ -266,7 +266,7 @@ class ParseKoltArgsTest {
     // unknown flag and (b) preserve it (and its value) in filteredArgs so
     // extractTargetFlagFromSubcommand can pick it up downstream. If the
     // unknownFlags scan ever widens past the subcommand boundary, this
-    // contract breaks and `kolt build --target X` dies with exit 127.
+    // contract breaks and `kolt build --target X` dies with exit 64.
     val parsed = parseKoltArgs(listOf("build", "--target", "macosArm64"))
     assertEquals(emptyList(), parsed.unknownFlags)
     assertEquals(listOf("build", "--target", "macosArm64"), parsed.filteredArgs)
