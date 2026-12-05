@@ -100,12 +100,12 @@ internal fun doSelf(
     }
     is SelfInvocation.UnknownFlag -> {
       err("error: unknown flag '${invocation.flag}'")
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
     is SelfInvocation.UnknownSubcommand -> {
       err("error: unknown self subcommand '${invocation.sub}'")
       for (line in selfUsageLines()) err(line)
-      return Err(EXIT_COMMAND_NOT_FOUND)
+      return Err(unknownCommandExitCode(invocation.sub))
     }
     is SelfInvocation.Update -> {
       val runner =

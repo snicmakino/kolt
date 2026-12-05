@@ -30,7 +30,7 @@ import platform.posix.mkdtemp
  * Spawns the built kolt.kexe with intentional typos and asserts on the rendered stderr:
  * - `kolt --no-color buidl` → exit 127, `error: unknown command 'buidl'` plus `note: Did you mean
  *   `build`?`.
- * - `kolt --no-color --no-clor build` → exit 127, `error: unknown flag '--no-clor'` plus `note: Did
+ * - `kolt --no-color --no-clor build` → exit 64, `error: unknown flag '--no-clor'` plus `note: Did
  *   you mean `--no-color`?`.
  * - `kolt --no-color xyzzy-totally-unrelated-blob` → exit 127, error line present, no `Did you
  *   mean` and no `note:` line because the typo is beyond the adaptive threshold.
@@ -95,7 +95,7 @@ class DidYouMeanE2EIT {
     runHarness(script)
     val exit = readExit(workdir, "out.exit")
     val stderr = readOptional(workdir, "out.stderr") ?: ""
-    assertEquals(EXIT_COMMAND_NOT_FOUND, exit, "unknown flag must exit 127; stderr=$stderr")
+    assertEquals(EXIT_USAGE_ERROR, exit, "unknown flag must exit 64; stderr=$stderr")
     assertTrue(
       stderr.contains("error: unknown flag '--no-clor'"),
       "stderr must contain unknown-flag error; got:\n$stderr",

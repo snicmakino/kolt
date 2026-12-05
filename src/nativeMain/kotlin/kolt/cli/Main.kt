@@ -27,7 +27,7 @@ fun main(args: Array<String>) {
     val unknown = parsed.unknownFlags.first()
     val hint = closestMatch(unknown, KNOWN_KOLT_FLAGS)?.let { "Did you mean `$it`?" }
     eprintError("unknown flag '$unknown'", hint = hint)
-    exitProcess(EXIT_COMMAND_NOT_FOUND)
+    exitProcess(EXIT_USAGE_ERROR)
   }
   val useDaemon = parsed.useDaemon
   val watch = parsed.watch
@@ -46,7 +46,7 @@ fun main(args: Array<String>) {
     val kind = if (error.token.startsWith("-")) "flag" else "argument"
     eprintError("unknown $kind '${error.token}'", hint = hint)
     eprintln(error.usage)
-    exitProcess(EXIT_COMMAND_NOT_FOUND)
+    exitProcess(EXIT_USAGE_ERROR)
   }
   subcommandUsage(filteredArgs)?.let {
     println(it)
@@ -155,7 +155,7 @@ fun main(args: Array<String>) {
       val hint = closestMatch(unknown, KNOWN_SUBCOMMANDS_SORTED)?.let { "Did you mean `$it`?" }
       eprintError("unknown command '$unknown'", hint = hint)
       printUsage()
-      exitProcess(EXIT_COMMAND_NOT_FOUND)
+      exitProcess(unknownCommandExitCode(unknown))
     }
   }
 }

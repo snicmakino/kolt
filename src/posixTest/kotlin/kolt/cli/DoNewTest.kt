@@ -82,7 +82,7 @@ class DoNewTest {
   @Test
   fun newWithoutNameFails() {
     val exit = doNew(emptyList()).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
@@ -108,7 +108,7 @@ class DoNewTest {
   @Test
   fun newWithInvalidProjectNameFails() {
     val exit = doNew(listOf("-bad-name")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
     assertFalse(fileExists("-bad-name"), "no directory must be created on validation failure")
   }
 

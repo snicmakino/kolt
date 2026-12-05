@@ -249,7 +249,7 @@ internal fun doInfo(args: List<String>): Result<Unit, Int> {
   val opts =
     parseInfoArgs(args).getOrElse { msg ->
       eprintln(msg)
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
   // `--verbose --format=json` is equivalent to `--format=json` — json always
   // carries the full field set.

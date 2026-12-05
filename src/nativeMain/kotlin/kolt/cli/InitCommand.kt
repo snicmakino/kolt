@@ -26,7 +26,7 @@ internal fun doInit(
   val parsed =
     parseInitArgs(args).getOrElse { msg ->
       eprintError(msg)
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
 
   val projectName =
@@ -45,7 +45,7 @@ internal fun doInit(
 
   validateProjectName(projectName).getOrElse { msg ->
     eprintError(msg)
-    return Err(EXIT_CONFIG_ERROR)
+    return Err(if (parsed.projectName != null) EXIT_USAGE_ERROR else EXIT_CONFIG_ERROR)
   }
 
   if (fileExists(KOLT_TOML)) {

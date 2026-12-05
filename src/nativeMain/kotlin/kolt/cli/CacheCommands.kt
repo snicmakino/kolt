@@ -41,13 +41,13 @@ internal fun parseCacheCleanArgs(args: List<String>): Result<CacheCleanArgs, Str
 internal fun doCache(args: List<String>): Result<Unit, Int> {
   if (args.isEmpty()) {
     printCacheUsage()
-    return Err(EXIT_CONFIG_ERROR)
+    return Err(EXIT_USAGE_ERROR)
   }
   return when (args[0]) {
     "clean" -> doCacheClean(args.drop(1))
     else -> {
       printCacheUsage()
-      Err(EXIT_CONFIG_ERROR)
+      Err(unknownCommandExitCode(args[0]))
     }
   }
 }
@@ -79,7 +79,7 @@ private fun doCacheClean(args: List<String>): Result<Unit, Int> {
     parseCacheCleanArgs(args).getOrElse { error ->
       eprintln(error)
       printCacheUsage()
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
 
   val paths =

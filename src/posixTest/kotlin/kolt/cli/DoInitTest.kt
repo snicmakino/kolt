@@ -165,13 +165,13 @@ class DoInitTest {
   @Test
   fun unknownFlagFails() {
     val exit = doInit(listOf("myapp", "--bogus")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
   fun mutuallyExclusiveKindFlagsFail() {
     val exit = doInit(listOf("myapp", "--lib", "--app")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
@@ -220,19 +220,19 @@ class DoInitTest {
   @Test
   fun targetFlagWithoutValueFails() {
     val exit = doInit(listOf("myapp", "--target")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
   fun targetFlagWithInvalidValueFails() {
     val exit = doInit(listOf("myapp", "--target", "wasm")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
   fun targetFlagDuplicateConflictingValueFails() {
     val exit = doInit(listOf("myapp", "--target", "jvm", "--target", "linuxX64")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
@@ -257,13 +257,13 @@ class DoInitTest {
   @Test
   fun targetFlagEqualsFormEmptyValueFails() {
     val exit = doInit(listOf("myapp", "--target=")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
   fun targetFlagFollowedByAnotherFlagFails() {
     val exit = doInit(listOf("myapp", "--target", "--lib")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
@@ -335,13 +335,13 @@ class DoInitTest {
   @Test
   fun groupFlagRejectsInvalidGroup() {
     val exit = doInit(listOf("myapp", "--group", "9bad")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
   fun groupFlagRejectsEmptyValue() {
     val exit = doInit(listOf("myapp", "--group=")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
@@ -358,7 +358,7 @@ class DoInitTest {
   @Test
   fun groupFlagDuplicateConflictingValueFails() {
     val exit = doInit(listOf("myapp", "--group", "com.a", "--group", "com.b")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
@@ -372,13 +372,13 @@ class DoInitTest {
   @Test
   fun groupFlagWithoutValueFails() {
     val exit = doInit(listOf("myapp", "--group")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
   fun groupFlagFollowedByAnotherFlagFails() {
     val exit = doInit(listOf("myapp", "--group", "--lib")).getError()
-    assertEquals(EXIT_CONFIG_ERROR, exit)
+    assertEquals(EXIT_USAGE_ERROR, exit)
   }
 
   @Test
