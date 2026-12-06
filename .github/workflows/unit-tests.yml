@@ -205,6 +205,19 @@ jobs:
           fi
           echo "Canary OK: daemon engaged"
 
+      - name: Verify JVM daemon compiler arguments against subprocess builds
+        run: |
+          "$BOOTSTRAP_KOLT" build
+          KOLT_DAEMON_JAR="$PWD/kolt-jvm-compiler-daemon/build/debug/kolt-jvm-compiler-daemon.jar" \
+            scripts/ktest.sh daemon-jvm-target 300 build/debug/linuxX64/kolt-test.kexe \
+            '--ktest_filter=kolt.cli.DaemonJvmTargetIT.*:kolt.cli.DaemonMultiplatformIT.*'
+
+      - name: Verify CLI usage exit codes
+        run: bash test/usage_exit_codes_test.sh build/debug/linuxX64/kolt.kexe
+
+      - name: Verify Kotlin 2.3 subprocess fallback
+        run: bash scripts/test-jvm-daemon-floor.sh build/debug/linuxX64/kolt.kexe
+
       # #336 observability: bootstrap kolt redirects daemon stdio to
       # ~/.kolt/daemon/<hash>/<ver>/*-compiler-daemon[-<fp>].log via
       # spawnDetached. When the daemon fails to bind on cold-cache CI

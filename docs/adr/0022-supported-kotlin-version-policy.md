@@ -7,12 +7,12 @@ date: 2026-04-18
 
 ## Summary
 
-- **Soft floor: Kotlin 2.3.0.** 2.3+ is first-class (daemon path); `< 2.3` routes to the subprocess fallback with a single warning per cache-miss build. Not a hard reject. (§1, §2)
-- **Native-image subprocess compiler:** linuxX64 with x86-64-v3 CPU/OS support, glibc >= 2.34, compiler >= 2.5.0, and verified plugins; ineligibility silently selects the JVM launcher, while eligible-image provisioning failure warns. (§1)
+- **Soft floor: Kotlin 2.4.0.** Effective compilers >= 2.4.0 use the daemon path; older compilers use subprocess with one warning per cache-miss compile unit. Not a hard reject. (§1, §2)
+- **Native-image subprocess compiler:** linuxX64 with x86-64-v3 CPU/OS support, glibc >= 2.34, compiler >= 2.5.0, and verified plugins; ineligibility silently selects the JVM launcher, while eligible-image provisioning failure warns and suppresses later attempts until explicit `kolt toolchain install`; complete images take precedence. (§1)
 - **Forward policy: event-driven at each language release.** On each new `x.y.0` stable, re-run `spike/bta-compat-138/`. GREEN extends the supported range; RED holds and defers to the next release. No pre-commitment to future Kotlin versions. (§3)
 - **Backward policy: event-driven at Kotlin 2.6.0 stable** (projected ~summer 2027). Apply a `(subprocess still functional × observed < 2.3 user base)` matrix to decide soft-floor continuation vs. migration to a hard floor. (§4, §5)
 - **Forward-backward coupling.** If 2.4.0 and 2.5.0 forward spikes both go RED, defer the backward evaluation one language release. Every deferral names the next concrete trigger; never open-ended. (§6)
-- **Per-version daemon spawn** supersedes ADR 0019 §1's single-version pin. Socket path becomes `~/.kolt/daemon/<projectHash>/<kotlinVersion>/daemon.sock`; BTA-API/impl JARs are fetched per Kotlin version via `BtaImplFetcher`. IC state isolation is free (ADR 0019 §5 already version-stamps the path). (§7, §9)
+- **Per-version daemon spawn** supersedes ADR 0019 §1's single-version pin. Socket path becomes `~/.kolt/daemon/<projectHash>/<kotlinVersion>/daemon.sock`; BTA-API/impl JARs are fetched per Kotlin version via `BtaImplFetcher`. Working directories share the bundled baseline segment; configuration-input tracking handles impl changes (ADR 0019 §5). (§7, §9)
 - **`KOLT_DAEMON_KOTLIN_VERSION` repositioned** from contract to "tested default baseline" — the CI-exercised primary path and the default when `config.kotlin` is omitted. The 6-pin consistency check stays (migrated to `DriftGuardsTest` in #268). (§8)
 
 ## Context and Problem Statement
@@ -52,26 +52,34 @@ Before this ADR, kolt's position on Kotlin versions was implicit: the daemon was
 
 ## Decision Outcome
 
-Chosen option: **soft floor at 2.3.0 with event-driven re-evaluation**, because it makes the contract explicit, preserves usability for `< 2.3` users, and ties policy decisions to empirical evidence at each Kotlin language release.
+Chosen option: **soft floor at 2.4.0 with event-driven re-evaluation**. Decision #623 (2026-12-04) raises the original 2.3.0 daemon floor for correctness: older impls ignore configuration-input tracking.
 
-### §1 Soft floor: Kotlin 2.3.0
+### §1 Soft floor: Kotlin 2.4.0
 
-kolt officially supports Kotlin 2.3.0 and above as a first-class target. The daemon path — warm JVM plus incremental compile — is available to every `kolt.toml` whose `[kotlin] version = "2.3.x"` resolves within this range.
+From the release shipping #623, every user's JVM compile uses the subprocess path when `config.kotlin.effectiveCompiler < 2.4.0`.
+The check precedes daemon JDK provisioning, BTA fetching and daemon startup.
+Effective compilers >= 2.4.0 remain eligible for the warm incremental daemon, including projects that pin language/API version 2.3.x separately.
+The default compiler remains 2.5.0.
 
-Below 2.3.0, kolt does not refuse to run. `config.kotlin.version < 2.3.0` routes through the subprocess fallback with a single stderr warning per affected build (§2). This is a best-effort path: kolt's CI does not exercise it, and failures are triaged at "known unsupported" priority. The subprocess backend has no BTA coupling; observable behaviour is whatever `kotlinc <version>` does with the sources kolt hands it.
-
-Hard-rejecting 2.2.x would cut off users trying kolt against existing projects before they discover whether it works; permissive silence would leave users guessing why their build behaves differently from the documented one. A single warning on the unsupported path threads the needle.
+Kotlin 2.3.x projects still build and run through subprocess, covered by a CI smoke check, but lose incremental daemon compilation.
+This is a correctness boundary, not a binary-compatibility boundary: BTA 2.3.0 accepts `TRACK_CONFIGURATION_INPUTS` but ignores it and can return stale output after an option change (§7).
+No kolt-side argument stamp is added.
+Versions below 2.3.0 retain the existing best-effort subprocess policy; the older-version backward evaluation in §4–§6 is unchanged.
 
 The native-image subprocess compiler is eligible only on linuxX64 with x86-64-v3 CPU/OS support and glibc >= 2.34 for compiler versions >= 2.5.0, with serialization, allopen, noarg, or no plugins; all other combinations retain the managed JVM launcher (#566).
-This is independent of daemon eligibility. Static host, CPU, libc, version, or plugin ineligibility is silent; only failure to provision an eligible image emits a selection warning before falling back to the JVM launcher, without failing compilation merely because the image is unavailable (Decision 2026-12-04, review round 1 of #648).
+This is independent of daemon eligibility. Static host, CPU, libc, version, or plugin ineligibility is silent; an eligible-image provisioning failure or suppression due to a remembered failure emits a selection warning before selecting the JVM launcher, without failing compilation merely because the image is unavailable (Decision 2026-12-04, review round 1 of #648).
+From the release shipping #649, any eligible-image provisioning error is remembered without expiry for every project using the same machine-local state directory and effective compiler version; ordinary selection skips provisioning and emits one warning naming the version, the earlier failure and `kolt toolchain install` to retry.
+Only a successful explicit retry from `kolt toolchain install` in a JVM project clears the record, which remains during the retry; a complete installed image always wins, and language-version changes, elapsed time, kolt upgrades, `kolt clean`, JVM launcher installs and JDK installs do not clear it (Decision 2026-12-04, #649).
+`kolt info` reads this state without provisioning and reports the same subprocess selection, including the retry command when a failure record selects the JVM launcher (Decision 2026-12-05, #649).
 
 ### §2 Warning frequency: cache-miss only
 
-The `< 2.3.0` warning is emitted exactly when the native client would otherwise have dispatched to the daemon (not `--no-daemon`, not already subprocess) **and** `BuildCache` returned `Stale`. A user on `config.kotlin.version = "2.2.20"` who runs `kolt build` twice sees the warning once; the second build is a 0.00–0.01 s cache hit with silent exit.
+The below-2.4.0 warning is emitted when daemon use is enabled and the compile unit misses BuildCache.
+Cache hits and `--no-daemon` do not emit it.
+A normal `kolt build` warns once when it compiles; `kolt test` may warn separately for main and test if both compile units miss their caches.
+A repeated unchanged build stays quiet.
 
-Warning text (subject to wording polish in implementation):
-
-> kolt officially supports Kotlin 2.3.0 and above. Using subprocess fallback for Kotlin `<version>`; this path is best-effort and may be removed in a future release. See ADR 0022 for policy.
+> warning: kolt daemon supports Kotlin >= 2.4.0; your kolt.toml requests <version> — falling back to subprocess compile. Pass --no-daemon to silence this warning.
 
 ### §3 Forward re-evaluation: event-driven at each language release
 
@@ -118,39 +126,43 @@ The single-version pin from ADR 0019 §1 (`kotlin-build-tools-api:2.3.20`) is re
 - **Socket path segmentation**: `~/.kolt/daemon/<projectHash>/<kotlinVersion>/daemon.sock`, one daemon per `(project, kotlin version)` pair.
 - **BTA-impl JAR fetching**: `BtaImplFetcher` mirrors `PluginJarFetcher` (#65) and follows the ADR 0009 `ensureKotlincBin` template. Per-version BTA-API/impl artifacts are downloaded on first use and cached under `~/.kolt/`.
 - **Daemon CLI `--bta-impl-jars <path>`**: the native client passes the resolved per-version JAR set at daemon spawn time. The daemon's classloader hierarchy (ADR 0019 §3) is unchanged in shape; only the URLs loaded into the impl loader vary.
-- **IC state isolation**: the `<kotlinVersion>` segment of `~/.kolt/daemon/ic/<kotlinVersion>/` (ADR 0019 §5) is the *bundled* baseline, shared by every daemon regardless of the impl it loaded, so it isolates nothing between impls. The two snapshot caches under it are partitioned by the loaded impl's compiler version (`classpath-snapshots/<implVersion>/`, `shrunk-snapshots/<implVersion>/`) because snapshot files are impl-format-specific (#543). Per-project working directories are not partitioned; a Kotlin version change is a full rebuild through BTA's configuration-input tracking (ADR 0019 §5), honoured from impl 2.4.0 (seen on 2.4.0, 2.4.20, 2.5.0). Impl 2.3.0 accepts the key and ignores it, so on 2.3.x a version or compiler-argument change reuses the previous output.
+- **IC state isolation**: the `<kotlinVersion>` segment of `~/.kolt/daemon/ic/<kotlinVersion>/` (ADR 0019 §5) is the *bundled* baseline, shared by every daemon regardless of the impl it loaded, so it isolates nothing between impls. The two snapshot caches under it are partitioned by the loaded impl's compiler version (`classpath-snapshots/<implVersion>/`, `shrunk-snapshots/<implVersion>/`) because snapshot files are impl-format-specific (#543). Per-project working directories are not partitioned; a Kotlin version change is a full rebuild through BTA's configuration-input tracking (ADR 0019 §5), honoured from impl 2.4.0 (seen on 2.4.0, 2.4.20, 2.5.0). Impl 2.3.0 accepts the key and ignores it, so 2.3.x is excluded from the daemon path by §1; subprocess compiles invalidate project IC state before writing outputs (ADR 0019 §5).
 - **First-build cost**: a one-time BTA-impl fetch on the order of seconds, not tens of seconds. Subsequent builds hit the cached JARs.
 
-`BtaImplFetcher` is not invoked on the `< 2.3` path — that path goes through subprocess and has no BTA coupling.
+`BtaImplFetcher` is not invoked on the `< 2.4.0` path — that path goes through subprocess and has no BTA coupling.
 
 ### §8 `KOLT_DAEMON_KOTLIN_VERSION` is a baseline, not a contract
 
-The constant now names "the tested default baseline" — the version kolt's CI exercises as the primary path and the default when a user omits `config.kotlin`. Other 2.3.x versions run via `BtaImplFetcher` (§7); they are supported, not exceptional. The constant's sole remaining purpose is CI baseline + default, not a hard floor on `kolt.toml`.
+The constant now names "the tested default baseline" — the version kolt's CI exercises as the primary path and the default when a user omits `config.kotlin`. Other supported compiler versions run via `BtaImplFetcher` (§7). The constant's sole remaining purpose is CI baseline + default, not a hard floor on `kolt.toml`.
 
-The baseline moved from 2.3.20 to 2.5.0 in #540. The adapter now compiles against BTA API 2.5.0, so the cross-version direction CI covers is downward: `BtaFloorImplCompatTest` runs it against the §1 floor impl (2.3.0).
+The baseline moved from 2.3.20 to 2.5.0 in #540. The adapter now compiles against BTA API 2.5.0, so the cross-version direction CI covers is downward: `BtaFloorImplCompatTest` runs it against the §1 floor impl (2.4.0). The cross-scope corruption regression keeps 2.3.0 as an explicit old-impl dependency, separate from the product floor.
 
 The 6-pin consistency check (covering `BundledKotlinVersion.kt`, both daemon `Main.kt` files, and the kotlinc/BTA artifact pins on both the daemon and IC subprojects) remains in place — migrated from the Gradle `verifyDaemonKotlinVersion` task to `DriftGuardsTest` in #268.
 
 ### §9 Interaction with the #136 stop-gap
 
-PR #139's subprocess fallback is preserved, not replaced. The only change is the fallback condition: from `!= BUNDLED_DAEMON_KOTLIN_VERSION` (single equality check) to "is this daemon-capable?" — positive for all 2.3.x under §7's per-version scheme, negative for `< 2.3`. No ADR 0019 §5 / §7 behaviour changes for the supported range; incremental compile, self-heal, and classpath snapshot caching work the same on 2.3.10 as on 2.3.20.
+PR #139's subprocess fallback is preserved.
+Eligibility follows the effective compiler: versions >= 2.4.0 use the per-version daemon scheme, while older versions use subprocess.
+The supported daemon range retains incremental compilation, self-healing and classpath snapshot caching unchanged.
 
 ### Consequences
 
 **Positive**
-- User contract is explicit: 2.3.0+ is first-class, `< 2.3` is best-effort with a single warning per build.
+- User contract is explicit: effective compilers >= 2.4.0 use the daemon; older compilers use subprocess with one warning per cache-miss compile unit.
 - Forward and backward policies are symmetric — both event-driven at language releases, both using the checked-in spike harness.
 - Bug 1 (silent wrong compiler) cannot recur: per-version daemon spawn means `config.kotlin.version = "2.3.10"` cannot transparently use a 2.3.20 compiler.
 - `spike/bta-compat-138/` becomes a durable forward-re-evaluation tool.
 
 **Negative**
-- Multiple daemons per developer machine: a user with projects on 2.3.10, 2.3.20, and (eventually) 2.4.0 will run three daemon processes. RSS cost is real but bounded.
+- Multiple daemons per developer machine: a user with projects on 2.4.0, 2.4.20, and 2.5.0 will run three daemon processes. RSS cost is real but bounded.
 - First-build cost per new Kotlin version: BTA-impl JAR fetch adds seconds on the first build of a new version.
 - Test matrix grows with the supported range; each additional GREEN version is another CI configuration.
 - Backward deferral can chain across multiple language releases if forward spikes stay RED. Each deferral is individually bounded (§6), but the chain has no pre-committed terminus.
-- `--no-daemon` exits this ADR's policy surface entirely; the `< 2.3` best-effort guarantee does not apply to `--no-daemon` invocations either.
+- `--no-daemon` bypasses the daemon floor policy and its warning; §1's subprocess image selection still applies.
 
 ### Confirmation
+
+#623 pins the daemon boundary with `kotlin23ShortCircuitsBeforeExternalSetup` and `versionAtFloorIsAccepted`; `scripts/test-jvm-daemon-floor.sh` exercises Kotlin 2.3.20 subprocess compilation, output execution and warning suppression in CI.
 
 Per-version daemon spawn verified in #138 implementation PR. The native `DriftGuardsTest` (#268) enforces baseline coherence in CI. Forward re-evaluation trigger: file an issue when each Kotlin `x.y.0` stable ships.
 
@@ -164,6 +176,8 @@ Per-version daemon spawn verified in #138 implementation PR. The native `DriftGu
 6. **Time-based sunset ("hard floor at 2027-07-01").** Rejected: a date-driven decision cannot account for Kotlin cadence changes, multiple RED forward spikes, or significant `< 2.3` usage at evaluation time. §4 and §6 keep the decision attached to the evidence.
 
 ## Related
+
+- #623 — raise the daemon floor to 2.4.0 for configuration-input tracking correctness
 
 - #135 — unified bug tracker (Bug 1: daemon silently uses bundled Kotlin; Bug 2: daemon IC state survives `kolt clean`, resolved in PR #137)
 - #136 — Bug 1 stop-gap, merged as PR #139 (`d1f96d0`)

@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 class DaemonPreconditionsTest {
 
   private val paths = KoltPaths(home = "/fake/home")
-  private val bundledVersion = "2.3.20"
+  private val bundledVersion = "2.5.0"
   private val absProject = "/fake/project"
   private val fakeLaunchArgs = listOf("-cp", "/fake/libexec/daemon.jar", DAEMON_MAIN_CLASS)
   private val okJar =
@@ -68,6 +68,51 @@ class DaemonPreconditionsTest {
   }
 
   @Test
+  fun kotlin23ShortCircuitsBeforeExternalSetup() {
+    for (version in listOf("2.3.0", "2.3.10", "2.3.20")) {
+      var externalCalls = 0
+      val result =
+        resolveDaemonPreconditions(
+          paths = paths,
+          kotlincVersion = version,
+          absProjectPath = absProject,
+          bundledKotlinVersion = bundledVersion,
+          ensureJavaBin = {
+            externalCalls++
+            Ok("/fake/java")
+          },
+          resolveDaemonJar = {
+            externalCalls++
+            okJar
+          },
+          listCompilerJars = {
+            externalCalls++
+            fakeJars
+          },
+          resolveBundledBtaImplJars = {
+            externalCalls++
+            okBtaImpl
+          },
+          fetchBtaImplJars = { _, _ ->
+            externalCalls++
+            Ok(fakeBtaJars)
+          },
+          isDirectory = {
+            externalCalls++
+            true
+          },
+        )
+
+      assertEquals(
+        DaemonPreconditionError.KotlinVersionBelowFloor(version, "2.4.0"),
+        result.getError(),
+        version,
+      )
+      assertEquals(0, externalCalls, version)
+    }
+  }
+
+  @Test
   fun versionBelowFloorShortCircuitsBeforeAnyProbing() {
     val result =
       resolveDaemonPreconditions(
@@ -93,10 +138,6 @@ class DaemonPreconditionsTest {
   // fallback rail handles it instead of surfacing as `bind() ENAMETOOLONG`.
   @Test
   fun socketPathAboveSunPathCapShortCircuits() {
-    // Synthesise a `$HOME` that, after the full
-    // `<home>/.kolt/daemon/<16hex>/<version>/daemon-noplugins.sock`
-    // build-up, exceeds 108 bytes. The tail for `2.3.20` is 59 bytes; so any
-    // `$HOME` of 50+ chars reliably overflows.
     val longHome = "/home/" + "x".repeat(96)
     val longPaths = KoltPaths(home = longHome)
     val result =
@@ -127,8 +168,6 @@ class DaemonPreconditionsTest {
 
   @Test
   fun socketPathInsideSunPathCapPasses() {
-    // `/home/makino` + typical 16-hex hash + `2.3.20` + `daemon-noplugins.sock`
-    // ≈ 71 bytes; well under the 108-byte cap.
     val result =
       resolveDaemonPreconditions(
         paths = paths,
@@ -144,10 +183,7 @@ class DaemonPreconditionsTest {
     assertNotNull(result.get())
   }
 
-  // Post-#148: `[plugins]` on the floor (2.3.0) is accepted through the
-  // fetcher — the daemon routes plugins via `-Xplugin=` passthrough which
-  // works across the full 2.3.x family, so there is no version carve-out
-  // for plugin-using projects inside the family.
+  // Plugin passthrough applies at the supported floor too (ADR 0019 §9).
   @Test
   fun pluginsAtFloorIsAcceptedThroughFetcher() {
     var fetchedVersion: String? = null
@@ -176,7 +212,7 @@ class DaemonPreconditionsTest {
     val result =
       resolveDaemonPreconditions(
         paths = paths,
-        kotlincVersion = KOTLIN_VERSION_FLOOR,
+        kotlincVersion = "2.4.0",
         absProjectPath = absProject,
         bundledKotlinVersion = bundledVersion,
         ensureJavaBin = { Ok("/fake/java") },
@@ -190,16 +226,16 @@ class DaemonPreconditionsTest {
       )
 
     assertNotNull(result.get())
-    assertEquals(KOTLIN_VERSION_FLOOR, fetchedVersion)
+    assertEquals("2.4.0", fetchedVersion)
   }
 
   @Test
   fun nonBundledVersionGoesThroughFetcher() {
-    val fetched = listOf("/cache/impl-2.3.10.jar", "/cache/api-2.3.10.jar")
+    val fetched = listOf("/cache/impl-2.4.20.jar", "/cache/api-2.4.20.jar")
     val result =
       resolveDaemonPreconditions(
         paths = paths,
-        kotlincVersion = "2.3.10",
+        kotlincVersion = "2.4.20",
         absProjectPath = absProject,
         bundledKotlinVersion = bundledVersion,
         ensureJavaBin = { Ok("/fake/java") },
@@ -209,7 +245,7 @@ class DaemonPreconditionsTest {
           error("must not call libexec resolver when version != bundled")
         },
         fetchBtaImplJars = { v, base ->
-          assertEquals("2.3.10", v)
+          assertEquals("2.4.20", v)
           assertEquals(paths.cacheBase, base)
           Ok(fetched)
         },
@@ -223,7 +259,7 @@ class DaemonPreconditionsTest {
   fun fetcherFailureMapsToBtaImplFetchFailed() {
     val cause =
       BtaImplFetchError.ResolveFailed(
-        "2.3.10",
+        "2.4.20",
         ResolveError.DownloadFailed(
           "org.jetbrains.kotlin:kotlin-build-tools-impl",
           RepositoryDownloadFailure.AllAttemptsFailed(
@@ -240,7 +276,7 @@ class DaemonPreconditionsTest {
     val result =
       resolveDaemonPreconditions(
         paths = paths,
-        kotlincVersion = "2.3.10",
+        kotlincVersion = "2.4.20",
         absProjectPath = absProject,
         bundledKotlinVersion = bundledVersion,
         ensureJavaBin = { Ok("/fake/java") },
@@ -253,7 +289,7 @@ class DaemonPreconditionsTest {
       )
 
     val err = assertIs<DaemonPreconditionError.BtaImplFetchFailed>(result.getError())
-    assertEquals("2.3.10", err.version)
+    assertEquals("2.4.20", err.version)
     assertEquals(cause, err.cause)
   }
 
@@ -436,11 +472,11 @@ class DaemonPreconditionsTest {
     )
     val belowFloor =
       formatDaemonPreconditionWarning(
-        DaemonPreconditionError.KotlinVersionBelowFloor(requested = "2.2.20", floor = "2.3.0")
+        DaemonPreconditionError.KotlinVersionBelowFloor(requested = "2.3.20", floor = "2.4.0")
       )
     assertTrue(
-      belowFloor.contains("2.2.20") &&
-        belowFloor.contains("2.3.0") &&
+      belowFloor.contains("2.3.20") &&
+        belowFloor.contains("2.4.0") &&
         belowFloor.contains("falling back to subprocess compile") &&
         belowFloor.contains("--no-daemon"),
       "unexpected below-floor warning: $belowFloor",
@@ -448,10 +484,10 @@ class DaemonPreconditionsTest {
     val fetchFailed =
       formatDaemonPreconditionWarning(
         DaemonPreconditionError.BtaImplFetchFailed(
-          version = "2.3.10",
+          version = "2.4.20",
           cause =
             BtaImplFetchError.ResolveFailed(
-              "2.3.10",
+              "2.4.20",
               ResolveError.DownloadFailed(
                 "org.jetbrains.kotlin:kotlin-build-tools-impl",
                 RepositoryDownloadFailure.AllAttemptsFailed(
@@ -468,18 +504,18 @@ class DaemonPreconditionsTest {
         )
       )
     assertTrue(
-      fetchFailed.contains("2.3.10") && fetchFailed.contains("falling back to subprocess compile"),
+      fetchFailed.contains("2.4.20") && fetchFailed.contains("falling back to subprocess compile"),
       "unexpected fetch-failed warning: $fetchFailed",
     )
     val resolvedEmpty =
       formatDaemonPreconditionWarning(
         DaemonPreconditionError.BtaImplFetchFailed(
-          version = "2.3.10",
-          cause = BtaImplFetchError.ResolvedEmpty("2.3.10"),
+          version = "2.4.20",
+          cause = BtaImplFetchError.ResolvedEmpty("2.4.20"),
         )
       )
     assertTrue(
-      resolvedEmpty.contains("2.3.10") &&
+      resolvedEmpty.contains("2.4.20") &&
         resolvedEmpty.contains("resolver returned no jars") &&
         resolvedEmpty.contains("falling back to subprocess compile"),
       "unexpected resolved-empty warning: $resolvedEmpty",

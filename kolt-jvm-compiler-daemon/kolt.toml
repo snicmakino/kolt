@@ -39,9 +39,15 @@ url = "https://maven-central.storage-download.googleapis.com/maven2"
 "org.jetbrains.kotlin:kotlin-stdlib" = "2.5.0"
 
 [classpaths.bta_impl_floor]
-"org.jetbrains.kotlin:kotlin-build-tools-impl" = "2.3.0"
+"org.jetbrains.kotlin:kotlin-build-tools-impl" = "2.4.0"
 
 [classpaths.fixture_floor]
+"org.jetbrains.kotlin:kotlin-stdlib" = "2.4.0"
+
+[classpaths.bta_impl_old]
+"org.jetbrains.kotlin:kotlin-build-tools-impl" = "2.3.0"
+
+[classpaths.fixture_old]
 "org.jetbrains.kotlin:kotlin-stdlib" = "2.3.0"
 
 [classpaths.serialization_plugin]
@@ -59,6 +65,8 @@ url = "https://maven-central.storage-download.googleapis.com/maven2"
 "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm" = "1.7.3"
 
 [test.sys_props]
+"kolt.ic.btaImplOldClasspath" = { classpath = "bta_impl_old" }
+"kolt.ic.fixtureOldClasspath" = { classpath = "fixture_old" }
 "kolt.ic.btaImplClasspath" = { classpath = "bta_impl" }
 "kolt.ic.fixtureClasspath" = { classpath = "fixture" }
 "kolt.ic.btaImplFloorClasspath" = { classpath = "bta_impl_floor" }

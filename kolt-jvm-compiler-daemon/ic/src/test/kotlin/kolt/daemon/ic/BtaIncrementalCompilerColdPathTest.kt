@@ -36,6 +36,104 @@ class BtaIncrementalCompilerColdPathTest {
   private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureClasspath")
 
   @Test
+  fun `request copy cleanup failure preserves successful compilation`() {
+    val root = Files.createTempDirectory("bta-cleanup-failure-")
+    try {
+      val workingDir = root.resolve("ic/main")
+      val copies = workingDir.resolve("request-snapshots")
+      val source = Files.writeString(root.resolve("Main.kt"), "fun answer() = 42")
+      val classes = Files.createDirectories(root.resolve("dependency"))
+      var failures = 0
+      val metrics =
+        object : IcMetricsSink {
+          override fun record(name: String, value: Long) {
+            if (name == "ic.success") {
+              val blocked = Files.createDirectories(copies.resolve("blocked.snapshot"))
+              Files.writeString(blocked.resolve("child"), "prevents deletion")
+            }
+            if (name == "ic.request_snapshot_cleanup_error") failures++
+          }
+        }
+      val compiler =
+        BtaIncrementalCompiler.create(btaImplJars, metrics = metrics).getOrElse {
+          fail("toolchain failed: $it")
+        }
+      compiler
+        .compile(
+          IcRequest(
+            "cleanup-failure",
+            root,
+            listOf(source),
+            fixtureClasspath + listOf(classes),
+            root.resolve("output"),
+            workingDir,
+          )
+        )
+        .getOrElse { fail("successful compile was lost: $it") }
+      assertEquals(1, failures)
+      assertTrue(Files.exists(root.resolve("output/MainKt.class")))
+    } finally {
+      root.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `directory snapshot copies are locked during compile and cleaned before and after requests`() {
+    val root = Files.createTempDirectory("bta-request-retention-")
+    try {
+      val classes = Files.createDirectories(root.resolve("dependency"))
+      val workingDir = root.resolve("ic/main")
+      val copies = Files.createDirectories(workingDir.resolve("request-snapshots"))
+      val orphan = copies.resolve("orphan.snapshot")
+      val probe = SnapshotLockProbe(root)
+      val source = Files.writeString(root.resolve("Main.kt"), "fun answer() = 42")
+      var observed = 0
+      val metrics =
+        object : IcMetricsSink {
+          override fun record(name: String, value: Long) {
+            if (name == ClasspathSnapshotCache.METRIC_WALL_MS) {
+              assertTrue(
+                !Files.exists(orphan),
+                "previous request copies must be removed before snapshotting",
+              )
+              Files.list(copies).use { files ->
+                assertEquals(1L, files.filter { it.toString().endsWith(".snapshot") }.count())
+              }
+              assertEquals("locked", probe.probe(copies.resolve("LOCK")))
+              observed++
+            }
+          }
+        }
+      val compiler =
+        BtaIncrementalCompiler.create(btaImplJars, metrics = metrics).getOrElse {
+          fail("toolchain failed: $it")
+        }
+      val request =
+        IcRequest(
+          "request-retention",
+          root,
+          listOf(source),
+          fixtureClasspath + listOf(classes),
+          root.resolve("output"),
+          workingDir,
+        )
+      repeat(2) { index ->
+        Files.writeString(orphan, "abandoned copy")
+        if (index == 1) Files.writeString(source, "fun answer(): Int = \"broken\"")
+        val result = compiler.compile(request)
+        if (index == 0) result.getOrElse { fail("compile failed: $it") }
+        else assertTrue(result.getError() is IcError.CompilationFailed)
+        Files.list(copies).use { files ->
+          assertEquals(listOf("LOCK"), files.map { it.fileName.toString() }.toList())
+        }
+      }
+      assertEquals(2, observed)
+    } finally {
+      root.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
   fun `cold compile of a single-file fixture produces a class file`() {
     val workRoot = Files.createTempDirectory("bta-cold-")
     val sourceFile =

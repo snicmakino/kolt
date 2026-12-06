@@ -7,6 +7,8 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import java.io.File
+import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.URLClassLoader
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
@@ -59,18 +61,19 @@ private constructor(
   // Wire-supplied per ADR 0019 §9; daemon hands raw values through unchanged.
   private val kotlinLanguageVersion: String?,
   private val kotlinCompilerVersion: String?,
+  private val jvmTarget: String?,
   // ADR 0019 §7 observability: adapter-level counters are recorded here.
   // Defaults to no-op so tests that only care about the Result<,> shape
   // stay terse; Main wires `StderrIcMetricsSink` in production so
   // dogfood runs leave a parsable structured-metric trail.
   private val metrics: IcMetricsSink,
   // ADR 0019 §Negative follow-up (#127): caches ClasspathEntrySnapshot
-  // files keyed by (path, mtime, size). Shared across projects under a
+  // files keyed by classpathEntryDigest. Shared across projects under a
   // version-stamped directory so kotlin-stdlib and common deps are
   // snapshotted once per daemon lifetime.
   private val classpathSnapshotCache: ClasspathSnapshotCache,
   // Global content-keyed cache for BTA's `shrunk-classpath-snapshot.bin`,
-  // shared across projectIds and scopes. Pre-compile `lookupAndPlace`
+  // shared across projectIds and scopes. Cold-state `lookupAndPlace`
   // may seed the per-scope shrunk file from an exact or longest-prefix
   // cache hit; post-compile `storeIfNew` returns the freshly produced
   // file to the cache. Cache failures are logged by the cache itself
@@ -135,6 +138,41 @@ private constructor(
       return Err(it)
     }
 
+    val directorySnapshots = IcStateLayout.requestSnapshotsDirFor(request.workingDir)
+    return SnapshotCacheLock.withScopeLock(directorySnapshots) {
+        try {
+          clearRequestSnapshots(directorySnapshots).getOrElse {
+            return@withScopeLock Err(IcError.InternalError(it))
+          }
+          executeWithSnapshots(request, directorySnapshots)
+        } finally {
+          clearRequestSnapshots(directorySnapshots).getOrElse {
+            metrics.record("ic.request_snapshot_cleanup_error")
+          }
+        }
+      }
+      .getOrElse { Err(IcError.InternalError(it)) }
+  }
+
+  private fun clearRequestSnapshots(directory: Path): Result<Unit, IOException> =
+    try {
+      Files.list(directory).use { files ->
+        files
+          .filter { it.fileName.toString() != IcStateLayout.LOCK_FILE }
+          .forEach { Files.deleteIfExists(it) }
+      }
+      Ok(Unit)
+    } catch (ioe: UncheckedIOException) {
+      Err(ioe.cause ?: IOException(ioe))
+    } catch (ioe: IOException) {
+      Err(ioe)
+    }
+
+  private fun executeWithSnapshots(
+    request: IcRequest,
+    directorySnapshots: Path,
+  ): Result<IcResponse, IcError> {
+    val projectStateDir = request.workingDir.parent
     val btaWorkingDir = request.workingDir.resolve(BTA_SUBDIR)
 
     // IC desync guard. BTA's snapshot under `btaWorkingDir` records the
@@ -188,8 +226,8 @@ private constructor(
     // with `'moduleName' is null!` at `IncrementalJvmCompilerRunnerBase.makeServices`.
     // The structured `set(...)` calls therefore come AFTER the
     // passthrough so their values survive into the final compile.
-    // Language/api-version args must ride the same applyArgumentStrings
-    // batch as plugin args — the reset-to-default behavior documented above
+    // Language/api-version, JVM-target, and multiplatform args must ride the same
+    // applyArgumentStrings batch as plugin args — the reset-to-default behavior documented above
     // would wipe whichever translator fed an earlier call.
     val translatedPluginArgs = PluginTranslator.translate(pluginJars)
     val translatedLanguageArgs =
@@ -211,30 +249,37 @@ private constructor(
     // The impl has no Kotlin home, so without these kotlinc warns that it cannot find the
     // stdlib and reflect jars there. The client already puts kotlin-stdlib on the classpath.
     val noKotlinHomeArgs = listOf("-no-stdlib", "-no-reflect")
+    val multiplatformArgs =
+      if (!request.multiPlatform) emptyList()
+      else listOf("-Xmulti-platform") + request.commonSources.map { "-Xcommon-sources=$it" }
     val freeArgs =
       translatedPluginArgs +
         translatedLanguageArgs +
         classpathArgs +
         friendPathArgs +
-        noKotlinHomeArgs
+        multiplatformArgs +
+        noKotlinHomeArgs +
+        (jvmTarget?.let { listOf("-jvm-target", it) } ?: emptyList())
     if (freeArgs.isNotEmpty()) {
       builder.compilerArguments.applyArgumentStrings(freeArgs)
     }
 
     builder.compilerArguments[JvmCompilerArguments.MODULE_NAME] = moduleNameFor(request)
     // #127: cached by ClasspathSnapshotCache; see class doc for key/error policy.
-    val dependenciesSnapshotFiles = classpathSnapshotCache.getOrComputeSnapshots(request.classpath)
+    val dependenciesSnapshotFiles =
+      classpathSnapshotCache.getOrComputeSnapshots(request.classpath, directorySnapshots)
+    val dependencySnapshotsUnavailable =
+      request.classpath.isNotEmpty() && dependenciesSnapshotFiles.isEmpty()
 
     // BTA picks this location itself: API 2.5.0 no longer takes a
     // caller-supplied path. The seed and harvest below depend on the name.
     val shrunkClasspathSnapshot = btaWorkingDir.resolve(SHRUNK_CLASSPATH_SNAPSHOT)
 
-    // Best-effort seed: place an exact-match or longest-prefix cache
-    // file at the per-scope shrunk path before BTA runs. BTA always
-    // executes — it will consume the pre-placed file if present or
-    // shrink from scratch if not. The placement outcome and any I/O
-    // failure are logged by the cache itself; nothing branches here.
-    shrunkSnapshotCache.lookupAndPlace(request.classpath, shrunkClasspathSnapshot)
+    // A warm scope must retain its own baseline: a historical shared snapshot can hide
+    // ABI changes when directory contents repeat (A -> B -> A, #644).
+    if (wasEmptyBeforeCompile) {
+      shrunkSnapshotCache.lookupAndPlace(request.classpath, shrunkClasspathSnapshot)
+    }
 
     val icConfigBuilder =
       builder.snapshotBasedIcConfigurationBuilder(
@@ -244,6 +289,8 @@ private constructor(
       )
     // Impls below 2.4.0 accept the key and ignore it (verified 2.3.0): ADR 0022 §7.
     icConfigBuilder[BaseIncrementalCompilationConfiguration.TRACK_CONFIGURATION_INPUTS] = true
+    icConfigBuilder[BaseIncrementalCompilationConfiguration.FORCE_RECOMPILATION] =
+      dependencySnapshotsUnavailable
     val icConfig = icConfigBuilder.build()
     builder[JvmCompilationOperation.INCREMENTAL_COMPILATION] = icConfig
 
@@ -287,17 +334,9 @@ private constructor(
       CompilationResult.COMPILATION_SUCCESS -> {
         metrics.record(METRIC_SUCCESS)
         metrics.record(METRIC_WALL_MS, wall)
-        // ADR 0019 §7: `ic.fallback_to_full` is a metrics-only
-        // signal (no stderr spam, unlike self-heal). We emit it
-        // whenever this compile started from an empty working
-        // dir — cold first run or post-self-heal retry — because
-        // those are exactly the cases where BTA has no prior
-        // state to diff against and does a full recompile. A
-        // finer heuristic based on BTA's internal "compiled
-        // file count" metric would be more accurate but ties
-        // the adapter to a specific BTA metric name; the
-        // empty-dir heuristic is cheap and version-stable.
-        if (wasEmptyBeforeCompile) {
+        // Record cold-state and forced full recompiles without relying on
+        // version-specific BTA compiled-file metrics (ADR 0019 §7).
+        if (wasEmptyBeforeCompile || dependencySnapshotsUnavailable) {
           metrics.record(METRIC_FALLBACK_TO_FULL)
         }
         // Return the freshly produced shrunk file to the global cache
@@ -464,6 +503,7 @@ private constructor(
       pluginJars: Map<String, List<Path>> = emptyMap(),
       kotlinLanguageVersion: String? = null,
       kotlinCompilerVersion: String? = null,
+      jvmTarget: String? = null,
       metrics: IcMetricsSink = NoopIcMetricsSink,
       // ADR 0019 §Negative follow-up (#127): shared directory for cached
       // ClasspathEntrySnapshot files. When null, a temp directory is used
@@ -504,6 +544,7 @@ private constructor(
             pluginJars = pluginJars,
             kotlinLanguageVersion = kotlinLanguageVersion,
             kotlinCompilerVersion = kotlinCompilerVersion,
+            jvmTarget = jvmTarget,
             metrics = metrics,
             classpathSnapshotCache = ClasspathSnapshotCache(toolchain, snapshotsDir, metrics),
             shrunkSnapshotCache = effectiveShrunkCache,

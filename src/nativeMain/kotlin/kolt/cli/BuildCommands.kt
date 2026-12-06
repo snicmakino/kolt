@@ -665,6 +665,8 @@ private fun doBuildInner(
           eprintError("could not list Kotlin sources under ${err.path}")
           return Err(EXIT_BUILD_ERROR)
         },
+      commonSources = jvmCommonSourceFiles,
+      multiPlatform = isPlatformSplit(config),
       outputPath = absolutise(CLASSES_DIR, cwd),
       moduleName = config.name,
       extraArgs =
@@ -1099,7 +1101,7 @@ internal fun rejectIfLibrary(
 // editor type-check feedback is what an LSP exists for.
 internal fun rejectCheckWatch(eprint: (String) -> Unit = ::eprintln): Int {
   eprint("error: --watch is not supported on `kolt check`; use an LSP for live type-check feedback")
-  return EXIT_CONFIG_ERROR
+  return EXIT_USAGE_ERROR
 }
 
 // CLI `-D<key>=<value>` is JVM-only (ADR 0032 §3). Mirrors the parse-time
@@ -1299,6 +1301,7 @@ private fun doTestInner(
       testArtifactMtime =
         if (fileExists(TEST_CLASSES_DIR)) newestMtimeAll(TEST_CLASSES_DIR) else null,
       lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
+      runnerArgs = testArgs,
     )
   val cachedState =
     readFileAsString(testStateFile).getOrElse { null }?.let { parseTestBuildState(it) }
@@ -1436,9 +1439,6 @@ private fun doTestInner(
       testArtifactMtime =
         if (fileExists(TEST_CLASSES_DIR)) newestMtimeAll(TEST_CLASSES_DIR) else null
     )
-  writeFileAsString(testStateFile, serializeTestBuildState(newState)).getOrElse {
-    eprintWarning("could not write test state file")
-  }
 
   val existingTestResourceDirs = filterExistingDirs(config.build.testResources, "test resource")
   val runArgs =
@@ -1461,16 +1461,17 @@ private fun doTestInner(
   // would deadlock nested kolt invocations from inside the test (#303).
   lock.close()
   println("running tests...")
-  executeCommand(runArgs).getOrElse { error ->
-    when (error) {
-      is ProcessError.NonZeroExit -> {
-        val elapsed = testStartMark.elapsedNow()
-        eprintln("tests failed in ${formatDuration(elapsed)}")
+  runTestsThenRecordState(testStateFile, newState) { executeCommand(runArgs) }
+    .getOrElse { error ->
+      when (error) {
+        is ProcessError.NonZeroExit -> {
+          val elapsed = testStartMark.elapsedNow()
+          eprintln("tests failed in ${formatDuration(elapsed)}")
+        }
+        else -> eprintError("failed to run tests")
       }
-      else -> eprintError("failed to run tests")
+      return Err(EXIT_TEST_ERROR)
     }
-    return Err(EXIT_TEST_ERROR)
-  }
   val elapsed = testStartMark.elapsedNow()
   println("tests passed in ${formatDuration(elapsed)}")
   return Ok(Unit)
@@ -1482,7 +1483,11 @@ internal fun jvmTestSourceDirs(
   exists: (String) -> Boolean = ::fileExists,
 ): List<String> = filterExistingDirs(effectiveTestSourceDirs(config), "test source", exists)
 
-internal fun nativeTestBuildState(testConfig: KoltConfig, testKexePath: String): TestBuildState =
+internal fun nativeTestBuildState(
+  testConfig: KoltConfig,
+  testKexePath: String,
+  runnerArgs: List<String>,
+): TestBuildState =
   TestBuildState(
     configMtime = fileMtime(KOLT_TOML) ?: 0L,
     sourcesNewestMtime = sourcesNewestMtimeForCache(testConfig),
@@ -1490,6 +1495,7 @@ internal fun nativeTestBuildState(testConfig: KoltConfig, testKexePath: String):
     testArtifactMtime = if (fileExists(testKexePath)) fileMtime(testKexePath) else null,
     defNewestMtime = newestDefMtime(testConfig),
     lockfileMtime = if (fileExists(LOCK_FILE)) fileMtime(LOCK_FILE) else null,
+    runnerArgs = runnerArgs,
   )
 
 private fun doNativeTest(
@@ -1510,7 +1516,7 @@ private fun doNativeTest(
   val testConfig = config.copy(build = config.build.copy(testSources = existingTestSources))
   val testKexePath = outputNativeTestKexePath(testConfig, profile)
 
-  val currentState = nativeTestBuildState(testConfig, testKexePath)
+  val currentState = nativeTestBuildState(testConfig, testKexePath, testArgs)
   val cachedState =
     readFileAsString(testStateFile).getOrElse { null }?.let { parseTestBuildState(it) }
 
@@ -1628,28 +1634,26 @@ private fun doNativeTest(
   }
 
   val newState = currentState.copy(testArtifactMtime = fileMtime(linkCmd.outputPath))
-  writeFileAsString(testStateFile, serializeTestBuildState(newState)).getOrElse {
-    eprintWarning("could not write test state file")
-  }
 
   val runCmd = nativeTestRunCommand(testConfig, testArgs, profile)
   // Release the project lock before spawning the test child. The build
-  // / link / state-file write above ran under the lock; the test kexe
+  // / link above ran under the lock; the test kexe
   // run is a pure child spawn that does not need lock-protected state,
   // and a held lock would deadlock nested kolt invocations from inside
   // the test (#303).
   lock.close()
   println("running tests...")
-  executeCommand(runCmd.args).getOrElse { error ->
-    when (error) {
-      is ProcessError.NonZeroExit -> {
-        val elapsed = testStartMark.elapsedNow()
-        eprintln("tests failed in ${formatDuration(elapsed)}")
+  runTestsThenRecordState(testStateFile, newState) { executeCommand(runCmd.args) }
+    .getOrElse { error ->
+      when (error) {
+        is ProcessError.NonZeroExit -> {
+          val elapsed = testStartMark.elapsedNow()
+          eprintln("tests failed in ${formatDuration(elapsed)}")
+        }
+        else -> eprintError("failed to run tests")
       }
-      else -> eprintError("failed to run tests")
+      return Err(EXIT_TEST_ERROR)
     }
-    return Err(EXIT_TEST_ERROR)
-  }
   val elapsed = testStartMark.elapsedNow()
   println("tests passed in ${formatDuration(elapsed)}")
   return Ok(Unit)
@@ -1692,7 +1696,7 @@ internal fun resolveCompilerBackend(
   pluginJars: Map<String, List<String>> = emptyMap(),
   daemonDirCreator: (String) -> Result<Unit, MkdirFailed> = ::ensureDirectoryRecursive,
   daemonBackendFactory:
-    (DaemonSetup, Map<String, List<String>>, String?, String?) -> CompilerBackend =
+    (DaemonSetup, Map<String, List<String>>, String?, String?, String) -> CompilerBackend =
     ::createDaemonBackend,
   warningSink: (String) -> Unit = ::eprintln,
   preconditionResolver:
@@ -1730,7 +1734,13 @@ internal fun resolveCompilerBackend(
 
   return FallbackCompilerBackend(
     primary =
-      daemonBackendFactory(setup, pluginJars, config.kotlin.version, config.kotlin.compiler),
+      daemonBackendFactory(
+        setup,
+        pluginJars,
+        config.kotlin.version,
+        config.kotlin.compiler,
+        config.build.jvmTarget,
+      ),
     fallback = subprocessBackend,
     onFallback = ::reportFallback,
   )
@@ -1794,13 +1804,15 @@ internal fun createDaemonBackend(
   pluginJars: Map<String, List<String>>,
   kotlinLanguageVersion: String?,
   kotlinCompilerVersion: String?,
+  jvmTarget: String,
 ): CompilerBackend {
-  // Plugin jars and the user's `[kotlin]` version pair are baked into the
-  // daemon at spawn time. A fingerprint in the socket name forces a new
-  // daemon when any of those inputs change so a stale daemon does not
-  // emit obsolete `-Xplugin=` / `-language-version` args for a refreshed
+  // Plugin jars, the user's `[kotlin]` version pair, and the JVM target are baked
+  // into the daemon at spawn time. A fingerprint in the socket name forces a new
+  // daemon when any of those inputs change so a stale daemon does not emit
+  // obsolete `-Xplugin=` / `-language-version` / `-jvm-target` args for a refreshed
   // request.
-  val fp = daemonInputsFingerprint(pluginJars, kotlinLanguageVersion, kotlinCompilerVersion)
+  val fp =
+    daemonInputsFingerprint(pluginJars, kotlinLanguageVersion, kotlinCompilerVersion, jvmTarget)
   val socketPath = applyDaemonInputsFingerprintToFile(setup.socketPath, fp)
   val logPath = applyDaemonInputsFingerprintToFile(setup.logPath, fp)
   return DaemonCompilerBackend(
@@ -1813,6 +1825,7 @@ internal fun createDaemonBackend(
     pluginJars = pluginJars,
     kotlinLanguageVersion = kotlinLanguageVersion,
     kotlinCompilerVersion = kotlinCompilerVersion,
+    jvmTarget = jvmTarget,
     onSpawn = { eprintln("starting compiler daemon...") },
   )
 }
@@ -1824,13 +1837,14 @@ internal fun daemonInputsFingerprint(
   pluginJars: Map<String, List<String>>,
   kotlinLanguageVersion: String?,
   kotlinCompilerVersion: String?,
+  jvmTarget: String,
 ): String {
   val pluginsCanonical =
     pluginJars.entries
       .sortedBy { it.key }
       .joinToString(";") { (alias, cp) -> "$alias=${cp.joinToString(":")}" }
   val canonical =
-    "plugins=$pluginsCanonical|lang=${kotlinLanguageVersion ?: ""}|cc=${kotlinCompilerVersion ?: ""}"
+    "plugins=$pluginsCanonical|lang=${kotlinLanguageVersion ?: ""}|cc=${kotlinCompilerVersion ?: ""}|jvm=$jvmTarget"
   return kolt.infra.sha256Hex(canonical.encodeToByteArray()).take(JVM_DAEMON_FINGERPRINT_LENGTH)
 }
 

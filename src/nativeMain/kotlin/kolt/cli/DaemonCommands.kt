@@ -29,7 +29,7 @@ internal fun validateDaemonSubcommand(args: List<String>): Boolean =
 internal fun doDaemon(args: List<String>): Result<Unit, Int> {
   if (args.isEmpty()) {
     printDaemonUsage()
-    return Err(EXIT_CONFIG_ERROR)
+    return Err(EXIT_USAGE_ERROR)
   }
   return when (args[0]) {
     "stop" -> doDaemonStop(args.drop(1))
@@ -37,7 +37,7 @@ internal fun doDaemon(args: List<String>): Result<Unit, Int> {
     else -> {
       eprintError("unknown daemon command '${args[0]}'")
       printDaemonUsage()
-      Err(EXIT_CONFIG_ERROR)
+      Err(unknownCommandExitCode(args[0]))
     }
   }
 }

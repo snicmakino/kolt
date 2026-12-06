@@ -5,6 +5,7 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import kolt.build.daemon.KOTLIN_VERSION_FLOOR
+import kolt.build.nativedaemon.NATIVE_KOTLIN_VERSION_FLOOR
 import kolt.config.ConfigError
 import kolt.config.KOLT_VERSION
 import kolt.config.KoltConfig
@@ -23,12 +24,15 @@ import kolt.infra.homeDirectory
 import kolt.infra.hostGlibcVersion
 import kolt.infra.hostUname
 import kolt.infra.output.eprintError
+import kolt.infra.output.eprintWarning
 import kolt.infra.readFileAsString
 import kolt.infra.readSelfExe
 import kolt.resolve.compareVersions
 import kolt.tool.completeKotlincImage
 import kolt.tool.detectHostTarget
 import kolt.tool.nativeImageFallbackReason
+import kolt.tool.readKotlincImageFailure
+import kolt.tool.rememberedKotlincImageFailureReason
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -248,7 +252,7 @@ internal fun doInfo(args: List<String>): Result<Unit, Int> {
   val opts =
     parseInfoArgs(args).getOrElse { msg ->
       eprintln(msg)
-      return Err(EXIT_CONFIG_ERROR)
+      return Err(EXIT_USAGE_ERROR)
     }
   // `--verbose --format=json` is equivalent to `--format=json` — json always
   // carries the full field set.
@@ -273,10 +277,11 @@ internal fun kotlinInfoFor(
   readGlibcVersion: () -> String? = ::hostGlibcVersion,
 ): KotlinInfo {
   val version = config.kotlin.effectiveCompiler
-  val onDaemon = compareVersions(version, KOTLIN_VERSION_FLOOR) >= 0
-  val daemonMode = if (onDaemon) "daemon" else "subprocess [<$KOTLIN_VERSION_FLOOR]"
   val jvm = config.build.target == "jvm"
-  val reason =
+  val daemonBaseline = if (jvm) KOTLIN_VERSION_FLOOR else NATIVE_KOTLIN_VERSION_FLOOR
+  val onDaemon = compareVersions(version, daemonBaseline) >= 0
+  val daemonMode = if (onDaemon) "daemon" else "subprocess [<$daemonBaseline]"
+  var reason =
     nativeImageFallbackReason(
       host,
       version,
@@ -284,6 +289,18 @@ internal fun kotlinInfoFor(
       readCpuInfo,
       readGlibcVersion,
     )
+  if (
+    jvm &&
+      reason == null &&
+      paths != null &&
+      !completeKotlincImage(paths.kotlincImagePath(version), exists) &&
+      readKotlincImageFailure(version, paths, exists).getOrElse {
+        eprintWarning(it.message)
+        false
+      }
+  ) {
+    reason = rememberedKotlincImageFailureReason(version)
+  }
   val image = jvm && reason == null
   val compiler = if (image) "native image" else "JVM launcher"
   val rawPath =
@@ -300,12 +317,12 @@ internal fun kotlinInfoFor(
     mode = if (jvm) "$daemonMode; subprocess: $compiler" else daemonMode,
     path = rawPath?.let { abbreviateHomePath(it, home) },
     requestedVersion = if (verbose) config.kotlin.version else null,
-    daemonBaseline = if (verbose) KOTLIN_VERSION_FLOOR else null,
+    daemonBaseline = if (verbose) daemonBaseline else null,
     subprocessFallbackReason =
       if (!verbose) null
       else
         when {
-          !onDaemon -> "compiler $version is below daemon baseline $KOTLIN_VERSION_FLOOR"
+          !onDaemon -> "compiler $version is below daemon baseline $daemonBaseline"
           image && rawPath == null ->
             "native image will be provisioned on compilation; provisioning failure uses the JVM launcher"
           jvm -> reason

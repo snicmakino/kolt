@@ -3,19 +3,26 @@ package kolt.daemon.server
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.get
+import com.github.michaelbull.result.getOrElse
+import java.io.File
 import java.net.StandardProtocolFamily
+import java.net.URLClassLoader
 import java.net.UnixDomainSocketAddress
 import java.nio.channels.Channels
 import java.nio.channels.SocketChannel
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.util.concurrent.atomic.AtomicInteger
+import kolt.daemon.ic.BtaIncrementalCompiler
 import kolt.daemon.ic.CompileScope
 import kolt.daemon.ic.IcError
 import kolt.daemon.ic.IcRequest
 import kolt.daemon.ic.IcResponse
 import kolt.daemon.ic.IcStateLayout
 import kolt.daemon.ic.IncrementalCompiler
+import kolt.daemon.ic.ShrunkClasspathSnapshotCache
 import kolt.daemon.protocol.CompileScope as WireCompileScope
 import kolt.daemon.protocol.FrameCodec
 import kolt.daemon.protocol.Message
@@ -24,6 +31,10 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class DaemonServerTest {
 
@@ -73,6 +84,131 @@ class DaemonServerTest {
     SocketChannel.open(StandardProtocolFamily.UNIX).also {
       it.connect(UnixDomainSocketAddress.of(socketPath))
     }
+
+  @Test
+  fun `main signature change rebuilds unchanged test callers through the daemon`() {
+    assertMainChangesRebuildCallers(checkSnapshotFailures = false)
+  }
+
+  @Test
+  fun `snapshot failures force recompilation of unchanged test callers through the daemon`() {
+    assumeTrue(Files.getFileStore(icRoot).supportsFileAttributeView("posix"))
+    assertMainChangesRebuildCallers(checkSnapshotFailures = true)
+  }
+
+  private fun assertMainChangesRebuildCallers(checkSnapshotFailures: Boolean) {
+    fun classpath(property: String): List<Path> =
+      System.getProperty(property).split(File.pathSeparator).map { Path.of(it) }
+
+    val fixtureClasspath = classpath("kolt.ic.fixtureClasspath")
+    val compiler =
+      BtaIncrementalCompiler.create(
+          classpath("kolt.ic.btaImplClasspath"),
+          classpathSnapshotsDir = icRoot.resolve("snapshots"),
+          shrunkSnapshotsDir = icRoot.resolve("shrunk"),
+        )
+        .getOrElse { fail("toolchain creation failed: $it") }
+    startServer(compiler)
+    val project = Files.createDirectories(icRoot.resolve("project"))
+    val mainSource = project.resolve("Main.kt")
+    val testSource = project.resolve("Caller.kt")
+    Files.writeString(mainSource, "package fixture; object Main { fun value(): Int = 42 }")
+    Files.writeString(testSource, "package fixture; fun call(): Long = Main.value().toLong()")
+    Files.setLastModifiedTime(mainSource, FileTime.fromMillis(1_700_000_000_000))
+    val mainOutput = project.resolve("classes")
+    val testOutput = project.resolve("test-classes")
+
+    fun compile(scope: WireCompileScope, source: Path, output: Path, deps: List<Path>) {
+      connect().use { ch ->
+        FrameCodec.writeFrame(
+          Channels.newOutputStream(ch),
+          Message.Compile(
+            workingDir = project.toString(),
+            sources = listOf(source.toString()),
+            classpath = deps.map { it.toString() },
+            outputPath = output.toString(),
+            moduleName = "directory-snapshot",
+            compileScope = scope,
+          ),
+        )
+        val response =
+          FrameCodec.readFrame(Channels.newInputStream(ch)).getOrElse { fail("read failed: $it") }
+            as Message.CompileResult
+        assertEquals(0, response.exitCode, response.stderr)
+      }
+    }
+
+    fun call(): Any? =
+      URLClassLoader(
+          (listOf(testOutput, mainOutput) + fixtureClasspath)
+            .map { it.toUri().toURL() }
+            .toTypedArray(),
+          null,
+        )
+        .use { it.loadClass("fixture.CallerKt").getMethod("call").invoke(null) }
+
+    compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+    val before = Files.readAttributes(mainOutput, BasicFileAttributes::class.java)
+    val shrunkCache = ShrunkClasspathSnapshotCache(icRoot.resolve("shrunk"))
+    val firstClasspathKey = shrunkCache.classpathKey(fixtureClasspath + listOf(mainOutput))
+    compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+    assertEquals(42L, call())
+    val callerBefore = Files.readAllBytes(testOutput.resolve("fixture/CallerKt.class"))
+
+    Files.writeString(mainSource, "package fixture; object Main { fun value(): Long = 42L }")
+    Files.setLastModifiedTime(mainSource, FileTime.fromMillis(1_700_000_002_000))
+    compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+    Files.setLastModifiedTime(mainOutput, before.lastModifiedTime())
+    assertEquals(before.size(), Files.size(mainOutput))
+    compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+
+    assertTrue(
+      !callerBefore.contentEquals(Files.readAllBytes(testOutput.resolve("fixture/CallerKt.class"))),
+      "unchanged test source must be rebuilt against the new main signature",
+    )
+    assertEquals(42L, call())
+
+    Files.writeString(mainSource, "package fixture; object Main { fun value(): Int = 42 }")
+    Files.setLastModifiedTime(mainSource, FileTime.fromMillis(1_700_000_004_000))
+    compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+    Files.setLastModifiedTime(
+      mainOutput,
+      FileTime.fromMillis(before.lastModifiedTime().toMillis() + 4000),
+    )
+    assertEquals(
+      firstClasspathKey,
+      shrunkCache.classpathKey(fixtureClasspath + listOf(mainOutput)),
+      "reverted main classes must reuse the historical shared snapshot key",
+    )
+    compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+    assertEquals(42L, call())
+
+    if (checkSnapshotFailures) {
+      val unreadable = Files.createDirectories(mainOutput.resolve("unreadable-resources"))
+      val permissions = Files.getPosixFilePermissions(unreadable)
+      for ((value, timestamp) in
+        listOf("Long = 42L" to 1_700_000_006_000, "Int = 42" to 1_700_000_008_000)) {
+        Files.writeString(mainSource, "package fixture; object Main { fun value(): $value }")
+        Files.setLastModifiedTime(mainSource, FileTime.fromMillis(timestamp))
+        compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+        try {
+          Files.setPosixFilePermissions(unreadable, emptySet())
+          assumeFalse(Files.isReadable(unreadable), "requires an unprivileged user")
+          compile(
+            WireCompileScope.Test,
+            testSource,
+            testOutput,
+            fixtureClasspath + listOf(mainOutput),
+          )
+          assertEquals(42L, call())
+        } finally {
+          Files.setPosixFilePermissions(unreadable, permissions)
+        }
+      }
+      compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+      assertEquals(42L, call())
+    }
+  }
 
   @Test
   fun `responds to Ping with Pong`() {
@@ -160,6 +296,8 @@ class DaemonServerTest {
           outputPath = "build/classes",
           moduleName = "mod-a",
           extraArgs = emptyList(),
+          commonSources = listOf("A.kt"),
+          multiPlatform = true,
         ),
       )
       val response = FrameCodec.readFrame(input).get()
@@ -170,6 +308,8 @@ class DaemonServerTest {
       val observed = observedRequests.single()
       assertEquals(Path.of("/w"), observed.projectRoot)
       assertEquals(listOf(Path.of("A.kt")), observed.sources)
+      assertEquals(listOf(Path.of("A.kt")), observed.commonSources)
+      assertEquals(true, observed.multiPlatform)
       assertEquals(Path.of("build/classes"), observed.outputDir)
       // ADR 0019 §5 / B-2a carryover #5 + #6: workingDir must be
       // daemon-owned IC state under `icRoot / kotlinVersion /
@@ -222,6 +362,8 @@ class DaemonServerTest {
       val result = response as Message.CompileResult
       assertEquals(0, result.exitCode)
       val observed = observedRequests.single()
+      assertEquals(emptyList(), observed.commonSources)
+      assertEquals(false, observed.multiPlatform)
       assertEquals(
         IcStateLayout.workingDirFor(icRoot, "2.3.20", Path.of("/w"), CompileScope.Test),
         observed.workingDir,

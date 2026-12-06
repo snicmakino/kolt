@@ -23,6 +23,9 @@ sealed interface Message {
     // #376: forwarded as `-Xfriend-paths=<dir>` so the test compile
     // sees `internal` symbols from the main classes.
     val friendPaths: List<String> = emptyList(),
+    // Main-scope split inputs: empty common files do not disable mode (ADR 0035 §4/§5).
+    val commonSources: List<String> = emptyList(),
+    val multiPlatform: Boolean = false,
   ) : Message
 
   @Serializable

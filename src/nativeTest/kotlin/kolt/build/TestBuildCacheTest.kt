@@ -1,6 +1,15 @@
 package kolt.build
 
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.getOrElse
+import kolt.infra.ProcessError
+import kolt.infra.fileExists
+import kolt.infra.readFileAsString
+import kolt.infra.removeDirectoryRecursive
+import kolt.infra.testfixture.createTestTempDir
 import kolt.testConfig
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,6 +18,64 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TestBuildCacheTest {
+
+  private var tempDir: String? = null
+
+  @AfterTest
+  fun cleanup() {
+    tempDir?.let { removeDirectoryRecursive(it) }
+  }
+
+  private fun stateFileInTempDir(): String {
+    val dir = createTestTempDir("kolt-test-state-")
+    tempDir = dir
+    return "$dir/.kolt-test-state.json"
+  }
+
+  private val recordedState =
+    TestBuildState(
+      configMtime = 1000L,
+      sourcesNewestMtime = 2000L,
+      testSourcesNewestMtime = 2500L,
+      testArtifactMtime = 3000L,
+    )
+
+  @Test
+  fun stateFileIsAbsentWhileTestsRun() {
+    val stateFile = stateFileInTempDir()
+    var existedDuringRun: Boolean? = null
+    runTestsThenRecordState(stateFile, recordedState) {
+      existedDuringRun = fileExists(stateFile)
+      Ok(Unit)
+    }
+    assertEquals(false, existedDuringRun)
+  }
+
+  @Test
+  fun passingRunRecordsStateThatMakesTheNextRunUpToDate() {
+    val stateFile = stateFileInTempDir()
+    runTestsThenRecordState(stateFile, recordedState) { Ok(Unit) }
+    val cached = readFileAsString(stateFile).getOrElse { null }?.let { parseTestBuildState(it) }
+    assertTrue(isTestBuildUpToDate(current = recordedState, cached = cached))
+  }
+
+  @Test
+  fun runThatDidNotPassRecordsNoStateSoTheNextRunRunsTheTests() {
+    val notPassing =
+      listOf(
+        ProcessError.NonZeroExit(1),
+        ProcessError.NonZeroExit(130),
+        ProcessError.SignalKilled,
+        ProcessError.ForkFailed,
+      )
+    for (error in notPassing) {
+      val stateFile = stateFileInTempDir()
+      runTestsThenRecordState(stateFile, recordedState) { Err(error) }
+      val cached = readFileAsString(stateFile).getOrElse { null }?.let { parseTestBuildState(it) }
+      assertFalse(isTestBuildUpToDate(current = recordedState, cached = cached), "after $error")
+      cleanup()
+    }
+  }
 
   @Test
   fun upToDateWhenAllMtimesMatch() {
@@ -125,6 +192,13 @@ class TestBuildCacheTest {
       )
     val current = cached.copy(lockfileMtime = 2800L)
     assertFalse(isTestBuildUpToDate(current = current, cached = cached))
+  }
+
+  @Test
+  fun notUpToDateWhenRunnerArgsChanged() {
+    val filtered = recordedState.copy(runnerArgs = listOf("--ktest_filter=PassTest.*"))
+    assertFalse(isTestBuildUpToDate(current = recordedState, cached = filtered))
+    assertFalse(isTestBuildUpToDate(current = filtered, cached = recordedState))
   }
 
   // Cross-check: any input newer than the test artifact means the artifact is stale.
@@ -254,6 +328,21 @@ class TestBuildCacheTest {
     assertTrue(json.contains("test_artifact_mtime"), "Expected 'test_artifact_mtime' in: $json")
     assertTrue(json.contains("def_newest_mtime"), "Expected 'def_newest_mtime' in: $json")
     assertTrue(json.contains("lockfile_mtime"), "Expected 'lockfile_mtime' in: $json")
+  }
+
+  @Test
+  fun stateRecordedWithoutRunnerArgsIsNotReused() {
+    val withoutRunnerArgs =
+      """
+      {
+        "config_mtime": 1000,
+        "sources_newest_mtime": 2000,
+        "test_sources_newest_mtime": 2500,
+        "test_artifact_mtime": 3000
+      }
+      """
+    val cached = parseTestBuildState(withoutRunnerArgs)
+    assertFalse(isTestBuildUpToDate(current = recordedState, cached = cached))
   }
 
   @Test

@@ -21,12 +21,8 @@ internal data class DaemonSetup(
   val logPath: String,
 )
 
-// Soft floor for daemon-supported Kotlin versions per ADR 0022. The 2.3.x
-// family shares one binary-compat surface (verified by spike #138); 2.2.x
-// and earlier crash at `KotlinToolchains.loadImplementation` because their
-// V1 compat shim lives in `internal.compat.*`, outside what the daemon's
-// SharedApiClassesClassLoader exposes.
-internal const val KOTLIN_VERSION_FLOOR = "2.3.0"
+// Impls below 2.4.0 ignore configuration-input tracking (ADR 0022 §1, §7).
+internal const val KOTLIN_VERSION_FLOOR = "2.4.0"
 
 internal const val JVM_DAEMON_FINGERPRINT_LENGTH = 8
 
@@ -39,10 +35,6 @@ internal sealed interface DaemonPreconditionError {
 
   data class CompilerJarsMissing(val kotlincLibDir: String) : DaemonPreconditionError
 
-  // ADR 0022: the daemon adapter is compiled against BTA-API 2.3.x.
-  // Below the floor, no fetch can rescue us — the impl jar's V1 compat
-  // shim lives in `internal.compat.*`, which the daemon classloader
-  // hierarchy does not share.
   data class KotlinVersionBelowFloor(val requested: String, val floor: String) :
     DaemonPreconditionError
 
@@ -72,8 +64,8 @@ internal fun resolveDaemonPreconditions(
   warningSink: (String) -> Unit = {},
 ): Result<DaemonSetup, DaemonPreconditionError> {
   // Floor check first: cheaper than any disk probe and short-circuits
-  // every variant the daemon cannot serve. Equal to or above 2.3.0
-  // counts as in-family per ADR 0022 §3.
+  // every variant the daemon cannot serve. Equal to or above 2.4.0
+  // is eligible per ADR 0022 §1.
   if (compareVersions(kotlincVersion, KOTLIN_VERSION_FLOOR) < 0) {
     return Err(
       DaemonPreconditionError.KotlinVersionBelowFloor(
@@ -129,7 +121,7 @@ internal fun resolveDaemonPreconditions(
   // BTA-impl classpath under <prefix>/libexec/kolt-bta-impl/, so a first
   // build at the bundled version pays no Maven Central round trip. On a
   // miss (dev binary, or a broken install) fall through to the fetcher —
-  // same code path non-bundled versions always take. Other 2.3.x patches
+  // same code path non-bundled versions always take. Other supported versions
   // resolve through the fetcher.
   val bundledLibexecJars =
     if (kotlincVersion == bundledKotlinVersion) {

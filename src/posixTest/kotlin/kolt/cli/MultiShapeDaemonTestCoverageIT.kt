@@ -39,7 +39,7 @@ import platform.posix.opendir
 import platform.posix.readdir
 import platform.posix.stat
 
-const val FIXTURE_KOTLIN_VERSION = "2.3.20"
+const val FIXTURE_KOTLIN_VERSION = BUNDLED_DAEMON_KOTLIN_VERSION
 
 class MultiShapeDaemonTestCoverageIT {
 
@@ -457,7 +457,7 @@ private fun assertIcSegmentsPopulated(fixtureDir: String, fixtureName: String) {
       ?: fail("HOME env var not set; cannot resolve daemon IC root for fixture $fixtureName")
   val icRoot = "$home/.kolt/daemon/ic"
   val projectId = expectedProjectId(fixtureDir)
-  val versionDir = "$icRoot/$FIXTURE_KOTLIN_VERSION/$projectId"
+  val versionDir = "$icRoot/$BUNDLED_DAEMON_KOTLIN_VERSION/$projectId"
   val mainBta = "$versionDir/main/bta"
   val testBta = "$versionDir/test/bta"
 
@@ -528,7 +528,7 @@ private fun wipeProjectIcDir(fixtureDir: String) {
   val home =
     getenv("HOME")?.toKString() ?: error("HOME env var not set; cannot resolve daemon IC root")
   val projectIcDir =
-    "$home/.kolt/daemon/ic/$FIXTURE_KOTLIN_VERSION/${expectedProjectId(fixtureDir)}"
+    "$home/.kolt/daemon/ic/$BUNDLED_DAEMON_KOTLIN_VERSION/${expectedProjectId(fixtureDir)}"
   if (fileExists(projectIcDir)) {
     removeDirectoryRecursive(projectIcDir).getOrElse {
       error("could not wipe project IC dir $projectIcDir: ${it.path}")

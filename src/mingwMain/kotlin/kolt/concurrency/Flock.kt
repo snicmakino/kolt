@@ -54,3 +54,5 @@ internal actual fun flock(fd: Int, operation: Int): Int {
     return -1
   }
 }
+
+internal actual val NO_INHERIT_OPEN_FLAG: Int = platform.posix.O_NOINHERIT

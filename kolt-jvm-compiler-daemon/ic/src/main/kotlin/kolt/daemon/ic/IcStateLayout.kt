@@ -23,11 +23,9 @@ import java.security.MessageDigest
 // the next test compile (#376 root cause). Per-scope segmentation
 // matches Gradle KGP's one-task-one-workingDir model.
 //
-// The version segment is the Kotlin compiler version the daemon is
-// currently pinned to. ADR §5 requires it so that bumping the compiler
-// invalidates the cache in a single move: the daemon simply starts
-// writing under the new version segment, leaving the old one for a
-// future reaper (ADR §Negative) to clean up.
+// The version segment is the bundled baseline, shared by all loaded impls.
+// Project compiler changes reuse the working dir and rely on BTA configuration-
+// input tracking; only baseline upgrades separate it (ADR 0022 §7).
 object IcStateLayout {
 
   // On-disk names under `<icRoot>/<kotlinVersion>/<projectId>/`.
@@ -41,6 +39,13 @@ object IcStateLayout {
   const val BTA_SUBDIR: String = "bta"
   const val CLASSPATH_SNAPSHOTS_SUBDIR: String = "classpath-snapshots"
   const val SHRUNK_SNAPSHOTS_SUBDIR: String = "shrunk-snapshots"
+  const val DIRECTORY_SNAPSHOTS_SUBDIR: String = "directories"
+  const val REQUEST_SNAPSHOTS_SUBDIR: String = "request-snapshots"
+
+  fun directorySnapshotGroupFor(cacheDir: Path, group: String): Path =
+    cacheDir.resolve(DIRECTORY_SNAPSHOTS_SUBDIR).resolve(group)
+
+  fun requestSnapshotsDirFor(workingDir: Path): Path = workingDir.resolve(REQUEST_SNAPSHOTS_SUBDIR)
 
   // Single source of truth for the version-level cache subdirectories
   // (`<icRoot>/<kotlinVersion>/<name>/`). `IcReaper`'s current-version
@@ -72,6 +77,7 @@ object IcStateLayout {
   fun shrunkSnapshotsDirFor(icRoot: Path, kotlinVersion: String): Path =
     icRoot.resolve(kotlinVersion).resolve(SHRUNK_SNAPSHOTS_SUBDIR)
 
+  // Jar-only layout; directory-containing classpaths use directorySnapshotGroupFor.
   // `classpathKeyHex` is a plain hex string so this layout helper does
   // not need to know about `ShrunkClasspathSnapshotCache.ClasspathKey`.
   // Callers that hold a `ClasspathKey` value class pass `key.hex`.
