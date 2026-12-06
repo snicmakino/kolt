@@ -12,6 +12,8 @@ internal fun classpathEntryDigest(entry: Path): ByteArray {
     digest.update("${entry.toAbsolutePath()}|directory|".toByteArray(Charsets.UTF_8))
     Files.walk(entry, FileVisitOption.FOLLOW_LINKS).use { paths ->
       paths
+        // Mirrors Kotlin 2.5.0 ClasspathEntrySnapshotter.DEFAULT_CLASS_FILTER.
+        // Never omit a file BTA snapshots; extra files may cause unnecessary invalidation.
         .filter { file ->
           val relative = entry.relativize(file).joinToString("/")
           relative.endsWith(".class", ignoreCase = true) &&

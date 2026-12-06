@@ -22,6 +22,7 @@ import kolt.daemon.ic.IcRequest
 import kolt.daemon.ic.IcResponse
 import kolt.daemon.ic.IcStateLayout
 import kolt.daemon.ic.IncrementalCompiler
+import kolt.daemon.ic.ShrunkClasspathSnapshotCache
 import kolt.daemon.protocol.CompileScope as WireCompileScope
 import kolt.daemon.protocol.FrameCodec
 import kolt.daemon.protocol.Message
@@ -136,6 +137,8 @@ class DaemonServerTest {
 
     compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
     val before = Files.readAttributes(mainOutput, BasicFileAttributes::class.java)
+    val shrunkCache = ShrunkClasspathSnapshotCache(icRoot.resolve("shrunk"))
+    val firstClasspathKey = shrunkCache.classpathKey(fixtureClasspath + listOf(mainOutput))
     compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
     assertEquals(42L, call())
     val callerBefore = Files.readAllBytes(testOutput.resolve("fixture/CallerKt.class"))
@@ -159,6 +162,11 @@ class DaemonServerTest {
     Files.setLastModifiedTime(
       mainOutput,
       FileTime.fromMillis(before.lastModifiedTime().toMillis() + 4000),
+    )
+    assertEquals(
+      firstClasspathKey,
+      shrunkCache.classpathKey(fixtureClasspath + listOf(mainOutput)),
+      "reverted main classes must reuse the historical shared snapshot key",
     )
     compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
     assertEquals(42L, call())
