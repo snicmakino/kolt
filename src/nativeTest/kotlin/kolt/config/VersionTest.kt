@@ -13,6 +13,6 @@ class VersionTest {
 
   @Test
   fun koltVersionIsValidSemver() {
-    assertTrue(KOLT_VERSION.matches(Regex("""\d+\.\d+\.\d+""")))
+    assertTrue(KOLT_VERSION.matches(Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?""")))
   }
 }
