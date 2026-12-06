@@ -127,7 +127,7 @@ class ShrunkClasspathSnapshotCache(
         SnapshotCacheLock.withLock(directory) {
             Files.list(directory).use { files ->
               files
-                .filter { it.fileName.toString() != "LOCK" && it != target }
+                .filter { it.fileName.toString() != IcStateLayout.LOCK_FILE && it != target }
                 .forEach { Files.deleteIfExists(it) }
             }
             storeSnapshot(key, target, producedSnapshot)
@@ -206,6 +206,7 @@ class ShrunkClasspathSnapshotCache(
     recordStore("success", key.hex)
   }
 
+  // Directory retention and locked-copy ownership: ADR 0019 §5 (#673).
   private fun retentionDirectory(classpath: List<Path>): Path? {
     if (classpath.none { Files.isDirectory(it) }) return null
     val digest = MessageDigest.getInstance("SHA-256")
@@ -222,7 +223,7 @@ class ShrunkClasspathSnapshotCache(
       }
     }
     val group = digest.digest().joinToString("") { "%02x".format(it) }
-    return cacheDir.resolve("directories").resolve(group)
+    return IcStateLayout.directorySnapshotGroupFor(cacheDir, group)
   }
 
   private fun placeIfPresent(
@@ -239,6 +240,7 @@ class ShrunkClasspathSnapshotCache(
       } else false
     }
     if (directory == null) return Ok(place())
+    if (!Files.isDirectory(directory)) return Ok(false)
     return SnapshotCacheLock.withLock(directory, place).mapError {
       recordLookupFailure()
       CacheError.IoFailure(it)

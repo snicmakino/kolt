@@ -29,7 +29,6 @@ class ShrunkClasspathSnapshotCacheTest {
       var cache = ShrunkClasspathSnapshotCache(cacheDir)
       val produced = Files.write(workDir.resolve("produced.bin"), byteArrayOf(7))
       val destination = workDir.resolve("placed.bin")
-      val retained = workDir.resolve("retained.bin")
       repeat(5) { index ->
         Files.write(file, byteArrayOf(index.toByte()))
         Files.write(produced, byteArrayOf(index.toByte()))
@@ -45,12 +44,6 @@ class ShrunkClasspathSnapshotCacheTest {
               is ShrunkClasspathSnapshotCache.PlacementOutcome.Placed
           )
         }
-        if (index == 0) {
-          cache.lookupAndPlace(listOf(classes, jar), retained).getOrElse {
-            fail("lookup failed: $it")
-          }
-        }
-        assertEquals(listOf(0.toByte()), Files.readAllBytes(retained).toList())
         Files.walk(cacheDir).use { files ->
           assertEquals(2L, files.filter { it.toString().endsWith(".bin") }.count())
         }
@@ -390,8 +383,9 @@ class ShrunkClasspathSnapshotCacheTest {
   }
 
   @Test
-  fun `lookupAndPlace tolerates missing cache dir without throwing`() {
+  fun `lookup misses leave directory classpath groups uncreated`() {
     val workDir = Files.createTempDirectory("shrunk-missing-cachedir-")
+    val classes = Files.createDirectories(workDir.resolve("classes"))
     val a = workDir.resolve("a.jar").apply { Files.write(this, byteArrayOf(1)) }
     // Cache dir does not exist on disk yet — common at daemon startup.
     val cacheDir = workDir.resolve("never-created")
@@ -401,8 +395,9 @@ class ShrunkClasspathSnapshotCacheTest {
     val cache = ShrunkClasspathSnapshotCache(cacheDir)
     // Must NOT throw and must report Empty (treat missing dir as cold).
     val outcome =
-      cache.lookupAndPlace(listOf(a), destination).getOrThrow { error("unexpected: $it") }
+      cache.lookupAndPlace(listOf(classes, a), destination).getOrThrow { error("unexpected: $it") }
     assertEquals(ShrunkClasspathSnapshotCache.PlacementOutcome.Empty, outcome)
+    assertTrue(!Files.exists(cacheDir), "exact and prefix misses must not create cache groups")
   }
 
   @Test

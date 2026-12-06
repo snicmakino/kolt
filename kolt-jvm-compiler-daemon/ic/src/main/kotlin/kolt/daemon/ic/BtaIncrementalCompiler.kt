@@ -7,6 +7,8 @@ import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getOrElse
 import java.io.File
+import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.URLClassLoader
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
@@ -136,23 +138,35 @@ private constructor(
       return Err(it)
     }
 
-    val directorySnapshots = request.workingDir.resolve("request-snapshots")
+    val directorySnapshots = IcStateLayout.requestSnapshotsDirFor(request.workingDir)
     return SnapshotCacheLock.withScopeLock(directorySnapshots) {
         try {
-          clearRequestSnapshots(directorySnapshots)
+          clearRequestSnapshots(directorySnapshots).getOrElse {
+            return@withScopeLock Err(IcError.InternalError(it))
+          }
           executeWithSnapshots(request, directorySnapshots)
         } finally {
-          clearRequestSnapshots(directorySnapshots)
+          clearRequestSnapshots(directorySnapshots).getOrElse {
+            metrics.record("ic.request_snapshot_cleanup_error")
+          }
         }
       }
       .getOrElse { Err(IcError.InternalError(it)) }
   }
 
-  private fun clearRequestSnapshots(directory: Path) {
-    Files.list(directory).use { files ->
-      files.filter { it.fileName.toString() != "LOCK" }.forEach { Files.deleteIfExists(it) }
+  private fun clearRequestSnapshots(directory: Path): Result<Unit, IOException> =
+    try {
+      Files.list(directory).use { files ->
+        files
+          .filter { it.fileName.toString() != IcStateLayout.LOCK_FILE }
+          .forEach { Files.deleteIfExists(it) }
+      }
+      Ok(Unit)
+    } catch (ioe: UncheckedIOException) {
+      Err(ioe.cause ?: IOException(ioe))
+    } catch (ioe: IOException) {
+      Err(ioe)
     }
-  }
 
   private fun executeWithSnapshots(
     request: IcRequest,

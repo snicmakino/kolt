@@ -28,7 +28,7 @@ internal object SnapshotCacheLock {
   ): Result<T, IOException> =
     try {
       Files.createDirectories(directory)
-      val path = directory.toRealPath().resolve("LOCK")
+      val path = directory.toRealPath().resolve(IcStateLayout.LOCK_FILE)
       synchronized(locks[(path.hashCode() and Int.MAX_VALUE) % locks.size]) {
         FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
           channel.lock().use { Ok(action()) }

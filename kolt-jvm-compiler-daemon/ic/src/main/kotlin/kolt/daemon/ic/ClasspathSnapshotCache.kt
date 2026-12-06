@@ -110,17 +110,18 @@ class ClasspathSnapshotCache(
     }
   }
 
+  // Directory retention and locked-copy ownership: ADR 0019 §5 (#673).
   private fun directorySnapshot(entry: Path, key: String, destination: Path): Path? {
     val group =
       MessageDigest.getInstance("SHA-256")
         .digest(entry.toAbsolutePath().toString().toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
-    val directory = snapshotsDir.resolve("directories").resolve(group)
+    val directory = IcStateLayout.directorySnapshotGroupFor(snapshotsDir, group)
     return SnapshotCacheLock.withLock(directory) {
         val target = directory.resolve("$key.snapshot")
         Files.list(directory).use { files ->
           files
-            .filter { it.fileName.toString() != "LOCK" && it != target }
+            .filter { it.fileName.toString() != IcStateLayout.LOCK_FILE && it != target }
             .forEach { Files.deleteIfExists(it) }
         }
         if (Files.exists(target)) {
