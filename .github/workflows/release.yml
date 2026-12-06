@@ -458,6 +458,9 @@ jobs:
           export HOME="$TEST_HOME"
           echo "Using isolated HOME: $HOME"
 
+          case "$TAG" in
+            *-rc.*|*-beta.*) export KOLT_VERSION="${TAG#v}" ;;
+          esac
           curl -fsSL https://raw.githubusercontent.com/snicmakino/kolt/main/install.sh | sh
 
           VERSION="${TAG#v}"
