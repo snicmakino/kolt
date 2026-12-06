@@ -3,6 +3,8 @@ package kolt.daemon.ic
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getOrElse
+import com.github.michaelbull.result.mapError
 import java.io.IOException
 import java.io.UncheckedIOException
 import java.nio.file.Files
@@ -23,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 // shared cache file. The cost of copying a few-KB shrunk file is
 // negligible compared to BTA snapshot computation.
 //
-// Concurrency: per-key `Any` mutex acquired via
+// Jar-only concurrency: per-key `Any` mutex acquired via
 // `ConcurrentHashMap.computeIfAbsent` serializes stores against the same
 // key in-process. Cross-process safety relies on POSIX `rename(2)`
 // atomicity: each writer stages to `<key>.<pid>-<uuid>.bin.tmp` (unique
@@ -52,7 +54,7 @@ class ShrunkClasspathSnapshotCache(
     data class IoFailure(val cause: IOException) : CacheError
   }
 
-  // Per-key in-process mutex. Re-entrancy is not required; the cache
+  // Jar-only per-key in-process mutex. Re-entrancy is not required; the cache
   // never calls itself recursively.
   private val keyLocks: ConcurrentHashMap<String, Any> = ConcurrentHashMap()
 
@@ -73,9 +75,11 @@ class ShrunkClasspathSnapshotCache(
     return try {
       // Exact match first.
       val exactKey = classpathKey(classpath)
-      val exactPath = cachePathFor(exactKey)
-      if (Files.exists(exactPath)) {
-        copyToDestination(exactPath, destination)
+      if (
+        placeIfPresent(classpath, exactKey, destination).getOrElse {
+          return Err(it)
+        }
+      ) {
         recordLookup("hit", exactKey.hex)
         return Ok(PlacementOutcome.Placed(exactKey))
       }
@@ -87,9 +91,11 @@ class ShrunkClasspathSnapshotCache(
       var prefixLen = maxPrefix
       while (prefixLen >= minPrefix) {
         val prefixKey = classpathKey(classpath.subList(0, prefixLen))
-        val prefixPath = cachePathFor(prefixKey)
-        if (Files.exists(prefixPath)) {
-          copyToDestination(prefixPath, destination)
+        if (
+          placeIfPresent(classpath.subList(0, prefixLen), prefixKey, destination).getOrElse {
+            return Err(it)
+          }
+        ) {
           recordLookup("prefix_hit", prefixKey.hex, prefixLen)
           return Ok(PlacementOutcome.PlacedPrefix(prefixKey, prefixLen))
         }
@@ -112,75 +118,25 @@ class ShrunkClasspathSnapshotCache(
   fun storeIfNew(classpath: List<Path>, producedSnapshot: Path): Result<Unit, CacheError> {
     return try {
       val key = classpathKey(classpath)
-      val target = cachePathFor(key)
-
-      val producedAttrs =
-        Files.readAttributes(
-          producedSnapshot,
-          java.nio.file.attribute.BasicFileAttributes::class.java,
-        )
-      val producedSize = producedAttrs.size()
-      val producedMtime = producedAttrs.lastModifiedTime().toMillis()
-
-      // Per-key mutex serializes concurrent stores against the same
-      // cache file. The work itself (size+mtime check, atomic rename)
-      // is short — sub-millisecond — so blocking unrelated keys hashed
-      // to the same bin is acceptable.
-      val lock = keyLocks.computeIfAbsent(key.hex) { Any() }
-      synchronized(lock) {
-        if (Files.exists(target)) {
-          val existing =
-            Files.readAttributes(target, java.nio.file.attribute.BasicFileAttributes::class.java)
-          if (
-            existing.size() == producedSize &&
-              existing.lastModifiedTime().toMillis() == producedMtime
-          ) {
-            recordStore("skip", key.hex)
-            return Ok(Unit)
+      val directory = retentionDirectory(classpath)
+      val target = (directory ?: cacheDir).resolve("${key.hex}.bin")
+      if (directory == null) {
+        val lock = keyLocks.computeIfAbsent(key.hex) { Any() }
+        synchronized(lock) { storeSnapshot(key, target, producedSnapshot) }
+      } else {
+        SnapshotCacheLock.withLock(directory) {
+            Files.list(directory).use { files ->
+              files
+                .filter { it.fileName.toString() != IcStateLayout.LOCK_FILE && it != target }
+                .forEach { Files.deleteIfExists(it) }
+            }
+            storeSnapshot(key, target, producedSnapshot)
           }
-        }
-
-        Files.createDirectories(cacheDir)
-        // Unique per writer (PID + UUID) so two daemon processes racing
-        // on the same key never share the same staging file. The
-        // synchronized(lock) above only serializes within one JVM.
-        val tmp =
-          cacheDir.resolve(
-            "${key.hex}.${ProcessHandle.current().pid()}-${java.util.UUID.randomUUID()}.bin.tmp"
-          )
-        try {
-          // COPY_ATTRIBUTES carries the source mtime through `tmp` and
-          // (via atomic_move) into `target`, so a later storeIfNew call
-          // with an unchanged producedSnapshot sees `existing.mtime ==
-          // producedSnapshot.mtime` and short-circuits via the size+mtime
-          // skip branch above. Without it, target inherits wall-clock
-          // mtime and the skip never fires (the per-jar cache works
-          // because its key already includes mtime).
-          Files.copy(
-            producedSnapshot,
-            tmp,
-            StandardCopyOption.REPLACE_EXISTING,
-            StandardCopyOption.COPY_ATTRIBUTES,
-          )
-          Files.move(
-            tmp,
-            target,
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING,
-          )
-        } finally {
-          // Clean up tmp if the move did not consume it (e.g. on error
-          // partway through). `deleteIfExists` is safe to call even
-          // after a successful atomic move.
-          try {
-            Files.deleteIfExists(tmp)
-          } catch (_: IOException) {
-            // best-effort cleanup; nothing actionable
+          .getOrElse {
+            recordStoreFailure()
+            return Err(CacheError.IoFailure(it))
           }
-        }
       }
-
-      recordStore("success", key.hex)
       Ok(Unit)
     } catch (vme: VirtualMachineError) {
       throw vme
@@ -193,7 +149,103 @@ class ShrunkClasspathSnapshotCache(
     }
   }
 
-  private fun cachePathFor(key: ClasspathKey): Path = cacheDir.resolve("${key.hex}.bin")
+  private fun storeSnapshot(key: ClasspathKey, target: Path, producedSnapshot: Path) {
+    val producedAttrs =
+      Files.readAttributes(
+        producedSnapshot,
+        java.nio.file.attribute.BasicFileAttributes::class.java,
+      )
+    val producedSize = producedAttrs.size()
+    val producedMtime = producedAttrs.lastModifiedTime().toMillis()
+
+    if (Files.exists(target)) {
+      val existing =
+        Files.readAttributes(target, java.nio.file.attribute.BasicFileAttributes::class.java)
+      if (
+        existing.size() == producedSize && existing.lastModifiedTime().toMillis() == producedMtime
+      ) {
+        recordStore("skip", key.hex)
+        return
+      }
+    }
+
+    Files.createDirectories(target.parent)
+    // Unique per writer (PID + UUID) so two daemon processes racing
+    // on the same key never share the same staging file.
+    // In-process locking alone only serializes within one JVM.
+    val tmp =
+      target.parent.resolve(
+        "${key.hex}.${ProcessHandle.current().pid()}-${java.util.UUID.randomUUID()}.bin.tmp"
+      )
+    try {
+      // COPY_ATTRIBUTES carries the source mtime through `tmp` and
+      // (via atomic_move) into `target`, so a later storeIfNew call
+      // with an unchanged producedSnapshot sees `existing.mtime ==
+      // producedSnapshot.mtime` and short-circuits via the size+mtime
+      // skip branch above. Without it, target inherits wall-clock
+      // mtime and the skip never fires (the per-jar cache works
+      // because its key already includes mtime).
+      Files.copy(
+        producedSnapshot,
+        tmp,
+        StandardCopyOption.REPLACE_EXISTING,
+        StandardCopyOption.COPY_ATTRIBUTES,
+      )
+      Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+      // Clean up tmp if the move did not consume it (e.g. on error
+      // partway through). `deleteIfExists` is safe to call even
+      // after a successful atomic move.
+      try {
+        Files.deleteIfExists(tmp)
+      } catch (_: IOException) {
+        // best-effort cleanup; nothing actionable
+      }
+    }
+
+    recordStore("success", key.hex)
+  }
+
+  // Directory retention and locked-copy ownership: ADR 0019 §5 (#673).
+  private fun retentionDirectory(classpath: List<Path>): Path? {
+    if (classpath.none { Files.isDirectory(it) }) return null
+    val digest = MessageDigest.getInstance("SHA-256")
+    for (entry in classpath) {
+      if (Files.isDirectory(entry)) {
+        digest.update(1.toByte())
+        digest.update(
+          MessageDigest.getInstance("SHA-256")
+            .digest(entry.toAbsolutePath().toString().toByteArray(Charsets.UTF_8))
+        )
+      } else {
+        digest.update(0.toByte())
+        digest.update(classpathEntryDigest(entry))
+      }
+    }
+    val group = digest.digest().joinToString("") { "%02x".format(it) }
+    return IcStateLayout.directorySnapshotGroupFor(cacheDir, group)
+  }
+
+  private fun placeIfPresent(
+    classpath: List<Path>,
+    key: ClasspathKey,
+    destination: Path,
+  ): Result<Boolean, CacheError> {
+    val directory = retentionDirectory(classpath)
+    val source = (directory ?: cacheDir).resolve("${key.hex}.bin")
+    val place = {
+      if (Files.exists(source)) {
+        copyToDestination(source, destination)
+        true
+      } else false
+    }
+    if (directory == null) return Ok(place())
+    if (!Files.isDirectory(directory)) return Ok(false)
+    return SnapshotCacheLock.withLock(directory, place).mapError {
+      recordLookupFailure()
+      CacheError.IoFailure(it)
+    }
+  }
 
   private fun copyToDestination(source: Path, destination: Path) {
     destination.parent?.let { Files.createDirectories(it) }

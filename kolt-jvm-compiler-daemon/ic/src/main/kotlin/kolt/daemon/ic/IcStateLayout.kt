@@ -39,6 +39,13 @@ object IcStateLayout {
   const val BTA_SUBDIR: String = "bta"
   const val CLASSPATH_SNAPSHOTS_SUBDIR: String = "classpath-snapshots"
   const val SHRUNK_SNAPSHOTS_SUBDIR: String = "shrunk-snapshots"
+  const val DIRECTORY_SNAPSHOTS_SUBDIR: String = "directories"
+  const val REQUEST_SNAPSHOTS_SUBDIR: String = "request-snapshots"
+
+  fun directorySnapshotGroupFor(cacheDir: Path, group: String): Path =
+    cacheDir.resolve(DIRECTORY_SNAPSHOTS_SUBDIR).resolve(group)
+
+  fun requestSnapshotsDirFor(workingDir: Path): Path = workingDir.resolve(REQUEST_SNAPSHOTS_SUBDIR)
 
   // Single source of truth for the version-level cache subdirectories
   // (`<icRoot>/<kotlinVersion>/<name>/`). `IcReaper`'s current-version
@@ -70,6 +77,7 @@ object IcStateLayout {
   fun shrunkSnapshotsDirFor(icRoot: Path, kotlinVersion: String): Path =
     icRoot.resolve(kotlinVersion).resolve(SHRUNK_SNAPSHOTS_SUBDIR)
 
+  // Jar-only layout; directory-containing classpaths use directorySnapshotGroupFor.
   // `classpathKeyHex` is a plain hex string so this layout helper does
   // not need to know about `ShrunkClasspathSnapshotCache.ClasspathKey`.
   // Callers that hold a `ClasspathKey` value class pass `key.hex`.

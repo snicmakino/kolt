@@ -2,8 +2,11 @@
 
 package kolt.daemon.ic
 
+import com.github.michaelbull.result.getOrElse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
@@ -17,7 +20,7 @@ import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain.Companion.jv
 // so they survive per-project self-heal wipes and benefit all projects
 // that share the same dependency jars. See ADR 0019 §Negative follow-up.
 //
-// Thread safety: `ConcurrentHashMap.compute` serialises concurrent
+// Jar thread safety: `ConcurrentHashMap.compute` serialises concurrent
 // requests for the same cache key. The BTA snapshot call (~310ms for
 // kotlin-stdlib) runs inside the lock, which can block unrelated keys
 // that hash to the same bin. Acceptable because DaemonServer currently
@@ -29,7 +32,7 @@ class ClasspathSnapshotCache(
   private val metrics: IcMetricsSink = NoopIcMetricsSink,
 ) {
 
-  // In-memory index: key hash → snapshot file path. Daemon lifetime.
+  // Jar-only in-memory index: key hash → snapshot file path. Daemon lifetime.
   // On restart the in-memory map is empty but the on-disk files remain;
   // `getOrComputeSnapshots` checks `Files.exists` before declaring a hit.
   private val cache: ConcurrentHashMap<String, Path> = ConcurrentHashMap()
@@ -39,14 +42,15 @@ class ClasspathSnapshotCache(
   // partial `dependenciesSnapshotFiles` is unspecified, so a partial
   // list risks worse precision than no list at all. An empty return
   // matches the pre-#127 behaviour (`emptyList()`).
-  fun getOrComputeSnapshots(classpath: List<Path>): List<Path> {
+  // The caller owns directorySnapshotsDir until BTA finishes reading the returned paths.
+  fun getOrComputeSnapshots(classpath: List<Path>, directorySnapshotsDir: Path): List<Path> {
     Files.createDirectories(snapshotsDir)
     val start = TimeSource.Monotonic.markNow()
     val result = mutableListOf<Path>()
     for (entry in classpath) {
       val snapshot =
         try {
-          getOrCompute(entry)
+          getOrCompute(entry, directorySnapshotsDir)
         } catch (vme: VirtualMachineError) {
           throw vme
         } catch (_: Throwable) {
@@ -65,9 +69,10 @@ class ClasspathSnapshotCache(
     return result
   }
 
-  private fun getOrCompute(entry: Path): Path? {
+  private fun getOrCompute(entry: Path, directorySnapshotsDir: Path): Path? {
     if (!Files.exists(entry)) return null
     val key = classpathEntryDigest(entry).take(16).joinToString("") { "%02x".format(it) }
+    if (Files.isDirectory(entry)) return directorySnapshot(entry, key, directorySnapshotsDir)
     // Include jar basename for debuggability: `ls classpath-snapshots/`
     // shows `kotlin-stdlib-2.3.20-a3f2e9b1.snapshot` instead of a bare hash.
     val basename = entry.fileName?.toString()?.removeSuffix(".jar") ?: key
@@ -103,6 +108,44 @@ class ClasspathSnapshotCache(
       metrics.record(METRIC_MISS)
       snapshotPath
     }
+  }
+
+  // Directory retention and locked-copy ownership: ADR 0019 §5 (#673).
+  private fun directorySnapshot(entry: Path, key: String, destination: Path): Path? {
+    val group =
+      MessageDigest.getInstance("SHA-256")
+        .digest(entry.toAbsolutePath().toString().toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+    val directory = IcStateLayout.directorySnapshotGroupFor(snapshotsDir, group)
+    return SnapshotCacheLock.withLock(directory) {
+        val target = directory.resolve("$key.snapshot")
+        Files.list(directory).use { files ->
+          files
+            .filter { it.fileName.toString() != IcStateLayout.LOCK_FILE && it != target }
+            .forEach { Files.deleteIfExists(it) }
+        }
+        if (Files.exists(target)) {
+          metrics.record(METRIC_HIT)
+        } else {
+          val tmp = directory.resolve("snapshot.tmp")
+          toolchain.createBuildSession().use { session ->
+            val op = toolchain.jvm.classpathSnapshottingOperationBuilder(entry).build()
+            session.executeOperation(op).saveSnapshot(tmp)
+          }
+          Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE)
+          metrics.record(METRIC_MISS)
+        }
+        Files.createDirectories(destination)
+        Files.copy(
+          target,
+          destination.resolve("$key.snapshot"),
+          StandardCopyOption.REPLACE_EXISTING,
+        )
+      }
+      .getOrElse {
+        metrics.record(METRIC_ERROR)
+        null
+      }
   }
 
   companion object {

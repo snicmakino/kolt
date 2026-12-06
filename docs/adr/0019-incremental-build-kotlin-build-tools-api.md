@@ -100,7 +100,19 @@ The fail-loud guarantee is asymmetric: `kotlinx.serialization` defaults `encodeD
 ### §5 IC state: daemon-owned, outside build/
 
 ```
-~/.kolt/daemon/ic/<kotlinVersion>/<sha256(projectRoot)>/<scope>/
+~/.kolt/daemon/ic/<kotlinVersion>/
+  <sha256(projectRoot)>/<scope>/
+    bta/
+    request-snapshots/LOCK
+    request-snapshots/<contentKey>.snapshot   (during a compile only)
+  classpath-snapshots/<implVersion>/
+    <jarName>-<contentKey>.snapshot
+    directories/<directoryPathHash>/LOCK
+    directories/<directoryPathHash>/<contentKey>.snapshot
+  shrunk-snapshots/<implVersion>/
+    <classpathKey>.bin                       (jar-only classpaths)
+    directories/<compositionHash>/LOCK
+    directories/<compositionHash>/<classpathKey>.bin
 ```
 
 Daemon-owned: the daemon is the sole writer and reader. The client invalidates a project's state in two places only: `kolt clean` (#135) and before any subprocess JVM compile (#562), which rewrites the output dir behind BTA's back; if that removal fails, the subprocess compile does not run. Outside `build/`: a `build/` deletion the daemon never observes is handled by the output-desync guard below. Version-stamped: the segment is the bundled baseline version, so a kolt upgrade that bumps it switches the directory and the old segment is left for a future reaper; a project's own Kotlin version change shares the directory and relies on configuration-input tracking (below, and ADR 0022 §7). `sha256(projectRoot)` matches ADR 0016's socket path convention — renaming a project invalidates both the daemon and IC state in the same move.
@@ -110,6 +122,10 @@ Daemon-owned: the daemon is the sole writer and reader. The client invalidates a
 Shared shrunk-classpath snapshots seed only empty scope state; warm compiles retain their previous per-scope baseline so returning to a historical directory content key cannot hide an ABI change (#644).
 
 Directory entries use a shared digest of their absolute path, sorted relative class file paths, and class file contents in both snapshot caches (#644); file bytes detect same-size rewrites even when filesystem timestamps do not advance. The file selection matches BTA's class snapshot filter: case-insensitive `.class` extension, excluding the root `module-info.class` and everything under `META-INF/`. Unrelated resources are not read, and root `META-INF` subtrees are excluded before traversal. Jar entry keys remain unchanged.
+
+For JVM daemon requests using directory classpath entries, both shared caches retain one content generation per retention group (#673). Per-entry groups use the directory's absolute path; shrunk groups use the ordered directory paths and unchanged jar identities, so different classpath orders and jar versions remain independent. Each group has a persistent lock file. Readers, writers, and eviction take the same OS file lock, with a fixed-size in-process lock array; directory generations never enter the per-entry index or the shrunk per-key mutex map. Eviction removes older generations and abandoned staging files before computing/storing the latest generation. Bounds apply after successful operations; I/O failures retain the existing cache-error/full-compile fallback. Lookup misses do not create absent retention groups. Jar-only storage and keys are unchanged.
+
+Per-entry directory snapshots are copied while locked into the requesting scope's `request-snapshots/` directory, protected by its own OS lock for the duration of the compile. Copies are removed in `finally` and before its next request (including recovery after a crash); the scope lock file persists. End-of-request cleanup is best-effort and records `ic.request_snapshot_cleanup_error` on I/O failure without replacing the compile result; start-of-request cleanup must succeed before the next compile. Another daemon can evict the shared source after the copy without affecting BTA's reader. Shrunk lookup holds the same lock through its existing copy into scope state. Neither retention nor request-copy cleanup changes the warm scope's shrunk baseline. Distinct directory paths and shrunk classpath compositions still create distinct groups; this bounds edit history, not the number of projects or dependencies. The pre-v1 flat directory-cache layout is not migrated: v0.28.x releases and the #644 integration build both wrote flat directory snapshots. With the unchanged bundled Kotlin 2.5.0 baseline, the current-version reaper leaves those files in place. Users of either build should stop their daemons and clear `~/.kolt/daemon/ic/` once when upgrading to reclaim them; no migration shim is added.
 
 **Output-desync guard.** Because IC state lives outside `build/`, it survives a `build/` deletion the daemon never observes — a `rm -rf build`, or a CI fresh checkout paired with a cached `~/.kolt`. With unchanged sources, `SourcesChanges.ToBeCalculated` then finds no delta and emits zero classes against the empty output dir, shipping an empty artifact (the v0.21.0/v0.22.0 empty JVM-daemon-jar regression). The adapter guards this: when the request's `outputDir` holds no `.class` file but `btaWorkingDir` is non-empty, the stale IC state is cleared so the compile takes the cold full-recompile path that repopulates the output. Production uses per-scope workingDirs, so this only ever fires on a genuine missing-output desync, not on the cross-scope sharing above.
 
@@ -179,7 +195,7 @@ IC is the default compile path from the first B-2 release. No opt-in flag, no `k
 - The JVM adapter parsed `kolt.toml` for plugin and language-version translation; both call sites stopped parsing once the values reached the adapter via wire flags (resolved: #159 plugins, #399 language version).
 - Classpath snapshot cost was ~310 ms per request before caching (resolved: #127 `ClasspathSnapshotCache` caches jar snapshots keyed by `(path, mtime, size)` in `<icRoot>/<kotlinVersion>/classpath-snapshots/`).
 - Directory keys read snapshot-relevant class bytes twice per warm compile (per-entry lookup and shrunk store); cold scope state can add an exact lookup and up to eight prefix reads, so hashing cost scales with class bytes (#644).
-- Content-keyed directory snapshots accumulate on disk and in memory; the current-version reaper skips both caches. On 2026-12-06, the maintainer decided that JVM daemon users on the v1.0.0-rc1 integration branch retain directory caching when compiling against mutable class directories; #644 adds no retention policy, and #673 follows it in the same milestone to bound both caches.
+- Directory snapshot history is bounded per path/classpath group (#673, §5); the current-version reaper still skips both shared caches, so distinct groups remain until the cache is cleared.
 
 ### Confirmation
 

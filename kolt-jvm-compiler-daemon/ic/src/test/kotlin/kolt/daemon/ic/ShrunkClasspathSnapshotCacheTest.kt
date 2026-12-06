@@ -19,6 +19,41 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 class ShrunkClasspathSnapshotCacheTest {
 
   @Test
+  fun `directory edits retain one shrunk snapshot per ordered classpath across restarts`() {
+    val workDir = Files.createTempDirectory("shrunk-retention-")
+    try {
+      val classes = Files.createDirectories(workDir.resolve("classes"))
+      val file = classes.resolve("Main.class")
+      val jar = Files.write(workDir.resolve("dependency.jar"), byteArrayOf(1))
+      val cacheDir = workDir.resolve("cache")
+      var cache = ShrunkClasspathSnapshotCache(cacheDir)
+      val produced = Files.write(workDir.resolve("produced.bin"), byteArrayOf(7))
+      val destination = workDir.resolve("placed.bin")
+      repeat(5) { index ->
+        Files.write(file, byteArrayOf(index.toByte()))
+        Files.write(produced, byteArrayOf(index.toByte()))
+        if (index == 3) cache = ShrunkClasspathSnapshotCache(cacheDir)
+        for (classpath in listOf(listOf(classes, jar), listOf(jar, classes))) {
+          assertEquals(
+            ShrunkClasspathSnapshotCache.PlacementOutcome.Empty,
+            cache.lookupAndPlace(classpath, destination).getOrElse { fail("lookup failed: $it") },
+          )
+          cache.storeIfNew(classpath, produced).getOrElse { fail("store failed: $it") }
+          assertTrue(
+            cache.lookupAndPlace(classpath, destination).getOrElse { fail("lookup failed: $it") }
+              is ShrunkClasspathSnapshotCache.PlacementOutcome.Placed
+          )
+        }
+        Files.walk(cacheDir).use { files ->
+          assertEquals(2L, files.filter { it.toString().endsWith(".bin") }.count())
+        }
+      }
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
   fun `unreadable nested directory returns cache errors for lookup and store`() {
     val workDir = Files.createTempDirectory("shrunk-unreadable-")
     val nested = Files.createDirectories(workDir.resolve("classes/nested"))
@@ -348,8 +383,9 @@ class ShrunkClasspathSnapshotCacheTest {
   }
 
   @Test
-  fun `lookupAndPlace tolerates missing cache dir without throwing`() {
+  fun `lookup misses leave directory classpath groups uncreated`() {
     val workDir = Files.createTempDirectory("shrunk-missing-cachedir-")
+    val classes = Files.createDirectories(workDir.resolve("classes"))
     val a = workDir.resolve("a.jar").apply { Files.write(this, byteArrayOf(1)) }
     // Cache dir does not exist on disk yet — common at daemon startup.
     val cacheDir = workDir.resolve("never-created")
@@ -359,8 +395,9 @@ class ShrunkClasspathSnapshotCacheTest {
     val cache = ShrunkClasspathSnapshotCache(cacheDir)
     // Must NOT throw and must report Empty (treat missing dir as cold).
     val outcome =
-      cache.lookupAndPlace(listOf(a), destination).getOrThrow { error("unexpected: $it") }
+      cache.lookupAndPlace(listOf(classes, a), destination).getOrThrow { error("unexpected: $it") }
     assertEquals(ShrunkClasspathSnapshotCache.PlacementOutcome.Empty, outcome)
+    assertTrue(!Files.exists(cacheDir), "exact and prefix misses must not create cache groups")
   }
 
   @Test
