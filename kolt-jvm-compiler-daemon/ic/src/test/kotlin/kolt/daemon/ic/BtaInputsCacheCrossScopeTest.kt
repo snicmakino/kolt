@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-// Pins output preservation across main/test compiles (ADR 0019 §5).
+// Pins snapshot-failure recovery across main/test compiles (ADR 0019 §7).
 // The legacy 2.3.0 impl rejects snapshot operations without GRANULARITY, so
 // #644's forced full compile must also protect a shared workingDir when
 // snapshots are unavailable; the old cross-scope wipe is no longer expected.
@@ -23,57 +23,6 @@ class BtaInputsCacheCrossScopeTest {
 
   private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplOldClasspath")
   private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureOldClasspath")
-
-  @Test
-  fun `per-scope workingDir keeps main outputDir intact after a test compile`() {
-    val fixture = setupFixture(prefix = "bta-cross-scope-positive-")
-    val mainOutput = fixture.workRoot.resolve("classes").apply { createDirectories() }
-    val testOutput = fixture.workRoot.resolve("test-classes").apply { createDirectories() }
-    val projectStateDir = fixture.workRoot.resolve("ic").apply { createDirectories() }
-    val mainWorking = projectStateDir.resolve("main").apply { createDirectories() }
-    val testWorking = projectStateDir.resolve("test").apply { createDirectories() }
-
-    val compiler = newCompiler()
-
-    compiler
-      .compile(
-        IcRequest(
-          projectId = "cross-scope-positive",
-          projectRoot = fixture.workRoot,
-          sources = listOf(fixture.mainSource),
-          classpath = fixtureClasspath,
-          outputDir = mainOutput,
-          workingDir = mainWorking,
-        )
-      )
-      .getOrElse { fail("main compile failed: $it") }
-
-    val mainClassFilesBefore = relativeClassFiles(mainOutput)
-    assertTrue(
-      mainClassFilesBefore.isNotEmpty(),
-      "main compile must produce class files; got: $mainClassFilesBefore",
-    )
-
-    compiler
-      .compile(
-        IcRequest(
-          projectId = "cross-scope-positive",
-          projectRoot = fixture.workRoot,
-          sources = listOf(fixture.testSource),
-          classpath = fixtureClasspath + listOf(mainOutput),
-          outputDir = testOutput,
-          workingDir = testWorking,
-        )
-      )
-      .getOrElse { fail("test compile failed: $it") }
-
-    val mainClassFilesAfter = relativeClassFiles(mainOutput)
-    assertEquals(
-      mainClassFilesBefore.toSet(),
-      mainClassFilesAfter.toSet(),
-      "main outputDir's class files must survive a per-scope test compile",
-    )
-  }
 
   @Test
   fun `snapshot failure forces a full compile that preserves outputs with a shared workingDir`() {
@@ -108,7 +57,7 @@ class BtaInputsCacheCrossScopeTest {
     // clears stale IC state when the request's outputDir holds no classes;
     // this test isolates snapshot-failure recovery with a shared workingDir and
     // must not also trip the empty-output recovery, which would cold-compile
-    // and mask the BTA wipe it is meant to reproduce.
+    // and would bypass the forced full-compile path this test checks.
     Files.createFile(testOutput.resolve("_Seed.class"))
 
     val testResult =

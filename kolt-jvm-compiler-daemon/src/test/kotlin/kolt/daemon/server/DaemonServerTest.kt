@@ -33,6 +33,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class DaemonServerTest {
 
@@ -85,6 +87,16 @@ class DaemonServerTest {
 
   @Test
   fun `main signature change rebuilds unchanged test callers through the daemon`() {
+    assertMainChangesRebuildCallers(checkSnapshotFailures = false)
+  }
+
+  @Test
+  fun `snapshot failures force recompilation of unchanged test callers through the daemon`() {
+    assumeTrue(Files.getFileStore(icRoot).supportsFileAttributeView("posix"))
+    assertMainChangesRebuildCallers(checkSnapshotFailures = true)
+  }
+
+  private fun assertMainChangesRebuildCallers(checkSnapshotFailures: Boolean) {
     fun classpath(property: String): List<Path> =
       System.getProperty(property).split(File.pathSeparator).map { Path.of(it) }
 
@@ -171,7 +183,7 @@ class DaemonServerTest {
     compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
     assertEquals(42L, call())
 
-    if (Files.getFileStore(mainOutput).supportsFileAttributeView("posix")) {
+    if (checkSnapshotFailures) {
       val unreadable = Files.createDirectories(mainOutput.resolve("unreadable-resources"))
       val permissions = Files.getPosixFilePermissions(unreadable)
       for ((value, timestamp) in
@@ -181,15 +193,14 @@ class DaemonServerTest {
         compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
         try {
           Files.setPosixFilePermissions(unreadable, emptySet())
-          if (!Files.isReadable(unreadable)) {
-            compile(
-              WireCompileScope.Test,
-              testSource,
-              testOutput,
-              fixtureClasspath + listOf(mainOutput),
-            )
-            assertEquals(42L, call())
-          }
+          assumeFalse(Files.isReadable(unreadable), "requires an unprivileged user")
+          compile(
+            WireCompileScope.Test,
+            testSource,
+            testOutput,
+            fixtureClasspath + listOf(mainOutput),
+          )
+          assertEquals(42L, call())
         } finally {
           Files.setPosixFilePermissions(unreadable, permissions)
         }
