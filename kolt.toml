@@ -1,5 +1,5 @@
 name = "kolt"
-version = "0.28.1"
+version = "1.0.0-rc.1"
 
 [kotlin]
 version = "2.5.0"
