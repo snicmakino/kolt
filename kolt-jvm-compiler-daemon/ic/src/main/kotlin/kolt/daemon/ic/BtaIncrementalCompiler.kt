@@ -136,6 +136,29 @@ private constructor(
       return Err(it)
     }
 
+    val directorySnapshots = request.workingDir.resolve("request-snapshots")
+    return SnapshotCacheLock.withScopeLock(directorySnapshots) {
+        try {
+          clearRequestSnapshots(directorySnapshots)
+          executeWithSnapshots(request, directorySnapshots)
+        } finally {
+          clearRequestSnapshots(directorySnapshots)
+        }
+      }
+      .getOrElse { Err(IcError.InternalError(it)) }
+  }
+
+  private fun clearRequestSnapshots(directory: Path) {
+    Files.list(directory).use { files ->
+      files.filter { it.fileName.toString() != "LOCK" }.forEach { Files.deleteIfExists(it) }
+    }
+  }
+
+  private fun executeWithSnapshots(
+    request: IcRequest,
+    directorySnapshots: Path,
+  ): Result<IcResponse, IcError> {
+    val projectStateDir = request.workingDir.parent
     val btaWorkingDir = request.workingDir.resolve(BTA_SUBDIR)
 
     // IC desync guard. BTA's snapshot under `btaWorkingDir` records the
@@ -229,7 +252,8 @@ private constructor(
 
     builder.compilerArguments[JvmCompilerArguments.MODULE_NAME] = moduleNameFor(request)
     // #127: cached by ClasspathSnapshotCache; see class doc for key/error policy.
-    val dependenciesSnapshotFiles = classpathSnapshotCache.getOrComputeSnapshots(request.classpath)
+    val dependenciesSnapshotFiles =
+      classpathSnapshotCache.getOrComputeSnapshots(request.classpath, directorySnapshots)
     val dependencySnapshotsUnavailable =
       request.classpath.isNotEmpty() && dependenciesSnapshotFiles.isEmpty()
 

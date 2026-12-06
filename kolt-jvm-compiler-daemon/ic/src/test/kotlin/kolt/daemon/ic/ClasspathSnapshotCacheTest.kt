@@ -23,6 +23,13 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class ClasspathSnapshotCacheTest {
 
+  private val snapshotsDestination = Files.createTempDirectory("cp-request-")
+
+  @org.junit.jupiter.api.AfterEach
+  fun cleanRequestSnapshots() {
+    snapshotsDestination.toFile().deleteRecursively()
+  }
+
   private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplClasspath")
   private val fixtureClasspath: List<Path> = systemClasspath("kolt.ic.fixtureClasspath")
 
@@ -33,6 +40,41 @@ class ClasspathSnapshotCacheTest {
   }
 
   @Test
+  fun `directory edits retain only the latest snapshot across cache restarts`() {
+    val workDir = Files.createTempDirectory("cp-retention-")
+    try {
+      val classes = Files.createDirectories(workDir.resolve("classes"))
+      val snapshots = workDir.resolve("snapshots")
+      val toolchain = loadToolchain()
+      var cache = ClasspathSnapshotCache(toolchain, snapshots)
+      val retainedCopies = mutableListOf<Pair<Path, ByteArray>>()
+      JarFile(fixtureClasspath.last().toFile()).use { jar ->
+        val entries =
+          jar.entries().asSequence().filter { it.name.endsWith(".class") }.take(5).toList()
+        assertEquals(5, entries.size)
+        for ((index, entry) in entries.withIndex()) {
+          val file = classes.resolve(entry.name)
+          Files.createDirectories(file.parent)
+          jar.getInputStream(entry).use { Files.copy(it, file) }
+          if (index == 3) cache = ClasspathSnapshotCache(toolchain, snapshots)
+          val result = cache.getOrComputeSnapshots(listOf(classes), snapshotsDestination)
+          assertEquals(1, result.size)
+          assertTrue(Files.size(result.single()) > 0)
+          retainedCopies.forEach { (path, bytes) ->
+            assertContentEquals(bytes, Files.readAllBytes(path))
+          }
+          retainedCopies += result.single() to Files.readAllBytes(result.single())
+          Files.walk(snapshots).use { files ->
+            assertEquals(1L, files.filter { it.toString().endsWith(".snapshot") }.count())
+          }
+        }
+      }
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
   fun `excluded metadata directories are pruned before traversal`() {
     val workDir = Files.createTempDirectory("cp-excluded-directory-")
     try {
@@ -40,7 +82,7 @@ class ClasspathSnapshotCacheTest {
       val classes = Files.createDirectories(workDir.resolve("classes"))
       val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
       val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
-      val before = cache.getOrComputeSnapshots(listOf(classes))
+      val before = cache.getOrComputeSnapshots(listOf(classes), snapshotsDestination)
       assertEquals(1, before.size)
       val shrunkBefore = shrunk.classpathKey(listOf(classes))
       val metadata = Files.createDirectories(classes.resolve("mEtA-InF"))
@@ -49,7 +91,7 @@ class ClasspathSnapshotCacheTest {
         Files.setPosixFilePermissions(metadata, emptySet())
         assumeFalse(Files.isReadable(metadata), "requires an unprivileged user")
 
-        assertEquals(before, cache.getOrComputeSnapshots(listOf(classes)))
+        assertEquals(before, cache.getOrComputeSnapshots(listOf(classes), snapshotsDestination))
         assertEquals(shrunkBefore, shrunk.classpathKey(listOf(classes)))
       } finally {
         Files.setPosixFilePermissions(metadata, permissions)
@@ -66,7 +108,7 @@ class ClasspathSnapshotCacheTest {
       val classes = Files.createDirectories(workDir.resolve("classes"))
       val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
       val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
-      val before = cache.getOrComputeSnapshots(listOf(classes))
+      val before = cache.getOrComputeSnapshots(listOf(classes), snapshotsDestination)
       assertEquals(1, before.size)
       val shrunkBefore = shrunk.classpathKey(listOf(classes))
       Files.writeString(classes.resolve("Module-Info.ClAsS"), "ignored module descriptor")
@@ -77,7 +119,7 @@ class ClasspathSnapshotCacheTest {
         Files.setPosixFilePermissions(resource, emptySet())
       }
 
-      assertEquals(before, cache.getOrComputeSnapshots(listOf(classes)))
+      assertEquals(before, cache.getOrComputeSnapshots(listOf(classes), snapshotsDestination))
       assertEquals(shrunkBefore, shrunk.classpathKey(listOf(classes)))
     } finally {
       workDir.toFile().deleteRecursively()
@@ -108,13 +150,16 @@ class ClasspathSnapshotCacheTest {
       val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
       val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
       Files.setLastModifiedTime(target, FileTime.fromMillis(1_700_000_000_000))
-      val before = cache.getOrComputeSnapshots(listOf(link)).single()
+      val before = cache.getOrComputeSnapshots(listOf(link), snapshotsDestination).single()
       val shrunkBefore = shrunk.classpathKey(listOf(link))
 
       Files.delete(classes.first())
       Files.setLastModifiedTime(target, FileTime.fromMillis(1_700_000_002_000))
 
-      assertNotEquals(before, cache.getOrComputeSnapshots(listOf(link)).single())
+      assertNotEquals(
+        before,
+        cache.getOrComputeSnapshots(listOf(link), snapshotsDestination).single(),
+      )
       assertNotEquals(shrunkBefore, shrunk.classpathKey(listOf(link)))
     } finally {
       workDir.toFile().deleteRecursively()
@@ -139,7 +184,7 @@ class ClasspathSnapshotCacheTest {
       val entryHex = expected.take(16).joinToString("") { "%02x".format(it) }
       assertEquals(
         "dependency-$entryHex.snapshot",
-        cache.getOrComputeSnapshots(listOf(jar)).single().fileName.toString(),
+        cache.getOrComputeSnapshots(listOf(jar), snapshotsDestination).single().fileName.toString(),
       )
       val shrunkHex = digest.digest(expected).take(16).joinToString("") { "%02x".format(it) }
       assertEquals(
@@ -161,7 +206,7 @@ class ClasspathSnapshotCacheTest {
     val cache = ClasspathSnapshotCache(toolchain, snapshotsDir, metrics)
 
     // First call: all misses
-    val first = cache.getOrComputeSnapshots(fixtureClasspath)
+    val first = cache.getOrComputeSnapshots(fixtureClasspath, snapshotsDestination)
     assertEquals(fixtureClasspath.size, first.size)
     first.forEach { assertTrue(Files.exists(it), "snapshot file must exist: $it") }
 
@@ -170,7 +215,7 @@ class ClasspathSnapshotCacheTest {
     assertEquals(fixtureClasspath.size, firstMisses, "first call should miss for every entry")
 
     // Second call: all hits
-    val second = cache.getOrComputeSnapshots(fixtureClasspath)
+    val second = cache.getOrComputeSnapshots(fixtureClasspath, snapshotsDestination)
     assertEquals(first, second, "cached result must equal first result")
 
     val secondMetrics = metrics.snapshotAndReset()
@@ -196,7 +241,7 @@ class ClasspathSnapshotCacheTest {
     val classpath = listOf(jarFile)
 
     // First call: miss
-    cache.getOrComputeSnapshots(classpath)
+    cache.getOrComputeSnapshots(classpath, snapshotsDestination)
     metrics.snapshotAndReset()
 
     // Touch mtime
@@ -207,7 +252,7 @@ class ClasspathSnapshotCacheTest {
     Files.setLastModifiedTime(jarFile, newMtime)
 
     // Second call: miss (mtime changed)
-    cache.getOrComputeSnapshots(classpath)
+    cache.getOrComputeSnapshots(classpath, snapshotsDestination)
     val secondMetrics = metrics.snapshotAndReset()
     val misses = secondMetrics.count { it.first == ClasspathSnapshotCache.METRIC_MISS }
     assertEquals(1, misses, "mtime change should cause cache miss")
@@ -225,13 +270,13 @@ class ClasspathSnapshotCacheTest {
     val cache1 = ClasspathSnapshotCache(toolchain, snapshotsDir, metrics1)
 
     // Populate cache and snapshot files
-    val first = cache1.getOrComputeSnapshots(fixtureClasspath)
+    val first = cache1.getOrComputeSnapshots(fixtureClasspath, snapshotsDestination)
 
     // Create a NEW cache instance (simulates daemon restart), same snapshotsDir
     val metrics2 = RecordingMetricsSink()
     val cache2 = ClasspathSnapshotCache(toolchain, snapshotsDir, metrics2)
 
-    val second = cache2.getOrComputeSnapshots(fixtureClasspath)
+    val second = cache2.getOrComputeSnapshots(fixtureClasspath, snapshotsDestination)
     assertEquals(first, second, "file-backed recovery must return same paths")
 
     val secondMetrics = metrics2.snapshotAndReset()
@@ -250,13 +295,13 @@ class ClasspathSnapshotCacheTest {
     val metrics = RecordingMetricsSink()
     val cache = ClasspathSnapshotCache(toolchain, snapshotsDir, metrics)
 
-    val first = cache.getOrComputeSnapshots(fixtureClasspath)
+    val first = cache.getOrComputeSnapshots(fixtureClasspath, snapshotsDestination)
     metrics.snapshotAndReset()
 
     // Delete the first snapshot file (simulates self-heal wipe)
     Files.delete(first[0])
 
-    val second = cache.getOrComputeSnapshots(fixtureClasspath)
+    val second = cache.getOrComputeSnapshots(fixtureClasspath, snapshotsDestination)
     assertTrue(Files.exists(second[0]), "snapshot must be recomputed after deletion")
 
     val postDeleteMetrics = metrics.snapshotAndReset()
@@ -275,7 +320,7 @@ class ClasspathSnapshotCacheTest {
 
     val classpath = fixtureClasspath + Path.of("/nonexistent/bogus.jar")
 
-    val result = cache.getOrComputeSnapshots(classpath)
+    val result = cache.getOrComputeSnapshots(classpath, snapshotsDestination)
     assertEquals(emptyList<Path>(), result, "any failure must fall back to empty list")
 
     val events = metrics.snapshotAndReset()
