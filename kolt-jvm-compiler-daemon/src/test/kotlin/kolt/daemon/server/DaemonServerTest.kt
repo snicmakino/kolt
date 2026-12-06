@@ -170,6 +170,33 @@ class DaemonServerTest {
     )
     compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
     assertEquals(42L, call())
+
+    if (Files.getFileStore(mainOutput).supportsFileAttributeView("posix")) {
+      val unreadable = Files.createDirectories(mainOutput.resolve("unreadable-resources"))
+      val permissions = Files.getPosixFilePermissions(unreadable)
+      for ((value, timestamp) in
+        listOf("Long = 42L" to 1_700_000_006_000, "Int = 42" to 1_700_000_008_000)) {
+        Files.writeString(mainSource, "package fixture; object Main { fun value(): $value }")
+        Files.setLastModifiedTime(mainSource, FileTime.fromMillis(timestamp))
+        compile(WireCompileScope.Main, mainSource, mainOutput, fixtureClasspath)
+        try {
+          Files.setPosixFilePermissions(unreadable, emptySet())
+          if (!Files.isReadable(unreadable)) {
+            compile(
+              WireCompileScope.Test,
+              testSource,
+              testOutput,
+              fixtureClasspath + listOf(mainOutput),
+            )
+            assertEquals(42L, call())
+          }
+        } finally {
+          Files.setPosixFilePermissions(unreadable, permissions)
+        }
+      }
+      compile(WireCompileScope.Test, testSource, testOutput, fixtureClasspath + listOf(mainOutput))
+      assertEquals(42L, call())
+    }
   }
 
   @Test

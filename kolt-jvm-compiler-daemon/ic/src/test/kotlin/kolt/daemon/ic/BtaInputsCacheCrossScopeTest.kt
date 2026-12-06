@@ -15,19 +15,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-// Pins the ADR 0019 §5 scope-segment contract: a main compile followed by a
-// test compile against the same project must not wipe the main outputDir's
-// class files when the two compiles use scope-segregated workingDirs. The
-// negative variant proves the symptom reproduces under a shared workingDir,
-// which is what would happen if a future regression collapsed the segment.
-//
-// Surfaces faster than the kolt-jvm-compiler-daemon self-host smoke (#376),
-// which spins up a real daemon process and a JUnit run; here BTA is driven
-// in-process against a tiny fixture.
-//
-// Runs on the old 2.3.0 impl independently of the supported floor: from impl
-// 2.4.0 TRACK_CONFIGURATION_INPUTS turns a shared workingDir into a full
-// rebuild of the test scope instead of the wipe.
+// Pins output preservation across main/test compiles (ADR 0019 §5).
+// The legacy 2.3.0 impl rejects snapshot operations without GRANULARITY, so
+// #644's forced full compile must also protect a shared workingDir when
+// snapshots are unavailable; the old cross-scope wipe is no longer expected.
 class BtaInputsCacheCrossScopeTest {
 
   private val btaImplJars: List<Path> = systemClasspath("kolt.ic.btaImplOldClasspath")
@@ -85,7 +76,7 @@ class BtaInputsCacheCrossScopeTest {
   }
 
   @Test
-  fun `shared workingDir reproduces the inputsCache cross-scope wipe`() {
+  fun `snapshot failure forces a full compile that preserves outputs with a shared workingDir`() {
     val fixture = setupFixture(prefix = "bta-cross-scope-negative-")
     val mainOutput = fixture.workRoot.resolve("classes").apply { createDirectories() }
     val testOutput = fixture.workRoot.resolve("test-classes").apply { createDirectories() }
@@ -115,16 +106,11 @@ class BtaInputsCacheCrossScopeTest {
     // Seed testOutput with a placeholder .class so the IC-desync guard
     // (BtaIncrementalCompiler.executeCompile) stays a no-op here. The guard
     // clears stale IC state when the request's outputDir holds no classes;
-    // this test isolates the cross-scope variable (shared workingDir) and
+    // this test isolates snapshot-failure recovery with a shared workingDir and
     // must not also trip the empty-output recovery, which would cold-compile
     // and mask the BTA wipe it is meant to reproduce.
     Files.createFile(testOutput.resolve("_Seed.class"))
 
-    // Compile result may be Ok or CompilationFailed: BTA's
-    // removeOutputForSourceFiles can wipe Main.class before kotlinc runs,
-    // making the test compile itself fail with `Unresolved reference 'Main'`.
-    // Either outcome counts as the wipe symptom; the load-bearing assertion
-    // below is on mainOutput state after the second compile.
     val testResult =
       compiler.compile(
         IcRequest(
@@ -138,10 +124,11 @@ class BtaInputsCacheCrossScopeTest {
       )
 
     val mainClassFilesAfter = relativeClassFiles(mainOutput)
-    assertTrue(
-      mainClassFilesAfter.size < mainClassFilesBefore.size,
-      "shared workingDir must wipe at least one main class file; " +
-        "testResult=$testResult before=$mainClassFilesBefore after=$mainClassFilesAfter",
+    assertTrue(testResult.isOk, "test compile must recover from missing snapshots: $testResult")
+    assertEquals(
+      mainClassFilesBefore.toSet(),
+      mainClassFilesAfter.toSet(),
+      "forced full compilation must preserve the main output after snapshot failure",
     )
   }
 

@@ -10,8 +10,10 @@ internal fun classpathEntryDigest(entry: Path): ByteArray {
   val digest = MessageDigest.getInstance("SHA-256")
   if (Files.isDirectory(entry)) {
     digest.update("${entry.toAbsolutePath()}|directory|".toByteArray(Charsets.UTF_8))
-    Files.walk(entry, FileVisitOption.FOLLOW_LINKS).use { paths ->
+    Files.list(entry).use { paths ->
       paths
+        .filter { !it.fileName.toString().equals("META-INF", ignoreCase = true) }
+        .flatMap { Files.walk(it, FileVisitOption.FOLLOW_LINKS) }
         // Mirrors Kotlin 2.5.0 ClasspathEntrySnapshotter.DEFAULT_CLASS_FILTER.
         // Never omit a file BTA snapshots; extra files may cause unnecessary invalidation.
         .filter { file ->

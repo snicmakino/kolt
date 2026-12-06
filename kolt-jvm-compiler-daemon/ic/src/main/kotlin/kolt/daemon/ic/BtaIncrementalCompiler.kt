@@ -230,6 +230,8 @@ private constructor(
     builder.compilerArguments[JvmCompilerArguments.MODULE_NAME] = moduleNameFor(request)
     // #127: cached by ClasspathSnapshotCache; see class doc for key/error policy.
     val dependenciesSnapshotFiles = classpathSnapshotCache.getOrComputeSnapshots(request.classpath)
+    val dependencySnapshotsUnavailable =
+      request.classpath.isNotEmpty() && dependenciesSnapshotFiles.isEmpty()
 
     // BTA picks this location itself: API 2.5.0 no longer takes a
     // caller-supplied path. The seed and harvest below depend on the name.
@@ -249,6 +251,8 @@ private constructor(
       )
     // Impls below 2.4.0 accept the key and ignore it (verified 2.3.0): ADR 0022 §7.
     icConfigBuilder[BaseIncrementalCompilationConfiguration.TRACK_CONFIGURATION_INPUTS] = true
+    icConfigBuilder[BaseIncrementalCompilationConfiguration.FORCE_RECOMPILATION] =
+      dependencySnapshotsUnavailable
     val icConfig = icConfigBuilder.build()
     builder[JvmCompilationOperation.INCREMENTAL_COMPILATION] = icConfig
 
@@ -292,17 +296,9 @@ private constructor(
       CompilationResult.COMPILATION_SUCCESS -> {
         metrics.record(METRIC_SUCCESS)
         metrics.record(METRIC_WALL_MS, wall)
-        // ADR 0019 §7: `ic.fallback_to_full` is a metrics-only
-        // signal (no stderr spam, unlike self-heal). We emit it
-        // whenever this compile started from an empty working
-        // dir — cold first run or post-self-heal retry — because
-        // those are exactly the cases where BTA has no prior
-        // state to diff against and does a full recompile. A
-        // finer heuristic based on BTA's internal "compiled
-        // file count" metric would be more accurate but ties
-        // the adapter to a specific BTA metric name; the
-        // empty-dir heuristic is cheap and version-stable.
-        if (wasEmptyBeforeCompile) {
+        // Record cold-state and forced full recompiles without relying on
+        // version-specific BTA compiled-file metrics (ADR 0019 §7).
+        if (wasEmptyBeforeCompile || dependencySnapshotsUnavailable) {
           metrics.record(METRIC_FALLBACK_TO_FULL)
         }
         // Return the freshly produced shrunk file to the global cache

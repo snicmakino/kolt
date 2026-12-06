@@ -18,6 +18,7 @@ import kotlin.test.assertTrue
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
 import org.jetbrains.kotlin.buildtools.api.SharedApiClassesClassLoader
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class ClasspathSnapshotCacheTest {
@@ -29,6 +30,33 @@ class ClasspathSnapshotCacheTest {
     val urls = btaImplJars.map { it.toUri().toURL() }.toTypedArray()
     val loader = URLClassLoader(urls, SharedApiClassesClassLoader())
     return KotlinToolchains.loadImplementation(loader)
+  }
+
+  @Test
+  fun `excluded metadata directories are pruned before traversal`() {
+    val workDir = Files.createTempDirectory("cp-excluded-directory-")
+    try {
+      assumeTrue(Files.getFileStore(workDir).supportsFileAttributeView("posix"))
+      val classes = Files.createDirectories(workDir.resolve("classes"))
+      val cache = ClasspathSnapshotCache(loadToolchain(), workDir.resolve("snapshots"))
+      val shrunk = ShrunkClasspathSnapshotCache(workDir.resolve("shrunk"))
+      val before = cache.getOrComputeSnapshots(listOf(classes))
+      assertEquals(1, before.size)
+      val shrunkBefore = shrunk.classpathKey(listOf(classes))
+      val metadata = Files.createDirectories(classes.resolve("mEtA-InF"))
+      val permissions = Files.getPosixFilePermissions(metadata)
+      try {
+        Files.setPosixFilePermissions(metadata, emptySet())
+        assumeFalse(Files.isReadable(metadata), "requires an unprivileged user")
+
+        assertEquals(before, cache.getOrComputeSnapshots(listOf(classes)))
+        assertEquals(shrunkBefore, shrunk.classpathKey(listOf(classes)))
+      } finally {
+        Files.setPosixFilePermissions(metadata, permissions)
+      }
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
   }
 
   @Test
