@@ -4,7 +4,6 @@ package kolt.daemon.ic
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
@@ -12,7 +11,8 @@ import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain.Companion.jvm
 
-// Caches ClasspathEntrySnapshot files keyed by (path, mtime, size).
+// Jar keys use (path, mtime, size); directory keys digest snapshot-relevant class paths and
+// contents.
 // Snapshot files are persisted under a shared, version-stamped directory
 // so they survive per-project self-heal wipes and benefit all projects
 // that share the same dependency jars. See ADR 0019 §Negative follow-up.
@@ -67,8 +67,7 @@ class ClasspathSnapshotCache(
 
   private fun getOrCompute(entry: Path): Path? {
     if (!Files.exists(entry)) return null
-    val attrs = Files.readAttributes(entry, java.nio.file.attribute.BasicFileAttributes::class.java)
-    val key = keyFor(entry, attrs.lastModifiedTime().toMillis(), attrs.size())
+    val key = classpathEntryDigest(entry).take(16).joinToString("") { "%02x".format(it) }
     // Include jar basename for debuggability: `ls classpath-snapshots/`
     // shows `kotlin-stdlib-2.3.20-a3f2e9b1.snapshot` instead of a bare hash.
     val basename = entry.fileName?.toString()?.removeSuffix(".jar") ?: key
@@ -104,12 +103,6 @@ class ClasspathSnapshotCache(
       metrics.record(METRIC_MISS)
       snapshotPath
     }
-  }
-
-  private fun keyFor(path: Path, mtime: Long, size: Long): String {
-    val md = MessageDigest.getInstance("SHA-256")
-    md.update("${path.toAbsolutePath()}|$mtime|$size".toByteArray(Charsets.UTF_8))
-    return md.digest().take(16).joinToString("") { "%02x".format(it) }
   }
 
   companion object {

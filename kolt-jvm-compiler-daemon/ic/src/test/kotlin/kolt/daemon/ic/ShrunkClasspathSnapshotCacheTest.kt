@@ -1,6 +1,7 @@
 package kolt.daemon.ic
 
 import com.github.michaelbull.result.getError
+import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.getOrThrow
 import java.io.PrintStream
 import java.nio.file.Files
@@ -12,8 +13,71 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class ShrunkClasspathSnapshotCacheTest {
+
+  @Test
+  fun `unreadable nested directory returns cache errors for lookup and store`() {
+    val workDir = Files.createTempDirectory("shrunk-unreadable-")
+    val nested = Files.createDirectories(workDir.resolve("classes/nested"))
+    assumeTrue(Files.getFileStore(nested).supportsFileAttributeView("posix"))
+    val permissions = Files.getPosixFilePermissions(nested)
+    try {
+      val produced = Files.write(workDir.resolve("produced.bin"), byteArrayOf(7))
+      Files.setPosixFilePermissions(nested, emptySet())
+      assumeFalse(Files.isReadable(nested), "privileged users can still read the directory")
+      val cache = ShrunkClasspathSnapshotCache(workDir.resolve("cache"))
+      val classpath = listOf(nested.parent)
+      assertTrue(
+        cache.lookupAndPlace(classpath, workDir.resolve("placed.bin")).getError()
+          is ShrunkClasspathSnapshotCache.CacheError.IoFailure
+      )
+      assertTrue(
+        cache.storeIfNew(classpath, produced).getError()
+          is ShrunkClasspathSnapshotCache.CacheError.IoFailure
+      )
+    } finally {
+      Files.setPosixFilePermissions(nested, permissions)
+      workDir.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `same size nested file rewrite cannot place a stale directory snapshot`() {
+    val workDir = Files.createTempDirectory("shrunk-directory-")
+    try {
+      val classes = Files.createDirectories(workDir.resolve("classes"))
+      val nested = Files.createDirectories(classes.resolve("fixture"))
+      val file = Files.write(nested.resolve("Main.class"), byteArrayOf(1, 2, 3))
+      val timestamp = java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_000)
+      Files.setLastModifiedTime(file, timestamp)
+      val cache = ShrunkClasspathSnapshotCache(workDir.resolve("cache"))
+      val produced = Files.write(workDir.resolve("produced.bin"), byteArrayOf(7))
+      val destination = workDir.resolve("placed.bin")
+      val classpath = listOf(classes)
+      val before = cache.classpathKey(classpath)
+      cache.storeIfNew(classpath, produced).getOrElse { fail("store failed: $it") }
+      assertTrue(
+        cache.lookupAndPlace(classpath, destination).getOrElse { fail("lookup failed: $it") }
+          is ShrunkClasspathSnapshotCache.PlacementOutcome.Placed
+      )
+      Files.delete(destination)
+
+      Files.write(file, byteArrayOf(3, 2, 1))
+      Files.setLastModifiedTime(file, timestamp)
+
+      assertNotEquals(before, cache.classpathKey(classpath))
+      assertEquals(
+        ShrunkClasspathSnapshotCache.PlacementOutcome.Empty,
+        cache.lookupAndPlace(classpath, destination).getOrElse { fail("lookup failed: $it") },
+      )
+      assertTrue(!Files.exists(destination))
+    } finally {
+      workDir.toFile().deleteRecursively()
+    }
+  }
 
   @Test
   fun `classpathKey is deterministic on same inputs and differs on any change`() {
