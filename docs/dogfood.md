@@ -63,3 +63,11 @@ distinguishable from external-user reports.
 ## 2026-06
 
 - 2026-06-11 `kolt build` accepts unknown flags silently: `--frobnicate` exits 0 and runs a normal build, and a stale pre-0.24 binary ran `kolt build --target=mingwX64` as a plain linuxX64 build — cost one false "cross-compile worked" reading during the #518 spike. `--help` is swallowed the same way → #526.
+
+## 2026-12
+
+- 2026-12-10 First outside project on v1.0.0-rc.1: `ci-lap`, a linuxX64 CLI on `ktor-client-curl` 3.6.2 + `kotlinx-serialization-json` 1.13.0. `kolt build` fails at link: konanc's `-Xenable-incremental-compilation` cannot build the per-library cache for `kotlinx-coroutines-core-linuxx64` 1.11.0 (klib built by Kotlin 2.2.20 with atomicfu; `IllegalStateException: FIELD ATOMICFU_GENERATED_FIELD name:sendersAndCloseStatus$volatile` in `LlvmDeclarations.forField`). The captured link command minus `-Xenable-incremental-compilation` / `-Xic-cache-dir` links and the binary runs. `runNativeLinkWithIcFallback` only wipes the cache and retries with the same flags, so the retry fails the same way: on `--no-daemon` the JVM dies with SIGSEGV in `libllvmstubs.so` (`llvm::ValueEnumerator::EnumerateType`) and drops `hs_err_pid*.log` and a core file into the project root. `kolt test` is unaffected because the test link carries no IC flags. A ktor native client app cannot be built with stock settings → #682.
+- 2026-12-10 When the native daemon dies mid-link (the crash above), `kolt build` / `kolt run` exit 141 (SIGPIPE) right after `note: cleared native IC cache; retrying link` with no error line. The client should survive a dead daemon socket and report or fall back → watching.
+- 2026-12-10 `kolt --help`, `kolt -h`, `kolt help` and `kolt new --help` all exit 1 with `unknown flag` / `unknown command`; only bare `kolt` prints the usage. #622 covered `build` / `check` / `run` / `test` only → watching.
+- 2026-12-10 Native projects never get a `kolt.lock`: `resolveNativeDependencies` passes `existingLock = null` and writes nothing, so `ci-lap` (and kolt itself) resolve unpinned on every fresh cache. ADR 0003 still describes native `available-at` chains in the lockfile. Confirm whether this is intended → watching.
+- 2026-12-10 `kolt test` edit loop on the same project takes 16–33 s per cycle (hello-world native test: ~10 s), which is slow for TDD. Not broken down yet → watching.
