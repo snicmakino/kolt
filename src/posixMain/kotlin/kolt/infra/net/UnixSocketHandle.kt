@@ -17,6 +17,7 @@ import platform.posix.AF_UNIX
 import platform.posix.ECONNREFUSED
 import platform.posix.EINTR
 import platform.posix.ENOENT
+import platform.posix.MSG_NOSIGNAL
 import platform.posix.SHUT_WR
 import platform.posix.SOCK_STREAM
 import platform.posix.close
@@ -33,7 +34,7 @@ import un.sockaddr_un
 internal actual class UnixSocketHandle(private val fd: Int) {
   @OptIn(ExperimentalForeignApi::class)
   actual fun send(buffer: CPointer<ByteVar>, length: Int): Result<Int, SocketFailure> =
-    retryInterrupted { send(fd, buffer, length.convert(), 0).toInt() }
+    retryInterrupted { send(fd, buffer, length.convert(), MSG_NOSIGNAL).toInt() }
 
   @OptIn(ExperimentalForeignApi::class)
   actual fun receive(buffer: CPointer<ByteVar>, length: Int): Result<Int, SocketFailure> =
