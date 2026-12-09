@@ -19,6 +19,11 @@ internal const val CLASSES_DIR = "$BUILD_DIR/classes"
 internal fun nativeIcCacheDir(config: KoltConfig, profile: Profile): String =
   "${nativeTargetDir(config, profile)}/.ic-cache"
 
+// Holds the IC link args that konanc failed on (#682). While the link args
+// match, the link skips IC; new dependencies or a new Kotlin version retry it.
+internal fun nativeIcOffMarkerPath(config: KoltConfig, profile: Profile): String =
+  "${nativeTargetDir(config, profile)}/.ic-off"
+
 private fun profileDir(profile: Profile): String = "$BUILD_DIR/${profile.dirName}"
 
 // Native artifacts/IC-cache/state are partitioned per (profile, target). The
@@ -187,6 +192,7 @@ internal fun nativeLinkCommand(
   klibs: List<String> = emptyList(),
   profile: Profile = Profile.Debug,
   konanDataDir: String,
+  incremental: Boolean = true,
 ): BuildCommand {
   val outputPath = outputKexePath(config, profile)
   val outputBase = "${nativeTargetDir(config, profile)}/${config.name}"
@@ -211,8 +217,10 @@ internal fun nativeLinkCommand(
       Profile.Release -> add("-opt")
     }
     add("-Xinclude=$klibPath")
-    add("-Xenable-incremental-compilation")
-    add("-Xic-cache-dir=${nativeIcCacheDir(config, profile)}")
+    if (incremental) {
+      add("-Xenable-incremental-compilation")
+      add("-Xic-cache-dir=${nativeIcCacheDir(config, profile)}")
+    }
     add("-o")
     add(outputBase)
   }

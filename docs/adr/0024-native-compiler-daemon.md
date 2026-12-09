@@ -100,6 +100,8 @@ The daemon treats both identically — it calls `K2Native.exec()` with whatever 
 
 IC flags (`-Xenable-incremental-compilation`, `-Xic-cache-dir`) are part of the konanc args the client sends. The daemon does not interpret, manage, or cache IC state — it is a transparent execution vehicle. IC cache lives on disk at `build/.ic-cache/` (managed by konanc itself). This differs from the JVM daemon (ADR 0019), where BTA manages IC state server-side; the difference is unavoidable as no BTA exists for native.
 
+A link that fails with IC (konanc can fail or crash building a dependency's per-library cache, #682) is retried once without the IC flags after wiping the cache. When that plain link succeeds, kolt records the IC link args in `build/<profile>/<target>/.ic-off` and links without IC while they stay the same; a dependency or Kotlin change, or `kolt clean`, re-enables IC.
+
 ### §7 Fallback
 
 `FallbackCompilerBackend(NativeDaemonBackend, NativeSubprocessBackend)` — same pattern as ADR 0016 §5. On any daemon failure (connect refused, spawn failure, unexpected disconnect), the client falls back to the existing `konanc` subprocess path. `CompileError.CompilationFailed` does not trigger fallback.
