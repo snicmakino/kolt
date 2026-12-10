@@ -287,7 +287,7 @@ kolt add --test io.kotest:kotest-runner-junit5:5.8.0      # test dependency
 ```
 
 - Transitive dependencies resolved automatically via POM metadata
-- `kolt.lock` records versions and SHA-256 hashes for reproducible builds
+- `kolt.lock` (schema v4) records versions and SHA-256 hashes of JVM dependencies and `[tools]` jars. Native dependencies are not pinned yet (#688): `kolt update` resolves and fetches native dependencies without pinning them
 - Global cache at `~/.kolt/cache/` (Maven-compatible layout, shared across projects)
 - `kolt update` to re-resolve and refresh hashes
 

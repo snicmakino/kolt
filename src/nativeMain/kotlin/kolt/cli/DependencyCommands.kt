@@ -236,16 +236,11 @@ private fun doUpdateInner(): Result<Unit, Int> {
     }
 
   val resolverDeps = createResolverDeps()
-  val depsCount: Int
-  val bundleEntryCount: Int
-  val mainAndBundleLockfile: Lockfile
+  val resolvedDeps: List<ResolvedDep>
+  val bundleDeps: Map<String, List<ResolvedDep>>
   if (allSeeds.isEmpty()) {
-    // Only [tools] declared: skip the [dependencies] / [classpaths] resolve to keep the user's
-    // dependencies-only update path regression-free, and start from an empty lockfile shape so
-    // the tools_bundles overlay below is the sole change.
-    depsCount = 0
-    bundleEntryCount = 0
-    mainAndBundleLockfile = buildLockfileFromResolved(config, deps = emptyList())
+    resolvedDeps = emptyList()
+    bundleDeps = emptyMap()
   } else {
     eprintln("updating dependencies...")
     val progress = newStderrProgressSink()
@@ -278,10 +273,8 @@ private fun doUpdateInner(): Result<Unit, Int> {
           eprintDiagnostic(formatResolveError(error))
           return Err(EXIT_DEPENDENCY_ERROR)
         }
-    val bundleDeps = bundleResolutions.mapValues { it.value.deps }
-    depsCount = resolveResult.deps.size
-    bundleEntryCount = bundleDeps.values.sumOf { it.size }
-    mainAndBundleLockfile = buildLockfileFromResolved(config, resolveResult.deps, bundleDeps)
+    resolvedDeps = resolveResult.deps
+    bundleDeps = bundleResolutions.mapValues { it.value.deps }
   }
 
   // Re-resolve [tools] independently of [dependencies] / [classpaths] (R4.1) using the
@@ -306,15 +299,61 @@ private fun doUpdateInner(): Result<Unit, Int> {
         }
     }
 
-  val lockfile = mainAndBundleLockfile.copy(toolsBundles = toolsBundles)
-  val lockJson = serializeLockfile(lockfile)
-  writeFileAsString(LOCK_FILE, lockJson).getOrElse { error ->
-    eprintError("could not write ${error.path}")
-    return Err(EXIT_DEPENDENCY_ERROR)
-  }
   val toolsCount = toolsBundles.values.sumOf { it.size }
-  println("updated ${depsCount + bundleEntryCount + toolsCount} dependencies")
+  when (val plan = planUpdateLockWrite(config, resolvedDeps, bundleDeps, toolsBundles)) {
+    is UpdateLockWrite.Write ->
+      writeFileAsString(LOCK_FILE, serializeLockfile(plan.lockfile)).getOrElse { error ->
+        eprintError("could not write ${error.path}")
+        return Err(EXIT_DEPENDENCY_ERROR)
+      }
+    UpdateLockWrite.Remove ->
+      if (fileExists(LOCK_FILE)) {
+        removeFile(LOCK_FILE).getOrElse { error ->
+          eprintError("could not remove ${error.path}")
+          return Err(EXIT_DEPENDENCY_ERROR)
+        }
+        println("removed $LOCK_FILE")
+      }
+  }
+  if (config.build.target in NATIVE_TARGETS) {
+    if (resolvedDeps.isNotEmpty()) {
+      println(
+        "resolved ${resolvedDeps.size} dependencies; kolt.lock does not pin native dependencies yet"
+      )
+    }
+    if (toolsCount > 0) println("pinned $toolsCount [tools] jars in $LOCK_FILE")
+  } else {
+    println(
+      "updated ${resolvedDeps.size + bundleDeps.values.sumOf { it.size } + toolsCount} dependencies"
+    )
+  }
   return Ok(Unit)
+}
+
+internal sealed interface UpdateLockWrite {
+  data class Write(val lockfile: Lockfile) : UpdateLockWrite
+
+  data object Remove : UpdateLockWrite
+}
+
+// Native dependencies are never pinned: no native build reads kolt.lock, and one sha256 per
+// coordinate cannot hold a klib plus its cinterop klibs (#688). [tools] pins stay because
+// `kolt tool run` reads them on every target.
+internal fun planUpdateLockWrite(
+  config: KoltConfig,
+  deps: List<ResolvedDep>,
+  bundleDeps: Map<String, List<ResolvedDep>>,
+  toolsBundles: Map<String, Map<String, LockEntry>>,
+): UpdateLockWrite {
+  if (config.build.target !in NATIVE_TARGETS) {
+    return UpdateLockWrite.Write(
+      buildLockfileFromResolved(config, deps, bundleDeps).copy(toolsBundles = toolsBundles)
+    )
+  }
+  if (toolsBundles.isEmpty()) return UpdateLockWrite.Remove
+  return UpdateLockWrite.Write(
+    buildLockfileFromResolved(config, deps = emptyList()).copy(toolsBundles = toolsBundles)
+  )
 }
 
 /**

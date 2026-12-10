@@ -203,7 +203,7 @@ Or declare Maven coordinates directly in `[dependencies]`:
 
 Run `kolt fetch` to resolve and download all dependencies without building.
 
-Transitive dependencies are resolved automatically via POM metadata. A `kolt.lock` file records versions and SHA-256 hashes for reproducible builds.
+Transitive dependencies are resolved automatically via POM metadata. On JVM targets, `kolt.lock` records versions and SHA-256 hashes for reproducible builds. Native dependencies are not pinned yet ([#688](https://github.com/snicmakino/kolt/issues/688)).
 
 ### Custom Repositories
 
@@ -346,7 +346,7 @@ kolt test -- --include-classname ".*IntegrationTest"
 ## Dependency Management
 
 - **Global cache**: `~/.kolt/cache/` — shared across projects (Maven-compatible layout)
-- **Lockfile**: `kolt.lock` records versions and SHA-256 hashes
+- **Lockfile**: `kolt.lock` records versions and SHA-256 hashes of JVM dependencies and `[tools]` jars. Native dependencies are not pinned yet ([#688](https://github.com/snicmakino/kolt/issues/688))
 - **SHA-256 verification**: Mismatches cause errors (no silent re-download)
 - **Explicit update**: `kolt update` to re-resolve and refresh hashes
 

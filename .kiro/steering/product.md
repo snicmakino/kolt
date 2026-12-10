@@ -13,7 +13,7 @@ same niche for Kotlin that `go build` or `cargo build` fill for their languages.
   builds are bounded by compilation time itself, not orchestration tax. Native
   compiler daemon is in progress.
 - **Integrated dependency resolution**: Maven Central + custom repos, transitive
-  resolution with exclusions and version intervals, lockfile with SHA-256 verification.
+  resolution with exclusions and version intervals, JVM lockfile with SHA-256 verification.
 - **Single-binary CLI**: Kotlin/Native `kolt.kexe`; JDK required only for JVM-target
   compilation, not for invoking kolt itself.
 - **Full day-to-day task coverage**: `build`, `run`, `test` (JUnit Platform), `check`,

@@ -39,7 +39,7 @@ kolt は単一の Kotlin/Native バイナリとして配布される Kotlin ビ�
 | `build/daemon` | `DaemonCompilerBackend` — 指数バックオフ付きの接続またはスポーン。デーモン JAR および BTA impl JAR の解決。ブートストラップ JDK のプロビジョニング。 |
 | `build/nativedaemon` | `NativeDaemonBackend` — ネイティブデーモン用の同じ接続またはスポーンパターン。konanc JAR の検出とデーモン前提条件の確認。 |
 | `nativedaemon/wire` | ネイティブデーモン用のフレームコーデックとメッセージ型（`NativeCompile` / `NativeCompileResult`）。JVM デーモンのプロトコルをミラーするが、構造化された `Compile` フィールドではなく konanc 引数のフラットなリストを搬送する。 |
-| `resolve` | POM/Gradle モジュールメタデータによる推移的依存解決。ロックファイル（v2、SHA-256 ハッシュ）。プラグイン JAR の取得。 |
+| `resolve` | POM/Gradle モジュールメタデータによる推移的依存解決。ロックファイル（v4、SHA-256 ハッシュ。JVM の依存と `[tools]` の jar だけを対象とする）。プラグイン JAR の取得。 |
 | `daemon` | JVM デーモン用のワイヤコーデックとクライアント側フレーミング（4 バイト長 + JSON）。 |
 | `tool` | `~/.kolt/toolchains/` 配下で kotlinc、konanc、JDK をダウンロード・管理。 |
 | `infra` | `fork`/`execvp` プロセス実行、`spawnDetached`（デーモン用ダブルフォーク）、Unix ソケットクライアント、inotify、SHA-256、HTTP ダウンロード（libcurl cinterop）。 |
@@ -111,7 +111,7 @@ JVM ターゲットでの `kolt build`：
 - POM メタデータ上の BFS で推移的依存を解決
 - Maven リポジトリ、Gradle モジュールメタデータ、バージョンインターバル、exclusions に対応
 - グローバルキャッシュ：`~/.kolt/cache/`（Maven 互換レイアウト）
-- `kolt.lock` がバージョンと SHA-256 ハッシュの単一の信頼ソース
+- JVM ターゲットでは `kolt.lock`（v4）がバージョンと SHA-256 ハッシュの単一の信頼ソース。ネイティブの依存はまだ固定しない（[#688](https://github.com/snicmakino/kolt/issues/688)）
 - ハッシュ不一致 → ハードエラー（暗黙の再ダウンロードなし）
 
 ## エラー処理
