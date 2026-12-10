@@ -866,6 +866,7 @@ private fun doNativeBuildInner(
       konancBin = managedKonancBin,
       javaHome = managedJdkBins.home,
       jdkMajorVersion = jdkMajorVersionFor(config),
+      jvmCrashDir = nativeTargetDir(config, profile),
     )
   val backend: NativeCompilerBackend =
     resolveNativeCompilerBackend(
@@ -926,6 +927,7 @@ private fun doNativeBuildInner(
         icArgs = linkArgs(incremental = true),
         plainArgs = linkArgs(incremental = false),
         icOffMarker = nativeIcOffMarkerPath(config, profile),
+        icLinkLog = nativeIcLinkLogPath(config, profile),
         wipeCache = { wipeNativeIcCache(config, profile) },
       )
       .getOrElse { error ->
@@ -962,8 +964,9 @@ internal fun runNativeCompileAttempt(
   backend: NativeCompilerBackend,
   args: List<String>,
   stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
+  outputLog: String? = null,
 ): Result<NativeCompileOutcome, NativeCompileError> {
-  val result = backend.compile(args)
+  val result = backend.compile(args, outputLog)
   val stderr =
     when (val error = result.getError()) {
       is NativeCompileError.CompilationFailed -> error.stderr
@@ -987,11 +990,14 @@ internal fun reportNativeCompileError(
 // without IC. Source errors are caught at stage 1, so the extra attempt is
 // rare outside cache failures. A plain link that succeeds records the IC
 // args so later builds skip the doomed IC attempt until those args change.
+// The IC attempt's output goes to `icLinkLog` and is shown only when no
+// retry follows: a cache failure dumps hundreds of lines of IR (#684).
 internal fun runNativeLinkWithIcFallback(
   backend: NativeCompilerBackend,
   icArgs: List<String>,
   plainArgs: List<String>,
   icOffMarker: String,
+  icLinkLog: String,
   stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
   policy: ColorPolicy = ColorPolicy.current(),
   wipeCache: () -> Unit,
@@ -1000,12 +1006,23 @@ internal fun runNativeLinkWithIcFallback(
   if (readFileAsString(icOffMarker).get() == icKey) {
     return runNativeCompileAttempt(backend, plainArgs, stderrSink)
   }
-  val first = runNativeCompileAttempt(backend, icArgs, stderrSink)
-  val firstError = first.getError() ?: return first
-  if (firstError !is NativeCompileError.CompilationFailed) return first
+  // A backend that cannot write the log leaves it alone; an earlier run's log
+  // must not be shown as this run's output.
+  deleteFile(icLinkLog)
+  val first = runNativeCompileAttempt(backend, icArgs, stderrSink, outputLog = icLinkLog)
+  val firstError = first.getError()
+  if (firstError !is NativeCompileError.CompilationFailed) {
+    readFileAsString(icLinkLog)
+      .get()
+      ?.takeIf { it.isNotEmpty() }
+      ?.let { stderrSink(maybeStripAnsi(it)) }
+    deleteFile(icLinkLog)
+    return first
+  }
   wipeCache()
   eprintNote(
-    "incremental link failed; retrying without the native IC cache",
+    "incremental link failed (konanc exit code ${firstError.exitCode}, output in $icLinkLog); " +
+      "retrying without the native IC cache",
     policy = policy,
     sink = { stderrSink(it + "\n") },
   )
@@ -1594,6 +1611,7 @@ private fun doNativeTest(
       konancBin = managedKonancBin,
       javaHome = managedJdkBins.home,
       jdkMajorVersion = jdkMajorVersionFor(config),
+      jvmCrashDir = nativeTargetDir(config, profile),
     )
   val backend: NativeCompilerBackend =
     resolveNativeCompilerBackend(
@@ -1807,6 +1825,7 @@ internal fun createNativeDaemonBackend(setup: NativeDaemonSetup): NativeCompiler
     konanHome = setup.konanHome,
     socketPath = setup.socketPath,
     logPath = setup.logPath,
+    jvmCrashDir = setup.daemonDir,
     onSpawn = { eprintln("starting native compiler daemon...") },
   )
 

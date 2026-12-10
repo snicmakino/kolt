@@ -29,6 +29,16 @@ class ProcessTest {
     assertEquals(1, error.exitCode)
   }
 
+  // A log that cannot be opened must not turn into a fake compiler exit code:
+  // the native IC link reads NonZeroExit as a cache failure and disables IC.
+  @Test
+  fun unopenableOutputPathKeepsTheChildsRealExitCode() {
+    val result =
+      executeCommand(listOf("sh", "-c", "exit 3"), outputPath = "/nonexistent-kolt-dir/out.log")
+
+    assertEquals(ProcessError.NonZeroExit(3), result.getError())
+  }
+
   @Test
   fun executeCommandPassesArgsWithoutShellExpansion() {
     val result = executeCommand(listOf("echo", "\$HOME"))

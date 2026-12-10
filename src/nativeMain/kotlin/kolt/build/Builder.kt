@@ -24,6 +24,15 @@ internal fun nativeIcCacheDir(config: KoltConfig, profile: Profile): String =
 internal fun nativeIcOffMarkerPath(config: KoltConfig, profile: Profile): String =
   "${nativeTargetDir(config, profile)}/.ic-off"
 
+// Holds konanc's output from a failed IC link attempt (#684).
+internal fun nativeIcLinkLogPath(config: KoltConfig, profile: Profile): String =
+  "${nativeTargetDir(config, profile)}/ic-link.log"
+
+// A JVM crash would otherwise drop hs_err_pid*.log in its cwd, the project
+// root. Without a core dump the JVM exits with 1 after writing hs_err (#684).
+internal fun jvmCrashArgs(crashDir: String): List<String> =
+  listOf("-XX:ErrorFile=$crashDir/hs_err_pid%p.log", "-XX:-CreateCoredumpOnCrash")
+
 private fun profileDir(profile: Profile): String = "$BUILD_DIR/${profile.dirName}"
 
 // Native artifacts/IC-cache/state are partitioned per (profile, target). The

@@ -22,11 +22,14 @@ class FallbackNativeCompilerBackend(
   private val onFallback: (NativeCompileError) -> Unit = {},
 ) : NativeCompilerBackend {
 
-  override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
-    val primaryResult = primary.compile(args)
+  override fun compile(
+    args: List<String>,
+    outputLog: String?,
+  ): Result<NativeCompileOutcome, NativeCompileError> {
+    val primaryResult = primary.compile(args, outputLog)
     val primaryError = primaryResult.getError() ?: return primaryResult
     if (!isNativeFallbackEligible(primaryError)) return Err(primaryError)
     onFallback(primaryError)
-    return fallback.compile(args)
+    return fallback.compile(args, outputLog)
   }
 }

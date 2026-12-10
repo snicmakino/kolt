@@ -10,9 +10,12 @@ import kolt.build.daemon.BOOTSTRAP_JDK_VERSION
 import kolt.infra.ProcessError
 import kolt.infra.net.UnixSocketError
 import kolt.infra.output.ColorPolicy
+import kolt.infra.readFileAsString
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.testfixture.missingSocketError
 import kolt.infra.testfixture.refusedSocketError
 import kolt.infra.testfixture.testTempRoot
+import kolt.infra.writeFileAsString
 import kolt.nativedaemon.wire.FrameError
 import kolt.nativedaemon.wire.Message
 import kotlin.test.Test
@@ -71,6 +74,7 @@ private fun newBackend(
     konanHome = "/opt/konan",
     socketPath = "$testTempRoot/kolt-native-daemon-test.sock",
     logPath = "$testTempRoot/kolt-native-daemon-test.log",
+    jvmCrashDir = "$testTempRoot/daemon-dir",
     connector = connector,
     spawner = spawner,
     clockMs = clock.clock,
@@ -221,30 +225,25 @@ class NativeDaemonBackendHappyPathTest {
 
 class NativeDaemonBackendWireMismatchTest {
 
+  // #684: the server always replies before closing, so a reply that never
+  // arrives means the daemon JVM died. Shutdown to a dead socket only adds a
+  // misleading "stale daemon" warning.
   @Test
-  fun eofOnReadMapsToWireMismatchAndSendsShutdown() {
-    val fake = FakeConnection(reply = Err(FrameError.Eof))
-    val backend = newBackend(connector = { Ok(fake) })
-    val err = assertNotNull(backend.compile(sampleArgs).getError())
-    val mismatch = assertIs<NativeCompileError.BackendUnavailable.WireMismatch>(err)
-    assertTrue(
-      mismatch.detail.contains("native daemon closed connection before replying"),
-      "detail mismatch: ${mismatch.detail}",
-    )
-    assertEquals(2, fake.sent.size, "expected NativeCompile then Shutdown, got ${fake.sent}")
-    assertIs<Message.NativeCompile>(fake.sent[0])
-    assertEquals(Message.Shutdown, fake.sent[1])
-  }
-
-  @Test
-  fun truncatedOnReadMapsToWireMismatchAndSendsShutdown() {
-    val fake = FakeConnection(reply = Err(FrameError.Truncated(wantedBytes = 16, gotBytes = 7)))
-    val backend = newBackend(connector = { Ok(fake) })
-    val err = assertNotNull(backend.compile(sampleArgs).getError())
-    val mismatch = assertIs<NativeCompileError.BackendUnavailable.WireMismatch>(err)
-    assertTrue(mismatch.detail.contains("truncated reply"), "detail mismatch: ${mismatch.detail}")
-    assertEquals(2, fake.sent.size)
-    assertEquals(Message.Shutdown, fake.sent[1])
+  fun connectionLostBeforeReplyMapsToCrashedWithoutShutdown() {
+    val lost: List<FrameError> =
+      listOf(
+        FrameError.Eof,
+        FrameError.Truncated(wantedBytes = 16, gotBytes = 7),
+        FrameError.Transport(UnixSocketError.RecvFailed(errno = 104, message = "reset by peer")),
+      )
+    for (frameError in lost) {
+      val fake = FakeConnection(reply = Err(frameError))
+      val backend = newBackend(connector = { Ok(fake) })
+      val err = assertNotNull(backend.compile(sampleArgs).getError())
+      val crashed = assertIs<NativeCompileError.BackendUnavailable.Crashed>(err, "$frameError")
+      assertEquals("$testTempRoot/kolt-native-daemon-test.log", crashed.logPath, "$frameError")
+      assertEquals(1, fake.sent.size, "no Shutdown after $frameError, got ${fake.sent}")
+    }
   }
 
   @Test
@@ -254,21 +253,6 @@ class NativeDaemonBackendWireMismatchTest {
     val err = assertNotNull(backend.compile(sampleArgs).getError())
     val mismatch = assertIs<NativeCompileError.BackendUnavailable.WireMismatch>(err)
     assertTrue(mismatch.detail.contains("malformed reply"), "detail mismatch: ${mismatch.detail}")
-    assertEquals(2, fake.sent.size)
-    assertEquals(Message.Shutdown, fake.sent[1])
-  }
-
-  @Test
-  fun transportErrorOnReadMapsToWireMismatchAndSendsShutdown() {
-    val fake =
-      FakeConnection(
-        reply =
-          Err(FrameError.Transport(UnixSocketError.RecvFailed(errno = 5, message = "I/O error")))
-      )
-    val backend = newBackend(connector = { Ok(fake) })
-    val err = assertNotNull(backend.compile(sampleArgs).getError())
-    val mismatch = assertIs<NativeCompileError.BackendUnavailable.WireMismatch>(err)
-    assertTrue(mismatch.detail.contains("I/O error"), "detail mismatch: ${mismatch.detail}")
     assertEquals(2, fake.sent.size)
     assertEquals(Message.Shutdown, fake.sent[1])
   }
@@ -293,7 +277,7 @@ class NativeDaemonBackendWireMismatchTest {
     val warnings = mutableListOf<String>()
     val fake =
       FakeConnection(
-        reply = Err(FrameError.Eof),
+        reply = Err(FrameError.Malformed("unknown discriminator")),
         // First sendRequest (NativeCompile) succeeds; second (Shutdown) fails.
         sendResults =
           listOf(Ok(Unit), Err(FrameError.Transport(UnixSocketError.SendFailed(32, "Broken pipe")))),
@@ -307,6 +291,38 @@ class NativeDaemonBackendWireMismatchTest {
       warnings.any { it.contains("failed to send Shutdown") },
       "expected warn-line about failed Shutdown send, got: $warnings",
     )
+  }
+
+  // The reply's stderr is konanc's whole output; with an output log it must
+  // land there instead of the terminal (#684).
+  @Test
+  fun outputLogReceivesReplyStderr() {
+    val log = "${createTestTempDir("kolt-native-daemon-log-")}/ic-link.log"
+    writeFileAsString(log, "stale content from an earlier, longer run\n")
+    val fake =
+      FakeConnection(reply = Ok(Message.NativeCompileResult(exitCode = 1, stderr = "ir dump\n")))
+    val backend = newBackend(connector = { Ok(fake) })
+
+    val err = backend.compile(sampleArgs, outputLog = log).getError()
+
+    assertEquals(NativeCompileError.CompilationFailed(exitCode = 1, stderr = ""), err)
+    assertEquals("ir dump\n", readFileAsString(log).get())
+  }
+
+  // Diverting first would hide the daemon-failure prefix, turning a daemon
+  // failure on the IC link into a compile failure that disables IC.
+  @Test
+  fun outputLogDoesNotHideADaemonSideFailure() {
+    val log = "${createTestTempDir("kolt-native-daemon-log-")}/ic-link.log"
+    val fake =
+      FakeConnection(
+        reply = Ok(Message.NativeCompileResult(exitCode = 2, stderr = "protocol error: bad frame"))
+      )
+    val backend = newBackend(connector = { Ok(fake) })
+
+    val err = backend.compile(sampleArgs, outputLog = log).getError()
+
+    assertIs<NativeCompileError.BackendUnavailable.Other>(err)
   }
 
   @Test
@@ -563,6 +579,38 @@ class NativeDaemonBackendConnectAndSpawnTest {
     assertTrue(cpIdx > 0, "test fixture must include -cp marker")
     assertTrue(unsafeIdx < cpIdx, "unsafe flag must precede -cp; argv=$argv")
     assertTrue(nativeAccessIdx < cpIdx, "native-access flag must precede -cp; argv=$argv")
+  }
+
+  // #684: the daemon's cwd is the project root, where the JVM would otherwise
+  // drop hs_err_pid*.log (and the OS a core file) when konanc crashes it.
+  @Test
+  fun spawnArgvKeepsJvmCrashArtifactsInTheDaemonDir() {
+    var capturedArgv: List<String>? = null
+    val backend =
+      newBackend(
+        connector = { _ ->
+          Err(
+            UnixSocketError.ConnectFailed(
+              path = "/tmp/s",
+              errno = missingSocketError,
+              message = "ENOENT",
+            )
+          )
+        },
+        spawner = { argv, _, _ ->
+          capturedArgv = argv
+          Err(ProcessError.ForkFailed)
+        },
+      )
+
+    backend.compile(sampleArgs)
+
+    val argv = assertNotNull(capturedArgv)
+    val cpIdx = argv.indexOf("-cp")
+    val errorFileIdx = argv.indexOf("-XX:ErrorFile=$testTempRoot/daemon-dir/hs_err_pid%p.log")
+    val coreIdx = argv.indexOf("-XX:-CreateCoredumpOnCrash")
+    assertTrue(errorFileIdx in 1 until cpIdx, "ErrorFile must precede -cp; argv=$argv")
+    assertTrue(coreIdx in 1 until cpIdx, "CreateCoredumpOnCrash must precede -cp; argv=$argv")
   }
 
   // The daemon JVM unconditionally passes `--sun-misc-unsafe-memory-access`

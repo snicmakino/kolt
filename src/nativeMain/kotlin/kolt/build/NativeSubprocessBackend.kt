@@ -12,8 +12,8 @@ import kolt.infra.output.Stream
 
 // Baseline native backend: invokes `konanc` as a subprocess. This is the
 // pre-ADR-0024 behaviour kept intact so FallbackNativeCompilerBackend can
-// retry here when the daemon is unreachable. stderr is not captured —
-// konanc inherits the parent process's stderr fd, same as the JVM-side
+// retry here when the daemon is unreachable. Without an output log, konanc
+// inherits the parent process's stdout/stderr, same as the JVM-side
 // SubprocessCompilerBackend.
 //
 // run_konan is a shell wrapper that resolves `java` through `$JAVA_HOME`
@@ -28,13 +28,18 @@ class NativeSubprocessBackend(
   private val konancBin: String,
   private val javaHome: String? = null,
   private val jdkMajorVersion: Int? = null,
+  private val jvmCrashDir: String? = null,
   private val colorPolicy: () -> ColorPolicy = ColorPolicy::current,
 ) : NativeCompilerBackend {
 
-  override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
+  override fun compile(
+    args: List<String>,
+    outputLog: String?,
+  ): Result<NativeCompileOutcome, NativeCompileError> {
     val argv =
-      if (isWindowsHost) windowsKonanToolArgv(konancBin, "konanc", args, javaHome, jdkMajorVersion)
-      else nativeSubprocessArgv(konancBin, args, jdkMajorVersion)
+      if (isWindowsHost)
+        windowsKonanToolArgv(konancBin, "konanc", args, javaHome, jdkMajorVersion, jvmCrashDir)
+      else nativeSubprocessArgv(konancBin, args, jdkMajorVersion, jvmCrashDir)
     val env = buildMap {
       if (javaHome != null) put("JAVA_HOME", javaHome)
       // Signal konanc to emit plain (non-ANSI) diagnostics when kolt's color
@@ -42,7 +47,7 @@ class NativeSubprocessBackend(
       // color is on so the child observes parent env verbatim.
       if (!colorPolicy().shouldColor(Stream.Stderr)) put("NO_COLOR", "1")
     }
-    executeCommand(argv, env).getOrElse { err ->
+    executeCommand(argv, env, outputPath = outputLog).getOrElse { err ->
       return Err(mapProcessErrorToNativeCompileError(err))
     }
     return Ok(NativeCompileOutcome(stderr = ""))
@@ -56,6 +61,7 @@ internal fun windowsKonanToolArgv(
   args: List<String>,
   javaHome: String?,
   jdkMajorVersion: Int?,
+  jvmCrashDir: String? = null,
 ): List<String> = buildList {
   val konanHome = toolPath.substringBeforeLast("/bin/")
   add(if (javaHome == null) "java.exe" else "$javaHome/bin/java.exe")
@@ -63,6 +69,7 @@ internal fun windowsKonanToolArgv(
     add("--sun-misc-unsafe-memory-access=allow")
     add("--enable-native-access=ALL-UNNAMED")
   }
+  if (jvmCrashDir != null) addAll(jvmCrashArgs(jvmCrashDir))
   add("-ea")
   add("-Xmx3G")
   add("-XX:TieredStopAtLevel=1")
@@ -88,12 +95,14 @@ internal fun nativeSubprocessArgv(
   konancBin: String,
   args: List<String>,
   jdkMajorVersion: Int? = null,
+  jvmCrashDir: String? = null,
 ): List<String> = buildList {
   add(konancBin)
   if (jdkMajorVersion != null && jdkMajorVersion >= 23) {
     add("-J--sun-misc-unsafe-memory-access=allow")
     add("-J--enable-native-access=ALL-UNNAMED")
   }
+  if (jvmCrashDir != null) jvmCrashArgs(jvmCrashDir).forEach { add("-J$it") }
   addAll(args)
 }
 

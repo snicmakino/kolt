@@ -22,6 +22,7 @@ extern char **environ;
 #define KOLT_SPAWN_QUIET 1
 #define KOLT_SPAWN_NEW_PROCESS_GROUP 2
 #define KOLT_SPAWN_DETACH 4
+#define KOLT_SPAWN_OUTPUT_FILE 8
 
 static int kolt_env_key_matches(const char *entry, const char *pair) {
     const char *eq = strchr(pair, '=');
@@ -95,6 +96,16 @@ static pid_t kolt_spawn(char *const *argv, char *const *extra_env, int flags, co
         if (grandchild < 0) _exit(127);
         if (grandchild > 0) _exit(0);
         kolt_redirect_detached(log_path);
+    }
+    // An output file that cannot be opened leaves the inherited fds in place:
+    // exiting here would report a made-up exit code as the child's.
+    if (flags & KOLT_SPAWN_OUTPUT_FILE) {
+        int out_fd = open(log_path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+        if (out_fd >= 0) {
+            dup2(out_fd, STDOUT_FILENO);
+            dup2(out_fd, STDERR_FILENO);
+            if (out_fd > STDERR_FILENO) close(out_fd);
+        }
     }
     if (flags & KOLT_SPAWN_QUIET) {
         int dev_null = open("/dev/null", O_WRONLY);
