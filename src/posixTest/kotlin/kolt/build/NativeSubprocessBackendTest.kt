@@ -1,11 +1,16 @@
 package kolt.build
 
+import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import kolt.infra.ProcessError
+import kolt.infra.readFileAsString
+import kolt.infra.testfixture.createTestTempDir
+import kolt.infra.writeFileAsString
 import kolt.infra.output.ColorPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
 
@@ -103,6 +108,62 @@ class NativeSubprocessBackendTest {
       ),
       argv,
     )
+  }
+
+  // #684: konanc's JVM runs in the project root; a crash there must not leave
+  // hs_err_pid*.log or a core file behind. `-J` hands the flag to the JVM.
+  @Test
+  fun argvKeepsJvmCrashArtifactsInTheCrashDir() {
+    val argv =
+      nativeSubprocessArgv(
+        konancBin = "/opt/konanc",
+        args = listOf("src/Main.kt"),
+        jvmCrashDir = "build/debug/linuxX64",
+      )
+
+    assertEquals(
+      listOf(
+        "/opt/konanc",
+        "-J-XX:ErrorFile=build/debug/linuxX64/hs_err_pid%p.log",
+        "-J-XX:-CreateCoredumpOnCrash",
+        "src/Main.kt",
+      ),
+      argv,
+    )
+  }
+
+  @Test
+  fun windowsArgvKeepsJvmCrashArtifactsInTheCrashDir() {
+    val argv =
+      windowsKonanToolArgv(
+        toolPath = "C:/konan/bin/konanc.bat",
+        tool = "konanc",
+        args = listOf("src/Main.kt"),
+        javaHome = null,
+        jdkMajorVersion = null,
+        jvmCrashDir = "build/debug/mingwX64",
+      )
+
+    val cpIdx = argv.indexOf("-cp")
+    assertTrue(
+      argv.indexOf("-XX:ErrorFile=build/debug/mingwX64/hs_err_pid%p.log") in 1 until cpIdx,
+      "argv=$argv",
+    )
+    assertTrue(argv.indexOf("-XX:-CreateCoredumpOnCrash") in 1 until cpIdx, "argv=$argv")
+  }
+
+  // #684: the IC link's output goes to a log; it must neither reach the
+  // terminal nor keep an earlier, longer run's tail.
+  @Test
+  fun compileWithOutputLogSendsStdoutAndStderrToTheLog() {
+    val log = "${createTestTempDir("kolt-native-subprocess-log-")}/ic-link.log"
+    writeFileAsString(log, "stale content from an earlier, much longer run\n")
+    val backend = NativeSubprocessBackend(konancBin = "sh")
+
+    val err = backend.compile(listOf("-c", "echo out; echo err >&2; exit 3"), outputLog = log)
+
+    assertEquals(NativeCompileError.CompilationFailed(exitCode = 3, stderr = ""), err.getError())
+    assertEquals("out\nerr\n", readFileAsString(log).get())
   }
 
   @Test

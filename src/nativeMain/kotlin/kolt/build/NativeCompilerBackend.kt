@@ -13,8 +13,14 @@ import com.github.michaelbull.result.Result
 // `args` here is the flat argv list *after* the compiler binary. The
 // subprocess backend prepends `konanc`; the daemon backend forwards the
 // list unchanged because the daemon already has the compiler loaded.
+//
+// With `outputLog`, the compiler's output replaces that file's contents instead
+// of reaching the terminal or the returned `stderr`.
 interface NativeCompilerBackend {
-  fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError>
+  fun compile(
+    args: List<String>,
+    outputLog: String? = null,
+  ): Result<NativeCompileOutcome, NativeCompileError>
 }
 
 // Unlike `CompileOutcome`, no `stdout` field — ADR 0024 §4 collapses native
@@ -46,6 +52,9 @@ sealed interface NativeCompileError {
     // owns Shutdown send and stale-daemon notification (ADR 0024 §7).
     data class WireMismatch(val detail: String) : BackendUnavailable
 
+    // The daemon dropped the connection before replying: its JVM died.
+    data class Crashed(val detail: String, val logPath: String?) : BackendUnavailable
+
     data class Other(val detail: String) : BackendUnavailable
   }
 
@@ -75,6 +84,8 @@ fun formatNativeCompileError(error: NativeCompileError, context: String): String
     is NativeCompileError.BackendUnavailable.SignalKilled -> "error: $context process was killed"
     is NativeCompileError.BackendUnavailable.WireMismatch ->
       "error: $context wire mismatch: ${error.detail}"
+    is NativeCompileError.BackendUnavailable.Crashed ->
+      "error: $context daemon crashed: ${error.detail}"
     is NativeCompileError.BackendUnavailable.Other ->
       "error: $context backend unavailable: ${error.detail}"
     is NativeCompileError.NoCommand -> "error: no command to execute"

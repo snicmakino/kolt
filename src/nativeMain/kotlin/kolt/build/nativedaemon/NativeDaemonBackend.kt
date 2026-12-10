@@ -15,6 +15,7 @@ import kolt.build.NativeCompileOutcome
 import kolt.build.NativeCompilerBackend
 import kolt.build.daemon.isRetryableConnectError
 import kolt.build.daemon.monotonicMs
+import kolt.build.jvmCrashArgs
 import kolt.infra.ProcessError
 import kolt.infra.eprintln
 import kolt.infra.net.UnixSocket
@@ -22,6 +23,7 @@ import kolt.infra.net.UnixSocketError
 import kolt.infra.output.ColorPolicy
 import kolt.infra.output.Stream
 import kolt.infra.spawnDetached
+import kolt.infra.writeFileAsString
 import kolt.nativedaemon.wire.FrameCodec
 import kolt.nativedaemon.wire.FrameError
 import kolt.nativedaemon.wire.Message
@@ -49,6 +51,7 @@ internal constructor(
   private val konanHome: String,
   private val socketPath: String,
   private val logPath: String? = null,
+  private val jvmCrashDir: String? = null,
   private val connector: NativeDaemonConnector = defaultNativeDaemonConnector,
   private val spawner: NativeDaemonSpawner = defaultNativeDaemonSpawner,
   private val clockMs: () -> Long = ::monotonicMs,
@@ -68,6 +71,7 @@ internal constructor(
     konanHome: String,
     socketPath: String,
     logPath: String? = null,
+    jvmCrashDir: String? = null,
     onSpawn: () -> Unit = {},
   ) : this(
     javaBin = javaBin,
@@ -76,12 +80,16 @@ internal constructor(
     konanHome = konanHome,
     socketPath = socketPath,
     logPath = logPath,
+    jvmCrashDir = jvmCrashDir,
     connector = defaultNativeDaemonConnector,
     spawner = defaultNativeDaemonSpawner,
     onSpawn = onSpawn,
   )
 
-  override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
+  override fun compile(
+    args: List<String>,
+    outputLog: String?,
+  ): Result<NativeCompileOutcome, NativeCompileError> {
     val connection =
       connectOrSpawn().let { result ->
         result.getError()?.let {
@@ -96,8 +104,8 @@ internal constructor(
       val reply = it.receiveReply()
       val replyErr = reply.getError()
       val mapped: Result<NativeCompileOutcome, NativeCompileError> =
-        if (replyErr != null) Err(mapFrameErrorToReceiveError(replyErr))
-        else mapReplyToOutcome(reply.get()!!)
+        if (replyErr != null) Err(mapFrameErrorToReceiveError(replyErr, logPath))
+        else mapReplyToOutcome(reply.get()!!).divertStderrTo(outputLog)
 
       // Wire-mismatch auto-recycle (ADR 0024 §7): nudge the stale daemon to release
       // its socket so the next invocation lands on a fresh one. Best-effort — a send
@@ -172,6 +180,7 @@ internal constructor(
     add("--sun-misc-unsafe-memory-access=allow")
     add("--enable-native-access=ALL-UNNAMED")
     add(HEAP_CEILING_XMX)
+    if (jvmCrashDir != null) addAll(jvmCrashArgs(jvmCrashDir))
     addAll(daemonLaunchArgs)
     add("--socket")
     add(socketPath)
@@ -259,21 +268,47 @@ internal fun mapFrameErrorToSendError(err: FrameError): NativeCompileError =
       )
   }
 
-internal fun mapFrameErrorToReceiveError(err: FrameError): NativeCompileError =
+// The server replies to every request it reads, even with a protocol error,
+// so a connection lost before the reply means the daemon JVM died.
+internal fun mapFrameErrorToReceiveError(err: FrameError, logPath: String?): NativeCompileError =
   when (err) {
     is FrameError.Eof ->
-      NativeCompileError.BackendUnavailable.WireMismatch(
-        "native daemon closed connection before replying"
+      NativeCompileError.BackendUnavailable.Crashed(
+        "native daemon closed connection before replying",
+        logPath,
       )
     is FrameError.Truncated ->
-      NativeCompileError.BackendUnavailable.WireMismatch(
-        "truncated reply: wanted=${err.wantedBytes} got=${err.gotBytes}"
+      NativeCompileError.BackendUnavailable.Crashed(
+        "truncated reply: wanted=${err.wantedBytes} got=${err.gotBytes}",
+        logPath,
+      )
+    is FrameError.Transport ->
+      NativeCompileError.BackendUnavailable.Crashed(
+        "receive failed: ${describe(err.cause)}",
+        logPath,
       )
     is FrameError.Malformed ->
       NativeCompileError.BackendUnavailable.WireMismatch("malformed reply: ${err.reason}")
-    is FrameError.Transport ->
-      NativeCompileError.BackendUnavailable.WireMismatch("receive failed: ${describe(err.cause)}")
   }
+
+// Only konanc's own output is diverted; a daemon-side failure keeps its detail.
+// When the log cannot be written the output stays in the result, so it still
+// reaches the terminal.
+private fun Result<NativeCompileOutcome, NativeCompileError>.divertStderrTo(
+  outputLog: String?
+): Result<NativeCompileOutcome, NativeCompileError> {
+  if (outputLog == null) return this
+  val error = getError()
+  val stderr =
+    when {
+      error == null -> get()!!.stderr
+      error is NativeCompileError.CompilationFailed -> error.stderr
+      else -> return this
+    }
+  if (writeFileAsString(outputLog, stderr).isErr) return this
+  return if (error is NativeCompileError.CompilationFailed) Err(error.copy(stderr = ""))
+  else Ok(NativeCompileOutcome(stderr = ""))
+}
 
 internal fun mapReplyToOutcome(reply: Message): Result<NativeCompileOutcome, NativeCompileError> =
   when (reply) {

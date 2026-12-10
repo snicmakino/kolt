@@ -18,6 +18,12 @@ fun reportNativeFallback(err: NativeCompileError, sink: (String) -> Unit = ::epr
       sink("warning: native compiler daemon unavailable, falling back to subprocess compile")
     is NativeCompileError.BackendUnavailable.WireMismatch ->
       StaleDaemonNotice.emit("native compiler daemon", err.detail, sink)
+    is NativeCompileError.BackendUnavailable.Crashed -> {
+      val where = err.logPath?.let { "; see $it" }.orEmpty()
+      sink(
+        "warning: native compiler daemon crashed (${err.detail}$where), falling back to subprocess compile"
+      )
+    }
     is NativeCompileError.BackendUnavailable.Other ->
       sink(
         "warning: native compiler daemon unavailable (${err.detail}), falling back to subprocess compile"

@@ -26,9 +26,12 @@ fun formatProcessError(error: ProcessError, context: String): String =
     is ProcessError.PopenFailed -> "failed to start $context process"
   }
 
+// With `outputPath`, the child's stdout and stderr replace that file's contents.
+// If the file cannot be opened, the child inherits kolt's stdout and stderr.
 expect fun executeCommand(
   args: List<String>,
   extraEnv: Map<String, String> = emptyMap(),
+  outputPath: String? = null,
 ): Result<Int, ProcessError>
 
 expect fun executeCommandQuiet(args: List<String>): Result<Int, ProcessError>

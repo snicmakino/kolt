@@ -39,6 +39,21 @@ class FallbackNativeCompilerBackendTest {
     assertEquals(1, fallback.callCount)
   }
 
+  // #684: when the daemon dies on the IC link, the subprocess retry of that
+  // same link must log konanc's output too, not dump it on the terminal.
+  @Test
+  fun fallbackReceivesTheOutputLog() {
+    val primary =
+      FakeBackend(reply = Err(NativeCompileError.BackendUnavailable.Crashed("eof", logPath = null)))
+    val fallback = FakeBackend(reply = Ok(NativeCompileOutcome(stderr = "")))
+
+    FallbackNativeCompilerBackend(primary = primary, fallback = fallback)
+      .compile(emptyList(), outputLog = "build/ic-link.log")
+
+    assertEquals("build/ic-link.log", primary.lastOutputLog)
+    assertEquals("build/ic-link.log", fallback.lastOutputLog)
+  }
+
   @Test
   fun primaryCompilationFailedDoesNotFallback() {
     val primary =
@@ -153,9 +168,16 @@ class FallbackNativeCompilerBackendTest {
     var lastArgs: List<String>? = null
       private set
 
-    override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
+    var lastOutputLog: String? = null
+      private set
+
+    override fun compile(
+      args: List<String>,
+      outputLog: String?,
+    ): Result<NativeCompileOutcome, NativeCompileError> {
       callCount++
       lastArgs = args
+      lastOutputLog = outputLog
       return reply
     }
   }

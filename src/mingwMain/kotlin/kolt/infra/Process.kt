@@ -27,6 +27,7 @@ import kotlinx.cinterop.value
 import platform.posix._pclose
 import platform.posix._popen
 import platform.posix.fgets
+import platform.windows.CREATE_ALWAYS
 import platform.windows.CREATE_NEW_PROCESS_GROUP
 import platform.windows.CREATE_UNICODE_ENVIRONMENT
 import platform.windows.CloseHandle
@@ -65,15 +66,29 @@ import platform.windows.WaitForSingleObject
 actual fun executeCommand(
   args: List<String>,
   extraEnv: Map<String, String>,
+  outputPath: String?,
 ): Result<Int, ProcessError> {
   if (args.isEmpty()) return Err(ProcessError.EmptyArgs)
 
   return memScoped {
+    // An output file that cannot be opened leaves the inherited handles in place.
+    val output =
+      outputPath?.let {
+        openInheritableFile(it, GENERIC_WRITE.convert(), CREATE_ALWAYS.convert())
+      }
     val startupInfo = alloc<STARTUPINFOW>()
     startupInfo.cb = sizeOfStartupInfo()
+    if (output != null) {
+      startupInfo.dwFlags = STARTF_USESTDHANDLES.convert()
+      startupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE.convert())
+      startupInfo.hStdOutput = output
+      startupInfo.hStdError = output
+    }
     val processInfo = alloc<PROCESS_INFORMATION>()
 
-    if (!createChildProcess(args, extraEnv, 0u, startupInfo, processInfo)) {
+    val launched = createChildProcess(args, extraEnv, 0u, startupInfo, processInfo)
+    if (output != null) CloseHandle(output)
+    if (!launched) {
       return@memScoped Err(ProcessError.ForkFailed)
     }
     waitAndReap(processInfo)

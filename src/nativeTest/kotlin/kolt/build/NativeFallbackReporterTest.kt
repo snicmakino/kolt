@@ -65,6 +65,24 @@ class NativeFallbackReporterTest {
     )
   }
 
+  // #684: a daemon that died mid-request was reported as stale.
+  @Test
+  fun crashedDaemonIsReportedAsACrashWithItsLog() {
+    val line =
+      capture(
+          NativeCompileError.BackendUnavailable.Crashed(
+            "native daemon closed connection before replying",
+            logPath = "/home/u/.kolt/daemon/x/native-compiler-daemon.log",
+          )
+        )
+        .single()
+    assertEquals(
+      "warning: native compiler daemon crashed (native daemon closed connection before replying; " +
+        "see /home/u/.kolt/daemon/x/native-compiler-daemon.log), falling back to subprocess compile",
+      line,
+    )
+  }
+
   @Test
   fun backendUnavailableOtherStillEmitsLegacyGenericWarning() {
     val messages = capture(NativeCompileError.BackendUnavailable.Other("foo"))

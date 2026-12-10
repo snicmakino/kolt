@@ -23,6 +23,7 @@ import platform.posix.pclose
 import platform.posix.popen
 import platform.posix.waitpid
 import spawn.KOLT_SPAWN_DETACH
+import spawn.KOLT_SPAWN_OUTPUT_FILE
 import spawn.KOLT_SPAWN_QUIET
 import spawn.kolt_spawn
 
@@ -59,12 +60,15 @@ private fun waitForExit(pid: Int): Result<Int, ProcessError> = memScoped {
   }
 }
 
+@OptIn(ExperimentalForeignApi::class)
 actual fun executeCommand(
   args: List<String>,
   extraEnv: Map<String, String>,
+  outputPath: String?,
 ): Result<Int, ProcessError> {
   if (args.isEmpty()) return Err(ProcessError.EmptyArgs)
-  val pid = forkExec(args, extraEnv, flags = 0)
+  val flags = if (outputPath != null) KOLT_SPAWN_OUTPUT_FILE else 0
+  val pid = forkExec(args, extraEnv, flags, outputPath)
   if (pid < 0) return Err(ProcessError.ForkFailed)
   return waitForExit(pid)
 }

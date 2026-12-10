@@ -175,7 +175,10 @@ class ResolveNativeCompilerBackendTest {
   }
 
   private class SentinelNativeBackend(val tag: String) : NativeCompilerBackend {
-    override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> =
+    override fun compile(
+      args: List<String>,
+      outputLog: String?,
+    ): Result<NativeCompileOutcome, NativeCompileError> =
       Err(NativeCompileError.InternalMisuse("sentinel:$tag"))
   }
 

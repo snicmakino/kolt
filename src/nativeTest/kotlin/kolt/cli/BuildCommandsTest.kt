@@ -17,6 +17,7 @@ import kolt.config.CinteropConfig
 import kolt.config.KoltPaths
 import kolt.infra.fileExists
 import kolt.infra.output.ColorPolicy
+import kolt.infra.readFileAsString
 import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.testfixture.testTempRoot
 import kolt.infra.writeFileAsString
@@ -259,13 +260,18 @@ class CinteropNativeBuildIntegrationTest {
 class RunNativeLinkWithIcFallbackTest {
 
   private class StubBackend(
-    private val replies: List<Result<NativeCompileOutcome, NativeCompileError>>
+    private val replies: List<Result<NativeCompileOutcome, NativeCompileError>>,
+    private val loggedOutput: List<String> = emptyList(),
   ) : NativeCompilerBackend {
     val argsSeen = mutableListOf<List<String>>()
     val calls: Int
       get() = argsSeen.size
 
-    override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
+    override fun compile(
+      args: List<String>,
+      outputLog: String?,
+    ): Result<NativeCompileOutcome, NativeCompileError> {
+      if (outputLog != null) writeFileAsString(outputLog, loggedOutput.getOrElse(calls) { "" })
       val reply = replies[calls.coerceAtMost(replies.size - 1)]
       argsSeen += args
       return reply
@@ -276,6 +282,8 @@ class RunNativeLinkWithIcFallbackTest {
   private val plainArgs = listOf("-target", "linux_x64")
 
   private fun freshMarker(): String = "${createTestTempDir("kolt-ic-off-")}/.ic-off"
+
+  private fun logBeside(marker: String): String = "${marker.substringBeforeLast('/')}/ic-link.log"
 
   @Test
   fun compileAttemptForwardsSuccessfulStderrWithoutChangingOutcome() {
@@ -309,9 +317,15 @@ class RunNativeLinkWithIcFallbackTest {
     assertEquals(error, result.getError())
   }
 
+  // The IC attempt's output is held back until kolt knows whether it retries;
+  // a successful IC link must still show konanc's warnings.
   @Test
-  fun successOnFirstCallSkipsWipeAndRetry() {
-    val backend = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+  fun successOnFirstCallShowsLoggedOutputAndSkipsWipeAndRetry() {
+    val backend =
+      StubBackend(
+        listOf(Ok(NativeCompileOutcome(stderr = ""))),
+        loggedOutput = listOf("warning: w\n"),
+      )
     val marker = freshMarker()
     var wipeCalls = 0
     val output = mutableListOf<String>()
@@ -322,6 +336,7 @@ class RunNativeLinkWithIcFallbackTest {
         icArgs = icArgs,
         plainArgs = plainArgs,
         icOffMarker = marker,
+        icLinkLog = logBeside(marker),
         stderrSink = { output += it },
         wipeCache = { wipeCalls++ },
       )
@@ -329,21 +344,26 @@ class RunNativeLinkWithIcFallbackTest {
     assertTrue(result.isOk)
     assertEquals(listOf(icArgs), backend.argsSeen)
     assertEquals(0, wipeCalls)
-    assertEquals(emptyList(), output)
+    assertEquals(listOf("warning: w\n"), output)
     assertFalse(fileExists(marker))
+    assertFalse(fileExists(logBeside(marker)))
   }
 
   // #682: konanc can fail (or crash) building the per-library IC cache for a
   // dependency klib. Retrying with the same IC flags fails the same way.
+  // #684: its output (hundreds of lines of IR dump) goes to a log, not the terminal.
   @Test
-  fun icLinkFailureRetriesOnceWithoutIcFlags() {
+  fun icLinkFailureLogsOutputAndRetriesOnceWithoutIcFlags() {
     val backend =
       StubBackend(
         listOf(
-          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "cache build failed")),
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
           Ok(NativeCompileOutcome(stderr = "warning: retry\n")),
-        )
+        ),
+        loggedOutput = listOf("cache build failed\n"),
       )
+    val marker = freshMarker()
+    val log = logBeside(marker)
     val events = mutableListOf<String>()
 
     val result =
@@ -351,7 +371,8 @@ class RunNativeLinkWithIcFallbackTest {
         backend = backend,
         icArgs = icArgs,
         plainArgs = plainArgs,
-        icOffMarker = freshMarker(),
+        icOffMarker = marker,
+        icLinkLog = log,
         stderrSink = { events += it },
         policy = ColorPolicy.Always,
         wipeCache = { events += "wipe" },
@@ -361,13 +382,14 @@ class RunNativeLinkWithIcFallbackTest {
     assertEquals(listOf(icArgs, plainArgs), backend.argsSeen)
     assertEquals(
       listOf(
-        "cache build failed",
         "wipe",
-        "\u001B[36mnote:\u001B[0m incremental link failed; retrying without the native IC cache\n",
+        "\u001B[36mnote:\u001B[0m incremental link failed (konanc exit code 1, output in $log); " +
+          "retrying without the native IC cache\n",
         "warning: retry\n",
       ),
       events,
     )
+    assertEquals("cache build failed\n", readFileAsString(log).get())
     assertEquals("warning: retry\n", result.get()?.stderr)
   }
 
@@ -387,6 +409,7 @@ class RunNativeLinkWithIcFallbackTest {
       icArgs = icArgs,
       plainArgs = plainArgs,
       icOffMarker = marker,
+      icLinkLog = logBeside(marker),
       stderrSink = {},
       wipeCache = {},
     )
@@ -399,6 +422,7 @@ class RunNativeLinkWithIcFallbackTest {
         icArgs = icArgs,
         plainArgs = plainArgs,
         icOffMarker = marker,
+        icLinkLog = logBeside(marker),
         stderrSink = { output += it },
         wipeCache = { fail("IC-off link must not wipe the cache") },
       )
@@ -422,6 +446,7 @@ class RunNativeLinkWithIcFallbackTest {
       icArgs = upgradedIcArgs,
       plainArgs = plainArgs,
       icOffMarker = marker,
+      icLinkLog = logBeside(marker),
       stderrSink = {},
       wipeCache = {},
     )
@@ -436,11 +461,13 @@ class RunNativeLinkWithIcFallbackTest {
     val backend =
       StubBackend(
         listOf(
-          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "warning: repeated\n")),
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
           Err(NativeCompileError.CompilationFailed(exitCode = 2, stderr = "warning: repeated\n")),
-        )
+        ),
+        loggedOutput = listOf("warning: repeated\n"),
       )
     val marker = freshMarker()
+    val log = logBeside(marker)
     val output = mutableListOf<String>()
 
     val result =
@@ -449,6 +476,7 @@ class RunNativeLinkWithIcFallbackTest {
         icArgs = icArgs,
         plainArgs = plainArgs,
         icOffMarker = marker,
+        icLinkLog = log,
         stderrSink = { output += it },
         wipeCache = {},
       )
@@ -457,8 +485,8 @@ class RunNativeLinkWithIcFallbackTest {
     reportNativeCompileError(err, "linking", sink = { output += it + "\n" })
     assertEquals(
       listOf(
-        "warning: repeated\n",
-        "note: incremental link failed; retrying without the native IC cache\n",
+        "note: incremental link failed (konanc exit code 1, output in $log); " +
+          "retrying without the native IC cache\n",
         "warning: repeated\n",
         "error: linking failed with exit code 2\n",
       ),
@@ -469,32 +497,38 @@ class RunNativeLinkWithIcFallbackTest {
 
   // BackendUnavailable / InternalMisuse / NoCommand are handled upstream by
   // FallbackNativeCompilerBackend or are unrecoverable; only CompilationFailed
-  // can come from IC cache generation.
+  // can come from IC cache generation. Nothing follows them, so the logged
+  // output is all the user gets.
   @Test
-  fun nonCompilationFailedErrorsSkipWipeAndRetry() {
+  fun nonCompilationFailedErrorsShowLoggedOutputAndSkipWipeAndRetry() {
     val errors: List<NativeCompileError> =
       listOf(
-        NativeCompileError.BackendUnavailable.ForkFailed,
+        NativeCompileError.BackendUnavailable.SignalKilled,
         NativeCompileError.BackendUnavailable.Other("subprocess popen failed"),
         NativeCompileError.NoCommand,
         NativeCompileError.InternalMisuse("socket path too long"),
       )
     for (err in errors) {
-      val backend = StubBackend(listOf(Err(err)))
+      val backend = StubBackend(listOf(Err(err)), loggedOutput = listOf("konanc said\n"))
+      val marker = freshMarker()
       var wipeCalls = 0
+      val output = mutableListOf<String>()
 
       val result =
         runNativeLinkWithIcFallback(
           backend = backend,
           icArgs = icArgs,
           plainArgs = plainArgs,
-          icOffMarker = freshMarker(),
+          icOffMarker = marker,
+          icLinkLog = logBeside(marker),
+          stderrSink = { output += it },
           wipeCache = { wipeCalls++ },
         )
 
       assertEquals(err, result.getError(), "error=$err")
       assertEquals(1, backend.calls, "error=$err")
       assertEquals(0, wipeCalls, "error=$err")
+      assertEquals(listOf("konanc said\n"), output, "error=$err")
     }
   }
 }
