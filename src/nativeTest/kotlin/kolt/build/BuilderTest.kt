@@ -342,6 +342,22 @@ class BuilderTest {
   }
 
   @Test
+  fun nonIncrementalNativeLinkCommandDropsOnlyTheIcFlags() {
+    val config = testConfig(target = "linuxX64")
+    val ic = nativeLinkCommand(config, main = "com.example.main", konanDataDir = "/k")
+
+    val plain =
+      nativeLinkCommand(config, main = "com.example.main", konanDataDir = "/k", incremental = false)
+
+    assertEquals(
+      ic.args -
+        setOf("-Xenable-incremental-compilation", "-Xic-cache-dir=build/debug/linuxX64/.ic-cache"),
+      plain.args,
+    )
+    assertEquals(ic.outputPath, plain.outputPath)
+  }
+
+  @Test
   fun nativeLinkCommandWithProjectName() {
     val cmd =
       nativeLinkCommand(

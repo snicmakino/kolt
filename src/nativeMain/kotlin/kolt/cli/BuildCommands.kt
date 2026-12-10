@@ -908,19 +908,26 @@ private fun doNativeBuildInner(
       return Err(EXIT_BUILD_ERROR)
     }
 
-    val linkCmd =
+    fun linkArgs(incremental: Boolean): List<String> =
       nativeLinkCommand(
-        config,
-        main = stagePlan.linkMain,
-        konancPath = managedKonancBin,
-        klibs = klibs,
-        profile = profile,
-        konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
-      )
+          config,
+          main = stagePlan.linkMain,
+          konancPath = managedKonancBin,
+          klibs = klibs,
+          profile = profile,
+          konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
+          incremental = incremental,
+        )
+        .args
+        .drop(1)
     println("linking ${config.name} (native)...")
-    runNativeLinkWithIcFallback(backend, linkCmd.args.drop(1)) {
-        wipeNativeIcCache(config, profile) && ensureDirectoryRecursive(cacheDir).isOk
-      }
+    runNativeLinkWithIcFallback(
+        backend,
+        icArgs = linkArgs(incremental = true),
+        plainArgs = linkArgs(incremental = false),
+        icOffMarker = nativeIcOffMarkerPath(config, profile),
+        wipeCache = { wipeNativeIcCache(config, profile) },
+      )
       .getOrElse { error ->
         reportNativeCompileError(error, "linking")
         return Err(EXIT_BUILD_ERROR)
@@ -974,37 +981,41 @@ internal fun reportNativeCompileError(
   sink(formatNativeCompileError(error, context))
 }
 
-// On konanc non-zero exit, retry once after wiping the IC cache — konanc
-// can't distinguish "stale cache" from "real compile error" in its exit
-// code, so we treat every non-zero exit as potentially cache-induced.
-// The 2x cost on genuine source errors is acceptable because source
-// errors are caught at stage 1 (library), not stage 2 (link). Spike #160
-// confirmed konanc handles a missing .ic-cache gracefully.
-//
-// After PR 4: the execute step goes through `NativeCompilerBackend`, so
-// BackendUnavailable variants (daemon unreachable, subprocess fork/wait
-// failures) surface directly — they are outside the cache-corruption
-// hypothesis. Only `CompilationFailed` (konanc returned non-zero) is
-// retry-eligible. InternalMisuse and NoCommand likewise skip retry.
-// If wipe itself fails, the retry would hit the same stale cache — skip
-// the retry and return the original error instead.
+// konanc's exit code cannot tell a source error from a failure to build the
+// per-library IC cache (#682: an atomicfu klib crashes cache generation, and
+// retrying with IC crashes again), so any CompilationFailed retries once
+// without IC. Source errors are caught at stage 1, so the extra attempt is
+// rare outside cache failures. A plain link that succeeds records the IC
+// args so later builds skip the doomed IC attempt until those args change.
 internal fun runNativeLinkWithIcFallback(
   backend: NativeCompilerBackend,
-  args: List<String>,
+  icArgs: List<String>,
+  plainArgs: List<String>,
+  icOffMarker: String,
   stderrSink: (String) -> Unit = { writeStderr(it).getOrElse {} },
   policy: ColorPolicy = ColorPolicy.current(),
-  wipeCache: () -> Boolean,
+  wipeCache: () -> Unit,
 ): Result<NativeCompileOutcome, NativeCompileError> {
-  val first = runNativeCompileAttempt(backend, args, stderrSink)
+  val icKey = icArgs.joinToString("\n")
+  if (readFileAsString(icOffMarker).get() == icKey) {
+    return runNativeCompileAttempt(backend, plainArgs, stderrSink)
+  }
+  val first = runNativeCompileAttempt(backend, icArgs, stderrSink)
   val firstError = first.getError() ?: return first
   if (firstError !is NativeCompileError.CompilationFailed) return first
-  if (!wipeCache()) return first
+  wipeCache()
   eprintNote(
-    "cleared native IC cache; retrying link",
+    "incremental link failed; retrying without the native IC cache",
     policy = policy,
     sink = { stderrSink(it + "\n") },
   )
-  return runNativeCompileAttempt(backend, args, stderrSink)
+  val retry = runNativeCompileAttempt(backend, plainArgs, stderrSink)
+  if (retry.isOk) {
+    writeFileAsString(icOffMarker, icKey).getOrElse {
+      eprintWarning("could not write ${it.path}; the next build retries incremental linking")
+    }
+  }
+  return retry
 }
 
 private fun newestDefMtime(config: KoltConfig): Long? {

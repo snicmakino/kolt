@@ -15,16 +15,21 @@ import kolt.build.nativeLinkCommand
 import kolt.config.BuildTargetConfig
 import kolt.config.CinteropConfig
 import kolt.config.KoltPaths
+import kolt.infra.fileExists
 import kolt.infra.output.ColorPolicy
+import kolt.infra.testfixture.createTestTempDir
 import kolt.infra.testfixture.testTempRoot
+import kolt.infra.writeFileAsString
 import kolt.testConfig
 import kolt.tool.JdkBins
 import kolt.tool.ToolchainError
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class EnsureJdkBinsFromConfigTest {
 
@@ -256,15 +261,21 @@ class RunNativeLinkWithIcFallbackTest {
   private class StubBackend(
     private val replies: List<Result<NativeCompileOutcome, NativeCompileError>>
   ) : NativeCompilerBackend {
-    var calls: Int = 0
-      private set
+    val argsSeen = mutableListOf<List<String>>()
+    val calls: Int
+      get() = argsSeen.size
 
     override fun compile(args: List<String>): Result<NativeCompileOutcome, NativeCompileError> {
       val reply = replies[calls.coerceAtMost(replies.size - 1)]
-      calls++
+      argsSeen += args
       return reply
     }
   }
+
+  private val icArgs = listOf("-target", "linux_x64", "-Xenable-incremental-compilation")
+  private val plainArgs = listOf("-target", "linux_x64")
+
+  private fun freshMarker(): String = "${createTestTempDir("kolt-ic-off-")}/.ic-off"
 
   @Test
   fun compileAttemptForwardsSuccessfulStderrWithoutChangingOutcome() {
@@ -301,59 +312,58 @@ class RunNativeLinkWithIcFallbackTest {
   @Test
   fun successOnFirstCallSkipsWipeAndRetry() {
     val backend = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+    val marker = freshMarker()
     var wipeCalls = 0
     val output = mutableListOf<String>()
 
     val result =
       runNativeLinkWithIcFallback(
         backend = backend,
-        args = listOf("-target", "linux_x64"),
+        icArgs = icArgs,
+        plainArgs = plainArgs,
+        icOffMarker = marker,
         stderrSink = { output += it },
-        wipeCache = {
-          wipeCalls++
-          true
-        },
+        wipeCache = { wipeCalls++ },
       )
 
     assertTrue(result.isOk)
-    assertEquals(1, backend.calls)
+    assertEquals(listOf(icArgs), backend.argsSeen)
     assertEquals(0, wipeCalls)
     assertEquals(emptyList(), output)
+    assertFalse(fileExists(marker))
   }
 
+  // #682: konanc can fail (or crash) building the per-library IC cache for a
+  // dependency klib. Retrying with the same IC flags fails the same way.
   @Test
-  fun compilationFailedTriggersWipeAndSingleRetrySucceeds() {
+  fun icLinkFailureRetriesOnceWithoutIcFlags() {
     val backend =
       StubBackend(
         listOf(
-          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "stale cache")),
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "cache build failed")),
           Ok(NativeCompileOutcome(stderr = "warning: retry\n")),
         )
       )
-    var wipeCalls = 0
     val events = mutableListOf<String>()
 
     val result =
       runNativeLinkWithIcFallback(
         backend = backend,
-        args = listOf("-target", "linux_x64"),
+        icArgs = icArgs,
+        plainArgs = plainArgs,
+        icOffMarker = freshMarker(),
         stderrSink = { events += it },
         policy = ColorPolicy.Always,
-        wipeCache = {
-          events += "wipe"
-          wipeCalls++
-          true
-        },
+        wipeCache = { events += "wipe" },
       )
 
     assertTrue(result.isOk)
-    assertEquals(2, backend.calls)
-    assertEquals(1, wipeCalls)
+    assertEquals(listOf(icArgs, plainArgs), backend.argsSeen)
     assertEquals(
       listOf(
-        "stale cache",
+        "cache build failed",
         "wipe",
-        "\u001B[36mnote:\u001B[0m cleared native IC cache; retrying link\n",
+        "\u001B[36mnote:\u001B[0m incremental link failed; retrying without the native IC cache\n",
         "warning: retry\n",
       ),
       events,
@@ -361,8 +371,68 @@ class RunNativeLinkWithIcFallbackTest {
     assertEquals("warning: retry\n", result.get()?.stderr)
   }
 
+  // Without the marker every build would pay for (and possibly crash in) the
+  // doomed IC attempt before the plain link.
   @Test
-  fun retryFailureSurfacesRetryErrorNotOriginal() {
+  fun successfulPlainRetryKeepsIcOffForTheSameLinkArgs() {
+    val marker = freshMarker()
+    runNativeLinkWithIcFallback(
+      backend =
+        StubBackend(
+          listOf(
+            Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
+            Ok(NativeCompileOutcome(stderr = "")),
+          )
+        ),
+      icArgs = icArgs,
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      stderrSink = {},
+      wipeCache = {},
+    )
+    val next = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+    val output = mutableListOf<String>()
+
+    val result =
+      runNativeLinkWithIcFallback(
+        backend = next,
+        icArgs = icArgs,
+        plainArgs = plainArgs,
+        icOffMarker = marker,
+        stderrSink = { output += it },
+        wipeCache = { fail("IC-off link must not wipe the cache") },
+      )
+
+    assertTrue(result.isOk)
+    assertEquals(listOf(plainArgs), next.argsSeen)
+    assertEquals(emptyList(), output)
+  }
+
+  // A dependency or Kotlin upgrade changes the link args and may fix the
+  // konanc cache bug, so IC gets another chance.
+  @Test
+  fun changedLinkArgsTryIcAgain() {
+    val marker = freshMarker()
+    writeFileAsString(marker, icArgs.joinToString("\n"))
+    val upgradedIcArgs = icArgs + listOf("-l", "kotlinx-coroutines-core-1.12.0.klib")
+    val backend = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+
+    runNativeLinkWithIcFallback(
+      backend = backend,
+      icArgs = upgradedIcArgs,
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      stderrSink = {},
+      wipeCache = {},
+    )
+
+    assertEquals(listOf(upgradedIcArgs), backend.argsSeen)
+  }
+
+  // A genuine link error (e.g. a missing `main`) fails without IC too; that
+  // must not switch IC off.
+  @Test
+  fun plainRetryFailureSurfacesRetryErrorAndKeepsIcOn() {
     val backend =
       StubBackend(
         listOf(
@@ -370,35 +440,36 @@ class RunNativeLinkWithIcFallbackTest {
           Err(NativeCompileError.CompilationFailed(exitCode = 2, stderr = "warning: repeated\n")),
         )
       )
-
+    val marker = freshMarker()
     val output = mutableListOf<String>()
+
     val result =
       runNativeLinkWithIcFallback(
         backend = backend,
-        args = listOf("-target", "linux_x64"),
+        icArgs = icArgs,
+        plainArgs = plainArgs,
+        icOffMarker = marker,
         stderrSink = { output += it },
-        wipeCache = { true },
+        wipeCache = {},
       )
 
     val err = assertIs<NativeCompileError.CompilationFailed>(result.getError())
-    assertEquals(2, err.exitCode)
-    assertEquals(2, backend.calls)
     reportNativeCompileError(err, "linking", sink = { output += it + "\n" })
     assertEquals(
       listOf(
         "warning: repeated\n",
-        "note: cleared native IC cache; retrying link\n",
+        "note: incremental link failed; retrying without the native IC cache\n",
         "warning: repeated\n",
         "error: linking failed with exit code 2\n",
       ),
       output,
     )
+    assertFalse(fileExists(marker))
   }
 
-  // BackendUnavailable / InternalMisuse / NoCommand never reach here as
-  // the retry target, because they are either fallback-eligible (and
-  // handled by FallbackNativeCompilerBackend upstream) or genuinely
-  // unrecoverable. Only CompilationFailed can be cache-stale.
+  // BackendUnavailable / InternalMisuse / NoCommand are handled upstream by
+  // FallbackNativeCompilerBackend or are unrecoverable; only CompilationFailed
+  // can come from IC cache generation.
   @Test
   fun nonCompilationFailedErrorsSkipWipeAndRetry() {
     val errors: List<NativeCompileError> =
@@ -415,39 +486,16 @@ class RunNativeLinkWithIcFallbackTest {
       val result =
         runNativeLinkWithIcFallback(
           backend = backend,
-          args = listOf("-target", "linux_x64"),
-          wipeCache = {
-            wipeCalls++
-            true
-          },
+          icArgs = icArgs,
+          plainArgs = plainArgs,
+          icOffMarker = freshMarker(),
+          wipeCache = { wipeCalls++ },
         )
 
       assertEquals(err, result.getError(), "error=$err")
       assertEquals(1, backend.calls, "error=$err")
       assertEquals(0, wipeCalls, "error=$err")
     }
-  }
-
-  @Test
-  fun wipeFailureSkipsRetryAndReturnsOriginalError() {
-    val backend =
-      StubBackend(
-        listOf(Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "stale cache")))
-      )
-
-    val output = mutableListOf<String>()
-    val result =
-      runNativeLinkWithIcFallback(
-        backend = backend,
-        args = listOf("-target", "linux_x64"),
-        stderrSink = { output += it },
-        wipeCache = { false },
-      )
-
-    val err = assertIs<NativeCompileError.CompilationFailed>(result.getError())
-    assertEquals(1, err.exitCode)
-    assertEquals(1, backend.calls)
-    assertEquals(listOf("stale cache"), output)
   }
 }
 

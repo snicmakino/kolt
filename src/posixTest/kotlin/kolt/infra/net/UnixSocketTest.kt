@@ -8,7 +8,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.IntVar
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
+import platform.posix.AF_UNIX
 import platform.posix.EBADF
+import platform.posix.EPIPE
+import platform.posix.SOCK_STREAM
+import platform.posix.close
+import platform.posix.socketpair
 
 class UnixSocketTest {
   @Test
@@ -73,6 +83,25 @@ class UnixSocketTest {
       val result = socket.sendAll(byteArrayOf(1, 2, 3))
       val err = assertIs<UnixSocketError.SendFailed>(result.getError())
       assertEquals(EBADF, err.errno, "expected EBADF on send to -1")
+    }
+  }
+
+  // A daemon that crashes mid-request leaves the client writing to a closed
+  // peer. Without MSG_NOSIGNAL the default SIGPIPE disposition kills kolt
+  // (exit 141) before any error can be reported.
+  @OptIn(ExperimentalForeignApi::class)
+  @Test
+  fun sendAllToClosedPeerReturnsEpipeInsteadOfRaisingSigpipe() {
+    val (local, peer) = memScoped {
+      val fds = allocArray<IntVar>(2)
+      assertEquals(0, socketpair(AF_UNIX, SOCK_STREAM, 0, fds))
+      fds[0] to fds[1]
+    }
+    close(peer)
+    UnixSocket(UnixSocketHandle(local)).use { socket ->
+      val result = socket.sendAll(byteArrayOf(1, 2, 3))
+      val err = assertIs<UnixSocketError.SendFailed>(result.getError())
+      assertEquals(EPIPE, err.errno)
     }
   }
 

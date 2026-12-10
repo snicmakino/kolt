@@ -55,9 +55,9 @@ internal fun cleanDaemonIcStateForProject(
 }
 
 // Wipes the project-local Native incremental-compile cache for the given
-// profile only; the inactive profile's cache is preserved. Used by the
-// link-stage retry path when konanc returns a non-zero exit code (which
-// can be cache corruption indistinguishable from a real source error).
+// profile only; the inactive profile's cache is preserved. The link-stage
+// fallback drops it after a failed IC link so a half-built cache is never
+// reused.
 internal fun wipeNativeIcCache(config: KoltConfig, profile: Profile): Boolean {
   val cacheDir = nativeIcCacheDir(config, profile)
   if (!fileExists(cacheDir)) return true
