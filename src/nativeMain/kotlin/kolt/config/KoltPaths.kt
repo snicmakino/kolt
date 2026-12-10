@@ -13,6 +13,7 @@ internal val nativeDaemonSocketName: String =
 
 internal data class KoltPaths(val home: String) {
   val cacheBase: String = "$home/.kolt/cache"
+  val nativeCacheDir: String = "$home/.kolt/native-cache"
   val toolsDir: String = "$home/.kolt/tools"
   val toolchainsDir: String = "$home/.kolt/toolchains"
   val stateDir: String = "$home/.kolt/state"
