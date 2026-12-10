@@ -13,11 +13,15 @@ internal val nativeDaemonSocketName: String =
 
 internal data class KoltPaths(val home: String) {
   val cacheBase: String = "$home/.kolt/cache"
+  val nativeCacheBase: String = "$home/.kolt/native-cache"
   val toolsDir: String = "$home/.kolt/tools"
   val toolchainsDir: String = "$home/.kolt/toolchains"
   val stateDir: String = "$home/.kolt/state"
   val daemonBaseDir: String = "$home/.kolt/daemon"
   val daemonIcDir: String = "$daemonBaseDir/ic"
+
+  // konanc's static library caches (`-Xauto-cache-dir`), shared machine-wide.
+  fun nativeCacheDir(compilerVersion: String): String = "$nativeCacheBase/$compilerVersion"
 
   fun daemonDir(projectHash: String, kotlinVersion: String): String =
     "$daemonBaseDir/$projectHash/$kotlinVersion"

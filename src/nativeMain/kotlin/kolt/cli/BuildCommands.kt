@@ -903,13 +903,7 @@ private fun doNativeBuildInner(
   // ADR 0014 stage 2 × ADR 0023 §1: skip the native link step for library
   // kind; stage 1 already produced the `.klib` artifact.
   if (stagePlan.linkMain != null) {
-    val cacheDir = nativeIcCacheDir(config, profile)
-    ensureDirectoryRecursive(cacheDir).getOrElse { error ->
-      eprintError("could not create directory ${error.path}")
-      return Err(EXIT_BUILD_ERROR)
-    }
-
-    fun linkArgs(incremental: Boolean): List<String> =
+    fun linkArgs(cache: NativeLinkCache): List<String> =
       nativeLinkCommand(
           config,
           main = stagePlan.linkMain,
@@ -917,23 +911,51 @@ private fun doNativeBuildInner(
           klibs = klibs,
           profile = profile,
           konanDataDir = paths.konanDataDir(config.kotlin.effectiveCompiler),
-          incremental = incremental,
+          cache = cache,
         )
         .args
         .drop(1)
-    println("linking ${config.name} (native)...")
-    runNativeLinkWithIcFallback(
-        backend,
-        icArgs = linkArgs(incremental = true),
-        plainArgs = linkArgs(incremental = false),
-        icOffMarker = nativeIcOffMarkerPath(config, profile),
-        icLinkLog = nativeIcLinkLogPath(config, profile),
-        wipeCache = { wipeNativeIcCache(config, profile) },
-      )
-      .getOrElse { error ->
-        reportNativeCompileError(error, "linking")
+    val fallback = nativeLinkFallback(config.build.target, profile)
+    if (fallback != NativeLinkFallback.NoCache) {
+      ensureDirectoryRecursive(nativeIcCacheDir(config, profile)).getOrElse { error ->
+        eprintError("could not create directory ${error.path}")
         return Err(EXIT_BUILD_ERROR)
       }
+    }
+    println("linking ${config.name} (native)...")
+    val linked =
+      when (fallback) {
+        NativeLinkFallback.NoCache ->
+          runNativeCompileAttempt(backend, linkArgs(NativeLinkCache.None))
+        NativeLinkFallback.IcThenPlain,
+        NativeLinkFallback.IcThenAutoCacheThenPlain -> {
+          val autoCache =
+            NativeLinkCache.AutoCache(
+              from = paths.cacheBase,
+              dir = paths.nativeCacheDir(config.kotlin.effectiveCompiler),
+            )
+          runNativeLinkWithIcFallback(
+            backend,
+            icArgs = linkArgs(NativeLinkCache.Incremental),
+            autoCache =
+              if (fallback == NativeLinkFallback.IcThenAutoCacheThenPlain)
+                NativeLinkAttempt(
+                  linkArgs(autoCache),
+                  nativeAutoCacheLinkLogPath(config, profile),
+                  autoCache.dir,
+                )
+              else null,
+            plainArgs = linkArgs(NativeLinkCache.None),
+            icOffMarker = nativeIcOffMarkerPath(config, profile),
+            icLinkLog = nativeIcLinkLogPath(config, profile),
+            wipeCache = { wipeNativeIcCache(config, profile) },
+          )
+        }
+      }
+    linked.getOrElse { error ->
+      reportNativeCompileError(error, "linking")
+      return Err(EXIT_BUILD_ERROR)
+    }
   }
 
   if (!fileExists(artifactPath)) {
@@ -987,14 +1009,16 @@ internal fun reportNativeCompileError(
 // konanc's exit code cannot tell a source error from a failure to build the
 // per-library IC cache (#682: an atomicfu klib crashes cache generation, and
 // retrying with IC crashes again), so any CompilationFailed retries once
-// without IC. Source errors are caught at stage 1, so the extra attempt is
-// rare outside cache failures. A plain link that succeeds records the IC
-// args so later builds skip the doomed IC attempt until those args change.
-// The IC attempt's output goes to `icLinkLog` and is shown only when no
+// without IC: with static library caches when `autoCache` is given, then
+// uncached. Source errors are caught at stage 1, so the extra attempts are
+// rare outside cache failures. A retry that succeeds records the IC args and
+// its mode so later builds start from that mode until those args change.
+// Attempts that may be retried log their output and show it only when no
 // retry follows: a cache failure dumps hundreds of lines of IR (#684).
 internal fun runNativeLinkWithIcFallback(
   backend: NativeCompilerBackend,
   icArgs: List<String>,
+  autoCache: NativeLinkAttempt? = null,
   plainArgs: List<String>,
   icOffMarker: String,
   icLinkLog: String,
@@ -1003,36 +1027,105 @@ internal fun runNativeLinkWithIcFallback(
   wipeCache: () -> Unit,
 ): Result<NativeCompileOutcome, NativeCompileError> {
   val icKey = icArgs.joinToString("\n")
-  if (readFileAsString(icOffMarker).get() == icKey) {
-    return runNativeCompileAttempt(backend, plainArgs, stderrSink)
+  val note: (String) -> Unit = {
+    eprintNote(it, policy = policy, sink = { line -> stderrSink(line + "\n") })
   }
+  val recorded = readFileAsString(icOffMarker).get()?.let { parseIcOffMarker(it, icKey) }
+
+  fun linkPlain(): Result<NativeCompileOutcome, NativeCompileError> {
+    val result = runNativeCompileAttempt(backend, plainArgs, stderrSink)
+    if (result.isOk && recorded != NativeLinkMode.Plain) {
+      recordLinkMode(icOffMarker, NativeLinkMode.Plain, icKey)
+    }
+    return result
+  }
+
+  fun linkAutoCacheThenPlain(
+    attempt: NativeLinkAttempt
+  ): Result<NativeCompileOutcome, NativeCompileError> {
+    if (attempt.cacheDir != null) {
+      ensureDirectoryRecursive(attempt.cacheDir).getOrElse {
+        eprintWarning(
+          "could not create directory ${it.path}; linking without static library caches"
+        )
+        return runNativeCompileAttempt(backend, plainArgs, stderrSink)
+      }
+    }
+    val result = runLoggedLinkAttempt(backend, attempt, stderrSink)
+    val error = result.getError()
+    if (error !is NativeCompileError.CompilationFailed) {
+      if (result.isOk && recorded != NativeLinkMode.AutoCache) {
+        recordLinkMode(icOffMarker, NativeLinkMode.AutoCache, icKey)
+      }
+      return result
+    }
+    note(
+      "link with static library caches failed (konanc exit code ${error.exitCode}, " +
+        "output in ${attempt.log}); retrying without caches"
+    )
+    return linkPlain()
+  }
+
+  when (recorded) {
+    NativeLinkMode.Plain -> return linkPlain()
+    NativeLinkMode.AutoCache -> if (autoCache != null) return linkAutoCacheThenPlain(autoCache)
+    null -> {}
+  }
+  val first = runLoggedLinkAttempt(backend, NativeLinkAttempt(icArgs, icLinkLog), stderrSink)
+  val firstError = first.getError()
+  if (firstError !is NativeCompileError.CompilationFailed) return first
+  wipeCache()
+  val failed =
+    "incremental link failed (konanc exit code ${firstError.exitCode}, output in $icLinkLog)"
+  if (autoCache != null) {
+    note("$failed; retrying with static library caches")
+    return linkAutoCacheThenPlain(autoCache)
+  }
+  note("$failed; retrying without the native IC cache")
+  return linkPlain()
+}
+
+internal class NativeLinkAttempt(
+  val args: List<String>,
+  val log: String,
+  val cacheDir: String? = null,
+)
+
+private enum class NativeLinkMode(val tag: String) {
+  AutoCache("auto-cache"),
+  Plain("plain"),
+}
+
+private fun parseIcOffMarker(content: String, icKey: String): NativeLinkMode? {
+  if (content.substringAfter('\n') != icKey) return null
+  val tag = content.substringBefore('\n')
+  return NativeLinkMode.entries.firstOrNull { it.tag == tag }
+}
+
+private fun recordLinkMode(icOffMarker: String, mode: NativeLinkMode, icKey: String) {
+  writeFileAsString(icOffMarker, "${mode.tag}\n$icKey").getOrElse {
+    eprintWarning("could not write ${it.path}; the next build retries incremental linking")
+  }
+}
+
+// The log is kept only on CompilationFailed, which the caller retries.
+private fun runLoggedLinkAttempt(
+  backend: NativeCompilerBackend,
+  attempt: NativeLinkAttempt,
+  stderrSink: (String) -> Unit,
+): Result<NativeCompileOutcome, NativeCompileError> {
   // A backend that cannot write the log leaves it alone; an earlier run's log
   // must not be shown as this run's output.
-  deleteFile(icLinkLog)
-  val first = runNativeCompileAttempt(backend, icArgs, stderrSink, outputLog = icLinkLog)
-  val firstError = first.getError()
-  if (firstError !is NativeCompileError.CompilationFailed) {
-    readFileAsString(icLinkLog)
+  deleteFile(attempt.log)
+  val result = runNativeCompileAttempt(backend, attempt.args, stderrSink, outputLog = attempt.log)
+  if (result.getError() !is NativeCompileError.CompilationFailed) {
+    readFileAsString(attempt.log)
       .get()
       ?.takeIf { it.isNotEmpty() }
       ?.let { stderrSink(maybeStripAnsi(it)) }
-    deleteFile(icLinkLog)
-    return first
+    deleteFile(attempt.log)
   }
-  wipeCache()
-  eprintNote(
-    "incremental link failed (konanc exit code ${firstError.exitCode}, output in $icLinkLog); " +
-      "retrying without the native IC cache",
-    policy = policy,
-    sink = { stderrSink(it + "\n") },
-  )
-  val retry = runNativeCompileAttempt(backend, plainArgs, stderrSink)
-  if (retry.isOk) {
-    writeFileAsString(icOffMarker, icKey).getOrElse {
-      eprintWarning("could not write ${it.path}; the next build retries incremental linking")
-    }
-  }
-  return retry
+  return result
 }
 
 private fun newestDefMtime(config: KoltConfig): Long? {
