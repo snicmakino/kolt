@@ -551,6 +551,49 @@ class RunNativeLinkWithIcFallbackTest {
     assertEquals(listOf(false, true), dirExistedAtCall)
   }
 
+  // Otherwise a home dir without room for the cache repeats the failing IC
+  // attempt on every build.
+  @Test
+  fun uncreatableCacheDirLinksUncachedAndRecordsIt() {
+    val marker = freshMarker()
+    val blocker = "${marker.substringBeforeLast('/')}/not-a-dir"
+    writeFileAsString(blocker, "")
+    val attempt =
+      NativeLinkAttempt(autoCacheArgs, log = "$blocker.log", cacheDir = "$blocker/2.5.0")
+    val backend =
+      StubBackend(
+        listOf(
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
+          Ok(NativeCompileOutcome(stderr = "")),
+        )
+      )
+
+    runNativeLinkWithIcFallback(
+      backend = backend,
+      icArgs = icArgs,
+      autoCache = attempt,
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      icLinkLog = logBeside(marker),
+      stderrSink = {},
+      wipeCache = {},
+    )
+    val next = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+    runNativeLinkWithIcFallback(
+      backend = next,
+      icArgs = icArgs,
+      autoCache = attempt,
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      icLinkLog = logBeside(marker),
+      stderrSink = {},
+      wipeCache = {},
+    )
+
+    assertEquals(listOf(icArgs, plainArgs), backend.argsSeen)
+    assertEquals(listOf(plainArgs), next.argsSeen)
+  }
+
   @Test
   fun successfulAutoCacheRetryStartsLaterBuildsFromAutoCache() {
     val marker = freshMarker()

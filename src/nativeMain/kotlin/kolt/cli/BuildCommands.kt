@@ -1048,7 +1048,7 @@ internal fun runNativeLinkWithIcFallback(
         eprintWarning(
           "could not create directory ${it.path}; linking without static library caches"
         )
-        return runNativeCompileAttempt(backend, plainArgs, stderrSink)
+        return linkPlain()
       }
     }
     val result = runLoggedLinkAttempt(backend, attempt, stderrSink)
