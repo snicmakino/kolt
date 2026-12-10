@@ -201,12 +201,16 @@ internal fun scaffoldProject(targetDir: String, options: ScaffoldOptions): Resul
 
   val gitDirPath = resolveInTarget(targetDir, GIT_DIR)
   if (!fileExists(gitDirPath) && !isInsideExistingGitWorktree(targetDir)) {
-    val cmd =
-      if (targetDir.isCurrent()) listOf("git", "init", "-q")
-      else listOf("git", "-C", targetDir, "init", "-q")
-    val err = executeCommand(cmd).getError()
+    val err = executeCommand(gitIn(targetDir, "init", "-q")).getError()
     if (err == null) {
       println("initialized git repository")
+      initialBranchCommand(targetDir, isDefaultBranchConfigured(targetDir))?.let { cmd ->
+        executeCommand(cmd).getError()?.let { branchErr ->
+          eprintWarning(
+            "could not set initial branch to main (${formatProcessError(branchErr, "git symbolic-ref")})"
+          )
+        }
+      }
     } else {
       eprintWarning("could not run git init (${formatProcessError(err, "git init")})")
     }
@@ -265,9 +269,21 @@ private fun String.isCurrent(): Boolean = isEmpty() || this == "."
 // failure (missing git, permission denied) is treated as "not in a
 // worktree" — false negatives are safe (we'd just create a fresh `.git/`);
 // false positives would be worse.
-private fun isInsideExistingGitWorktree(targetDir: String): Boolean {
-  val cmd =
-    if (targetDir.isCurrent()) listOf("git", "rev-parse", "--is-inside-work-tree")
-    else listOf("git", "-C", targetDir, "rev-parse", "--is-inside-work-tree")
-  return executeCommandQuiet(cmd).getError() == null
-}
+private fun isInsideExistingGitWorktree(targetDir: String): Boolean =
+  executeCommandQuiet(gitIn(targetDir, "rev-parse", "--is-inside-work-tree")).getError() == null
+
+// Probed after `git init`: an `includeIf "gitdir:..."` default branch is only
+// visible once the repository exists, yet git init honors it (git 2.43). A
+// probe failure reads as "unset", which at worst points HEAD at main.
+private fun isDefaultBranchConfigured(targetDir: String): Boolean =
+  executeCommandQuiet(gitIn(targetDir, "config", "--get", "init.defaultBranch")).getError() == null
+
+// Not `git init -b main`: -b needs git 2.28+.
+internal fun initialBranchCommand(
+  targetDir: String,
+  defaultBranchConfigured: Boolean,
+): List<String>? =
+  if (defaultBranchConfigured) null else gitIn(targetDir, "symbolic-ref", "HEAD", "refs/heads/main")
+
+private fun gitIn(targetDir: String, vararg args: String): List<String> =
+  if (targetDir.isCurrent()) listOf("git", *args) else listOf("git", "-C", targetDir, *args)
