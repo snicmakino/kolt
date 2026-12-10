@@ -8,13 +8,13 @@ date: 2026-04-09
 ## Summary
 
 - `kolt.toml` is parsed with ktoml 0.7.1; human-authored config needs comments, quote-free keys, and no trailing-comma traps. (§1)
-- `kolt.lock` stays on kotlinx-serialization-json; machine-written output needs deterministic serialisation and schema evolution, not human ergonomics. (§2)
+- `kolt.lock` stays on kotlinx-serialization-json; machine-written output needs deterministic serialisation and schema evolution, not human ergonomics. It pins JVM dependencies and `[tools]` jars, not native dependencies. (§2)
 - ktoml deserialises quoted map keys with the surrounding quotes still attached; `parseConfig` strips one leading-and-trailing `"` pair from every map key. (§3)
 - Neither format is binary; both are diffable, grep-able, and editable — a hard requirement. (§4)
 
 ## Context and Problem Statement
 
-kolt has two persistent file formats: `kolt.toml` (human-authored project config containing project name, target, main class, source layout, dependencies, compiler plugins, repositories, toolchain versions, and formatter options) and `kolt.lock` (machine-written resolved dependency graph with pinned versions, sha256 hashes, source URLs, and native `available-at` redirect chains).
+kolt has two persistent file formats: `kolt.toml` (human-authored project config containing project name, target, main class, source layout, dependencies, compiler plugins, repositories, toolchain versions, and formatter options) and `kolt.lock` (machine-written resolved JVM dependency graph with pinned versions, sha256 hashes, and `available-at` redirect targets, plus `[tools]` jar pins).
 
 The Phase 1 prototype used JSON for both. As soon as dependencies, plugins, repositories, and nested tables appeared, JSON became painful: no comments, quote-heavy keys, trailing-comma errors on reordering, and escalating brace depth for nested tables. Cargo, Poetry, and uv have already converged on TOML for the same role and the same reasons.
 
@@ -24,7 +24,7 @@ The lockfile is different — never edited by hand, so human ergonomics are irre
 
 - Users must be able to comment out a dependency or annotate a pinned version in `kolt.toml`.
 - Lockfile diffs must be stable across runs so a changed line signals a real dependency move.
-- Schema evolution (`v1 → v2 → v3`) must require no hand-written JSON walking.
+- Schema evolution (`v1 → v2 → v3 → v4`) must require no hand-written JSON walking.
 - No new Kotlin/Native-incompatible dependency.
 
 ## Decision Outcome
@@ -43,6 +43,9 @@ Schema history:
 
 - **v1 → v2**: added `LockEntry.transitive: Boolean = false` so direct vs transitive origin is recoverable from the lockfile alone.
 - **v2 → v3**: added `LockEntry.test: Boolean = false` so main vs test closure is recoverable offline (spec `main-test-closure-separation`). Per the pre-v1 clean-break policy (CLAUDE.md), `parseLockfile` rejects v1 and v2 with `LockfileError.UnsupportedVersion`; users regenerate via `kolt deps install`. ADR 0027 §1 consumes this flag to keep test-origin deps out of the runtime classpath manifest.
+- **v3 → v4**: added `classpath_bundles` for `[classpaths.<name>]` (#318). `tools_bundles` for `[tools]` (#403) later joined v4 as a defaulted field. `parseLockfile` rejects every version but v4; `kolt fetch` and `kolt add` regenerate an older lockfile, other commands exit with an error.
+
+Native dependencies are not locked: native builds never read `kolt.lock`, and `kolt update` on a native target writes only `[tools]` pins (removing `kolt.lock` when there are none). Native lockfile support is #688.
 
 Tests live in `LockfileTest.kt`.
 
@@ -59,7 +62,7 @@ Neither `kolt.toml` nor `kolt.lock` is binary. Both are diffable, grep-able, and
 **Positive**
 - Users can comment out a dependency or annotate a pinned version in `kolt.toml`.
 - Lockfile diffs are stable and reviewable; a changed line is a meaningful signal.
-- Schema evolution (v1 → v2 → v3 lockfile bumps) required only `@SerialName` and a version-discriminated parser — no hand-written JSON walking.
+- Schema evolution (v1 → v4 lockfile bumps) required only `@SerialName` and a version-discriminated parser — no hand-written JSON walking.
 - TOML is familiar to anyone who has used Cargo, Poetry, or uv.
 
 **Negative**
@@ -82,5 +85,5 @@ Neither `kolt.toml` nor `kolt.lock` is binary. Both are diffable, grep-able, and
 ## Related
 
 - `src/nativeMain/kotlin/kolt/config/Config.kt` — `parseConfig` and the quoted-key workaround
-- `src/nativeMain/kotlin/kolt/resolve/Lockfile.kt` — v3 schema, JSON writer (v1/v2 rejected per pre-v1 clean-break)
+- `src/nativeMain/kotlin/kolt/resolve/Lockfile.kt` — v4 schema, JSON writer (v1–v3 rejected per pre-v1 clean-break)
 - Commit `3325d37` — migration from `kolt.json` to `kolt.toml`

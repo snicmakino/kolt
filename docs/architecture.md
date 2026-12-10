@@ -39,7 +39,7 @@ kolt is a Kotlin build tool distributed as a single Kotlin/Native binary. It rea
 | `build/daemon` | `DaemonCompilerBackend` — connect-or-spawn with exponential backoff. Daemon JAR and BTA impl JAR resolution. Bootstrap JDK provisioning. |
 | `build/nativedaemon` | `NativeDaemonBackend` — same connect-or-spawn pattern for the native daemon. Konanc JAR discovery and daemon preconditions. |
 | `nativedaemon/wire` | Frame codec and message types for the native daemon (`NativeCompile` / `NativeCompileResult`). Mirrors the JVM daemon protocol but with flat konanc arg lists instead of structured `Compile` fields. |
-| `resolve` | Transitive dependency resolution via POM/Gradle module metadata. Lockfile (v2, SHA-256 hashes). Plugin JAR fetching. |
+| `resolve` | Transitive dependency resolution via POM/Gradle module metadata. Lockfile (v4, SHA-256 hashes; JVM dependencies and `[tools]` jars only). Plugin JAR fetching. |
 | `daemon` | JVM daemon wire codec and client-side framing (4-byte length + JSON). |
 | `tool` | Download and manage kotlinc, the JVM compiler image, konanc, and JDK under `~/.kolt/toolchains/`. |
 | `infra` | `fork`/`execvp` process execution, `spawnDetached` (double-fork for daemon), Unix socket client, inotify, SHA-256, HTTP downloads (libcurl cinterop). |
@@ -111,7 +111,7 @@ Both daemons share the spawn and connect pattern; they differ in tuning.
 - Resolves transitive dependencies via BFS over POM metadata
 - Supports Maven repositories, Gradle module metadata, version intervals, exclusions
 - Global cache at `~/.kolt/cache/` (Maven-compatible layout)
-- `kolt.lock` is the single source of truth for versions and SHA-256 hashes
+- On JVM targets, `kolt.lock` (v4) is the single source of truth for versions and SHA-256 hashes. Native dependencies are not pinned yet ([#688](https://github.com/snicmakino/kolt/issues/688))
 - Hash mismatch → hard error (no silent re-download)
 
 ## Error handling

@@ -95,6 +95,25 @@ class FileSystemTest {
     assertFalse(fileExists("$testTempRoot/kolt_nonexistent_file.txt"))
   }
 
+  // Catches: a failed removal reported as success (the unchecked `deleteFile` shape).
+  @Test
+  fun removeFileReturnsErrWhenRemovalFails() {
+    val path = "$testTempRoot/kolt_remove_missing.txt"
+    assertEquals(RemoveFailed(path), removeFile(path).getError())
+  }
+
+  @Test
+  fun removeFileDeletesExistingFile() {
+    val path = "$testTempRoot/kolt_remove_existing.txt"
+    writeTestFile(path, "x")
+    try {
+      assertNotNull(removeFile(path).get())
+      assertFalse(fileExists(path))
+    } finally {
+      remove(path)
+    }
+  }
+
   @Test
   fun canWriteReturnsTrueForWritableDirectory() {
     val dir = "$testTempRoot/kolt_can_write_writable_${platform.posix.getpid()}"

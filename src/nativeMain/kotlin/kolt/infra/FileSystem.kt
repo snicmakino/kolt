@@ -123,6 +123,10 @@ fun deleteFile(path: String) {
 data class RemoveFailed(val path: String)
 
 @OptIn(ExperimentalForeignApi::class)
+fun removeFile(path: String): Result<Unit, RemoveFailed> =
+  if (remove(path) == 0) Ok(Unit) else Err(RemoveFailed(path))
+
+@OptIn(ExperimentalForeignApi::class)
 fun removeDirectoryRecursive(path: String): Result<Unit, RemoveFailed> {
   val dir = opendir(path) ?: return Err(RemoveFailed(path))
   try {
