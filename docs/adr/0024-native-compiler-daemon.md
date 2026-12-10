@@ -12,7 +12,7 @@ date: 2026-04-19
 - The native daemon is a separate process from the JVM daemon per ADR 0020 §2: `konan.home` is JVM-global, the embeddable jars differ, and native build frequency is lower. Socket: `~/.kolt/daemon/<projectHash>/<kotlinVersion>/native-daemon.sock`. (§3)
 - Wire protocol reuses ADR 0016's frame format (u32 length + JSON) with a new `NativeCompile { args: List<String> }` / `NativeCompileResult { exitCode: Int, stderr: String }` message pair. Args are passed as a flat list; no structured compilation API exists for native. (§4)
 - Both build stages (library and link) go through the daemon; the client calls it twice per build as it currently calls `konanc` twice. (§5)
-- IC flags (`-Xenable-incremental-compilation`, `-Xic-cache-dir`) pass through as konanc args; the daemon does not manage IC state. (§6)
+- IC flags (`-Xenable-incremental-compilation`, `-Xic-cache-dir`) pass through as konanc args; the daemon does not manage IC state. A failed IC link falls back to static library caches (linuxX64 debug), then to an uncached link, and remembers the mode that worked. (§6)
 - A reply the client cannot decode raises `NativeCompileError.BackendUnavailable.WireMismatch`; the client sends `Message.Shutdown` best-effort, prints one stderr line via `StaleDaemonNotice`, falls back to the `konanc` subprocess for the in-flight stage, and lets the next invocation spawn a fresh daemon (introduced in #379). (§9)
 - A connection lost before the reply means the daemon crashed (`BackendUnavailable.Crashed`, #684): no `Shutdown`, a crash warning instead of the stale notice, same subprocess fallback. (§9)
 
@@ -101,8 +101,8 @@ The daemon treats both identically — it calls `K2Native.exec()` with whatever 
 
 IC flags (`-Xenable-incremental-compilation`, `-Xic-cache-dir`) are part of the konanc args the client sends. The daemon does not interpret, manage, or cache IC state — it is a transparent execution vehicle. IC cache lives on disk at `build/.ic-cache/` (managed by konanc itself). This differs from the JVM daemon (ADR 0019), where BTA manages IC state server-side; the difference is unavoidable as no BTA exists for native.
 
-A link that fails with IC (konanc can fail or crash building a dependency's per-library cache, #682) is retried once without the IC flags after wiping the cache. When that plain link succeeds, kolt records the IC link args in `build/<profile>/<target>/.ic-off` and links without IC while they stay the same; a dependency or Kotlin change, or `kolt clean`, re-enables IC.
-The IC attempt's konanc output goes to `build/<profile>/<target>/ic-link.log`; the terminal shows it only when no plain retry follows, otherwise one note names the log (#684).
+A link that fails with IC (konanc can fail or crash building a dependency's per-library cache, #682) is retried without the IC flags after wiping the cache. On a linuxX64 debug link the retry first uses konanc's static library caches (`-Xauto-cache-from=~/.kolt/cache -Xauto-cache-dir=~/.kolt/native-cache/<compiler version>`, shared machine-wide), then links uncached (#692, #693; other targets follow in #695). When a retry succeeds, kolt records the IC link args and the mode that worked in `build/<profile>/<target>/.ic-off` and starts from that mode while the args stay the same; a dependency or Kotlin change, or `kolt clean`, re-enables IC. kolt does not predict IC failure from the dependency graph. Release links pass no cache flags at all, since konanc ignores caches under `-opt` and warns that it does.
+The output of the IC and static-cache attempts goes to `ic-link.log` and `auto-cache-link.log` beside the marker; the terminal shows it only when no retry follows, otherwise one note names the log (#684).
 
 ### §7 Fallback
 

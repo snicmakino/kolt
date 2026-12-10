@@ -20,6 +20,9 @@ internal data class KoltPaths(val home: String) {
   val daemonBaseDir: String = "$home/.kolt/daemon"
   val daemonIcDir: String = "$daemonBaseDir/ic"
 
+  // konanc's static library caches (`-Xauto-cache-dir`), shared machine-wide.
+  fun nativeCacheVersionDir(compilerVersion: String): String = "$nativeCacheDir/$compilerVersion"
+
   fun daemonDir(projectHash: String, kotlinVersion: String): String =
     "$daemonBaseDir/$projectHash/$kotlinVersion"
 

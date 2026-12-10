@@ -342,12 +342,17 @@ class BuilderTest {
   }
 
   @Test
-  fun nonIncrementalNativeLinkCommandDropsOnlyTheIcFlags() {
+  fun uncachedNativeLinkCommandDropsOnlyTheIcFlags() {
     val config = testConfig(target = "linuxX64")
     val ic = nativeLinkCommand(config, main = "com.example.main", konanDataDir = "/k")
 
     val plain =
-      nativeLinkCommand(config, main = "com.example.main", konanDataDir = "/k", incremental = false)
+      nativeLinkCommand(
+        config,
+        main = "com.example.main",
+        konanDataDir = "/k",
+        cache = NativeLinkCache.None,
+      )
 
     assertEquals(
       ic.args -
@@ -355,6 +360,48 @@ class BuilderTest {
       plain.args,
     )
     assertEquals(ic.outputPath, plain.outputPath)
+  }
+
+  @Test
+  fun autoCacheNativeLinkCommandAddsStaticCacheFlagsInsteadOfIcFlags() {
+    val config = testConfig(target = "linuxX64")
+    val plain =
+      nativeLinkCommand(
+        config,
+        main = "com.example.main",
+        konanDataDir = "/k",
+        cache = NativeLinkCache.None,
+      )
+
+    val autoCache =
+      nativeLinkCommand(
+        config,
+        main = "com.example.main",
+        konanDataDir = "/k",
+        cache =
+          NativeLinkCache.AutoCache(from = "/h/.kolt/cache", dir = "/h/.kolt/native-cache/2.5.0"),
+      )
+
+    assertEquals(
+      plain.args.dropLast(2) +
+        listOf("-Xauto-cache-from=/h/.kolt/cache", "-Xauto-cache-dir=/h/.kolt/native-cache/2.5.0") +
+        plain.args.takeLast(2),
+      autoCache.args,
+    )
+  }
+
+  // konanc ignores every cache under -opt and warns about it; auto-cache
+  // reaches other targets only with #695.
+  @Test
+  fun nativeLinkFallbackTriesAutoCacheOnlyForLinuxX64DebugAndNoCacheForRelease() {
+    assertEquals(
+      NativeLinkFallback.IcThenAutoCacheThenPlain,
+      nativeLinkFallback("linuxX64", Profile.Debug),
+    )
+    assertEquals(NativeLinkFallback.IcThenPlain, nativeLinkFallback("macosArm64", Profile.Debug))
+    assertEquals(NativeLinkFallback.IcThenPlain, nativeLinkFallback("linuxArm64", Profile.Debug))
+    assertEquals(NativeLinkFallback.NoCache, nativeLinkFallback("linuxX64", Profile.Release))
+    assertEquals(NativeLinkFallback.NoCache, nativeLinkFallback("macosArm64", Profile.Release))
   }
 
   @Test
@@ -823,7 +870,6 @@ class BuilderTest {
     assertFalse(cmd.args.contains("-g"))
     assertEquals("build/release/linuxX64/my-app.kexe", cmd.outputPath)
     assertTrue(cmd.args.contains("-Xinclude=build/release/linuxX64/my-app-klib"))
-    assertTrue(cmd.args.contains("-Xic-cache-dir=build/release/linuxX64/.ic-cache"))
   }
 
   @Test

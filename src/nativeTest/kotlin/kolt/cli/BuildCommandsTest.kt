@@ -285,6 +285,31 @@ class RunNativeLinkWithIcFallbackTest {
 
   private fun logBeside(marker: String): String = "${marker.substringBeforeLast('/')}/ic-link.log"
 
+  private val autoCacheArgs = listOf("-target", "linux_x64", "-Xauto-cache-from=/c")
+
+  private fun autoCacheBeside(marker: String): NativeLinkAttempt =
+    NativeLinkAttempt(
+      autoCacheArgs,
+      log = "${marker.substringBeforeLast('/')}/auto-cache-link.log",
+      cacheDir = "${marker.substringBeforeLast('/')}/native-cache/2.5.0",
+    )
+
+  private fun linkWithAutoCache(
+    backend: StubBackend,
+    marker: String,
+    events: MutableList<String> = mutableListOf(),
+  ): Result<NativeCompileOutcome, NativeCompileError> =
+    runNativeLinkWithIcFallback(
+      backend = backend,
+      icArgs = icArgs,
+      autoCache = autoCacheBeside(marker),
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      icLinkLog = logBeside(marker),
+      stderrSink = { events += it },
+      wipeCache = { events += "wipe" },
+    )
+
   @Test
   fun compileAttemptForwardsSuccessfulStderrWithoutChangingOutcome() {
     val stderr = "warning: deprecated\n  source detail\n\nwarning: another warning"
@@ -437,13 +462,22 @@ class RunNativeLinkWithIcFallbackTest {
   @Test
   fun changedLinkArgsTryIcAgain() {
     val marker = freshMarker()
-    writeFileAsString(marker, icArgs.joinToString("\n"))
+    linkWithAutoCache(
+      StubBackend(
+        listOf(
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
+          Ok(NativeCompileOutcome(stderr = "")),
+        )
+      ),
+      marker,
+    )
     val upgradedIcArgs = icArgs + listOf("-l", "kotlinx-coroutines-core-1.12.0.klib")
     val backend = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
 
     runNativeLinkWithIcFallback(
       backend = backend,
       icArgs = upgradedIcArgs,
+      autoCache = autoCacheBeside(marker),
       plainArgs = plainArgs,
       icOffMarker = marker,
       icLinkLog = logBeside(marker),
@@ -452,6 +486,165 @@ class RunNativeLinkWithIcFallbackTest {
     )
 
     assertEquals(listOf(upgradedIcArgs), backend.argsSeen)
+  }
+
+  // #692: static library caches link ci-lap in ~11 s where an uncached link
+  // takes ~33 s, so they come before the uncached link.
+  @Test
+  fun icLinkFailureRetriesWithAutoCacheBeforeLinkingUncached() {
+    val backend =
+      StubBackend(
+        listOf(
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
+          Ok(NativeCompileOutcome(stderr = "")),
+        ),
+        loggedOutput = listOf("cache build failed\n", "warning: from auto-cache\n"),
+      )
+    val marker = freshMarker()
+    val events = mutableListOf<String>()
+
+    val result = linkWithAutoCache(backend, marker, events)
+
+    assertTrue(result.isOk)
+    assertEquals(listOf(icArgs, autoCacheArgs), backend.argsSeen)
+    assertEquals(
+      listOf(
+        "wipe",
+        "note: incremental link failed (konanc exit code 1, output in ${logBeside(marker)}); " +
+          "retrying with static library caches\n",
+        "warning: from auto-cache\n",
+      ),
+      events,
+    )
+  }
+
+  // konanc rejects a missing -Xauto-cache-dir outright, so a fresh machine
+  // would never get static caches.
+  @Test
+  fun autoCacheAttemptCreatesTheCacheDirFirst() {
+    val marker = freshMarker()
+    val cacheDir = autoCacheBeside(marker).cacheDir!!
+    val dirExistedAtCall = mutableListOf<Boolean>()
+    val backend =
+      object : NativeCompilerBackend {
+        override fun compile(
+          args: List<String>,
+          outputLog: String?,
+        ): Result<NativeCompileOutcome, NativeCompileError> {
+          dirExistedAtCall += fileExists(cacheDir)
+          return if (args == icArgs) Err(NativeCompileError.CompilationFailed(1, ""))
+          else Ok(NativeCompileOutcome(stderr = ""))
+        }
+      }
+
+    runNativeLinkWithIcFallback(
+      backend = backend,
+      icArgs = icArgs,
+      autoCache = autoCacheBeside(marker),
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      icLinkLog = logBeside(marker),
+      stderrSink = {},
+      wipeCache = {},
+    )
+
+    assertEquals(listOf(false, true), dirExistedAtCall)
+  }
+
+  // Otherwise a home dir without room for the cache repeats the failing IC
+  // attempt on every build.
+  @Test
+  fun uncreatableCacheDirLinksUncachedAndRecordsIt() {
+    val marker = freshMarker()
+    val blocker = "${marker.substringBeforeLast('/')}/not-a-dir"
+    writeFileAsString(blocker, "")
+    val attempt =
+      NativeLinkAttempt(autoCacheArgs, log = "$blocker.log", cacheDir = "$blocker/2.5.0")
+    val backend =
+      StubBackend(
+        listOf(
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
+          Ok(NativeCompileOutcome(stderr = "")),
+        )
+      )
+
+    runNativeLinkWithIcFallback(
+      backend = backend,
+      icArgs = icArgs,
+      autoCache = attempt,
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      icLinkLog = logBeside(marker),
+      stderrSink = {},
+      wipeCache = {},
+    )
+    val next = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+    runNativeLinkWithIcFallback(
+      backend = next,
+      icArgs = icArgs,
+      autoCache = attempt,
+      plainArgs = plainArgs,
+      icOffMarker = marker,
+      icLinkLog = logBeside(marker),
+      stderrSink = {},
+      wipeCache = {},
+    )
+
+    assertEquals(listOf(icArgs, plainArgs), backend.argsSeen)
+    assertEquals(listOf(plainArgs), next.argsSeen)
+  }
+
+  @Test
+  fun successfulAutoCacheRetryStartsLaterBuildsFromAutoCache() {
+    val marker = freshMarker()
+    linkWithAutoCache(
+      StubBackend(
+        listOf(
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
+          Ok(NativeCompileOutcome(stderr = "")),
+        )
+      ),
+      marker,
+    )
+    val next = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+    val events = mutableListOf<String>()
+
+    val result = linkWithAutoCache(next, marker, events)
+
+    assertTrue(result.isOk)
+    assertEquals(listOf(autoCacheArgs), next.argsSeen)
+    assertEquals(emptyList(), events)
+  }
+
+  @Test
+  fun autoCacheFailureFallsBackToUncachedLinkAndLaterBuildsStartThere() {
+    val backend =
+      StubBackend(
+        listOf(
+          Err(NativeCompileError.CompilationFailed(exitCode = 1, stderr = "")),
+          Err(NativeCompileError.CompilationFailed(exitCode = 2, stderr = "")),
+          Ok(NativeCompileOutcome(stderr = "")),
+        ),
+        loggedOutput = listOf("ic failed\n", "auto-cache failed\n"),
+      )
+    val marker = freshMarker()
+    val autoCacheLog = autoCacheBeside(marker).log
+    val events = mutableListOf<String>()
+
+    val result = linkWithAutoCache(backend, marker, events)
+
+    assertTrue(result.isOk)
+    assertEquals(listOf(icArgs, autoCacheArgs, plainArgs), backend.argsSeen)
+    assertEquals(
+      "note: link with static library caches failed (konanc exit code 2, output in " +
+        "$autoCacheLog); retrying without caches\n",
+      events.last(),
+    )
+    assertEquals("auto-cache failed\n", readFileAsString(autoCacheLog).get())
+
+    val next = StubBackend(listOf(Ok(NativeCompileOutcome(stderr = ""))))
+    linkWithAutoCache(next, marker)
+    assertEquals(listOf(plainArgs), next.argsSeen)
   }
 
   // A genuine link error (e.g. a missing `main`) fails without IC too; that

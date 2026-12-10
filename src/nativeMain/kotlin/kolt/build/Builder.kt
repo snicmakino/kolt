@@ -19,14 +19,41 @@ internal const val CLASSES_DIR = "$BUILD_DIR/classes"
 internal fun nativeIcCacheDir(config: KoltConfig, profile: Profile): String =
   "${nativeTargetDir(config, profile)}/.ic-cache"
 
-// Holds the IC link args that konanc failed on (#682). While the link args
-// match, the link skips IC; new dependencies or a new Kotlin version retry it.
+// Holds the IC link args that konanc failed on (#682) and the link mode that
+// worked instead. While the link args match, the link starts from that mode;
+// new dependencies or a new Kotlin version retry IC.
 internal fun nativeIcOffMarkerPath(config: KoltConfig, profile: Profile): String =
   "${nativeTargetDir(config, profile)}/.ic-off"
 
-// Holds konanc's output from a failed IC link attempt (#684).
+// Hold konanc's output from a failed IC or auto-cache link attempt (#684).
 internal fun nativeIcLinkLogPath(config: KoltConfig, profile: Profile): String =
   "${nativeTargetDir(config, profile)}/ic-link.log"
+
+internal fun nativeAutoCacheLinkLogPath(config: KoltConfig, profile: Profile): String =
+  "${nativeTargetDir(config, profile)}/auto-cache-link.log"
+
+internal sealed interface NativeLinkCache {
+  data object Incremental : NativeLinkCache
+
+  // konanc's static per-library caches, built on demand for klibs under `from`.
+  data class AutoCache(val from: String, val dir: String) : NativeLinkCache
+
+  data object None : NativeLinkCache
+}
+
+internal enum class NativeLinkFallback {
+  NoCache,
+  IcThenPlain,
+  IcThenAutoCacheThenPlain,
+}
+
+// konanc ignores caches under -opt and warns that it does.
+internal fun nativeLinkFallback(target: String, profile: Profile): NativeLinkFallback =
+  when {
+    profile == Profile.Release -> NativeLinkFallback.NoCache
+    target == "linuxX64" -> NativeLinkFallback.IcThenAutoCacheThenPlain
+    else -> NativeLinkFallback.IcThenPlain
+  }
 
 // A JVM crash would otherwise drop hs_err_pid*.log in its cwd, the project
 // root. Without a core dump the JVM exits with 1 after writing hs_err (#684).
@@ -201,7 +228,7 @@ internal fun nativeLinkCommand(
   klibs: List<String> = emptyList(),
   profile: Profile = Profile.Debug,
   konanDataDir: String,
-  incremental: Boolean = true,
+  cache: NativeLinkCache = NativeLinkCache.Incremental,
 ): BuildCommand {
   val outputPath = outputKexePath(config, profile)
   val outputBase = "${nativeTargetDir(config, profile)}/${config.name}"
@@ -226,9 +253,16 @@ internal fun nativeLinkCommand(
       Profile.Release -> add("-opt")
     }
     add("-Xinclude=$klibPath")
-    if (incremental) {
-      add("-Xenable-incremental-compilation")
-      add("-Xic-cache-dir=${nativeIcCacheDir(config, profile)}")
+    when (cache) {
+      NativeLinkCache.Incremental -> {
+        add("-Xenable-incremental-compilation")
+        add("-Xic-cache-dir=${nativeIcCacheDir(config, profile)}")
+      }
+      is NativeLinkCache.AutoCache -> {
+        add("-Xauto-cache-from=${cache.from}")
+        add("-Xauto-cache-dir=${cache.dir}")
+      }
+      NativeLinkCache.None -> {}
     }
     add("-o")
     add(outputBase)
