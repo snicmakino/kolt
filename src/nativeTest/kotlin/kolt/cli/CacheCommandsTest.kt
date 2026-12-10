@@ -110,6 +110,25 @@ class CacheCommandsTest {
   }
 
   @Test
+  fun cleanCacheDirsRemovesNativeCacheWithoutToolsFlag() {
+    tmpDir = createTestTempDir("kolt-clean-native-cache-")
+    val paths = KoltPaths(home = tmpDir)
+    ensureDirectoryRecursive("${paths.nativeCacheDir}/2.3.20").getOrElse {
+      error("mkdir native cache failed")
+    }
+    writeFileAsString("${paths.nativeCacheDir}/2.3.20/lib.a", "0123456").getOrElse {
+      error("seed lib.a failed")
+    }
+
+    val result = cleanCacheDirs(paths, includeTools = false)
+
+    assertNull(result.error)
+    assertEquals(7L, result.freedBytes)
+    assertEquals(listOf(paths.nativeCacheDir), result.removedPaths)
+    assertFalse(fileExists(paths.nativeCacheDir))
+  }
+
+  @Test
   fun cleanCacheDirsIncludesToolsWhenFlagSet() {
     tmpDir = createTestTempDir("kolt-clean-tools-")
     val paths = KoltPaths(home = tmpDir)

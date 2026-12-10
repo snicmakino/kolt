@@ -28,8 +28,8 @@ class KoltPathsTest {
   @Test
   fun nativeCacheDirIsPartitionedByCompilerVersion() {
     val paths = KoltPaths("/home/user")
-    assertEquals("/home/user/.kolt/native-cache", paths.nativeCacheBase)
-    assertEquals("/home/user/.kolt/native-cache/2.5.0", paths.nativeCacheDir("2.5.0"))
+    assertEquals("/home/user/.kolt/native-cache", paths.nativeCacheDir)
+    assertEquals("/home/user/.kolt/native-cache/2.5.0", paths.nativeCacheVersionDir("2.5.0"))
   }
 
   @Test

@@ -932,7 +932,7 @@ private fun doNativeBuildInner(
           val autoCache =
             NativeLinkCache.AutoCache(
               from = paths.cacheBase,
-              dir = paths.nativeCacheDir(config.kotlin.effectiveCompiler),
+              dir = paths.nativeCacheVersionDir(config.kotlin.effectiveCompiler),
             )
           runNativeLinkWithIcFallback(
             backend,

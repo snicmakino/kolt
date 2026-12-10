@@ -104,6 +104,7 @@ kolt run --watch       Watch, rebuild, and restart app
 kolt fmt               Format source files with ktfmt
 kolt fmt --check       Check formatting (CI mode)
 kolt clean             Remove build artifacts
+kolt cache clean       Remove ~/.kolt/cache/ and ~/.kolt/native-cache/ (--tools: also ~/.kolt/tools/)
 
 kolt publish           Publish a library to a Maven repository (or Maven Central)
 
@@ -346,6 +347,7 @@ kolt test -- --include-classname ".*IntegrationTest"
 ## Dependency Management
 
 - **Global cache**: `~/.kolt/cache/` — shared across projects (Maven-compatible layout)
+- **Native library cache**: `~/.kolt/native-cache/<compiler version>/` — konanc static caches of native dependencies, shared across projects. `kolt cache clean` removes it together with `~/.kolt/cache/`; the next debug build rebuilds it
 - **Lockfile**: `kolt.lock` records versions and SHA-256 hashes of JVM dependencies and `[tools]` jars. Native dependencies are not pinned yet ([#688](https://github.com/snicmakino/kolt/issues/688))
 - **SHA-256 verification**: Mismatches cause errors (no silent re-download)
 - **Explicit update**: `kolt update` to re-resolve and refresh hashes

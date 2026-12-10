@@ -53,7 +53,7 @@ internal fun doCache(args: List<String>): Result<Unit, Int> {
 }
 
 internal fun cleanCacheDirs(paths: KoltPaths, includeTools: Boolean): CacheCleanResult {
-  val targets = mutableListOf(paths.cacheBase)
+  val targets = mutableListOf(paths.cacheBase, paths.nativeCacheDir)
   if (includeTools) targets.add(paths.toolsDir)
 
   val removed = mutableListOf<String>()
@@ -111,7 +111,7 @@ private fun printCacheUsage() {
   eprintln("usage: kolt cache <subcommand>")
   eprintln("")
   eprintln("subcommands:")
-  eprintln("  clean         Remove the global dependency cache")
+  eprintln("  clean         Remove the global dependency and native library caches")
   eprintln("")
   eprintln("flags:")
   eprintln("  --tools       Also remove cached tools (ktfmt, junit-console)")

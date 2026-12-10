@@ -298,7 +298,7 @@ internal fun usageLines(): List<String> =
     "  self       Self-update kolt (kolt self update [--check])",
     "  toolchain  Manage toolchains (install, list, remove)",
     "  daemon     Manage compiler daemons (stop)",
-    "  cache      Manage the global dependency cache (clean)",
+    "  cache      Manage the global dependency and native library caches (clean)",
     "  info       Display environment and project information",
     "  version    Show version information",
     "",
