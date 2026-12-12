@@ -10,15 +10,17 @@ date: 2026-04-24
 - v1.0 is gated by the `v1.0` GitHub milestone reaching zero open
   issues, then one or more `1.0.0-rc.N` pre-releases each observed for
   at least 14 calendar days with no `regression-v1`-tagged issue
-  opened against them (§1).
+  opened against them (§1). `v1.0.0` is tagged on a version-only
+  commit on top of the final RC (§1).
 - SemVer; the 0.x line breaks at will until `rc.1` freezes the surface
   (§2).
 - Post-v1 breaking changes require a deprecation window of at least
   one minor release with a release-note call-out and a stderr warning
   on hit (§3).
 - v1.0 ships `linuxX64`, `linuxArm64`, `macosArm64`. All
-  three are required; a linuxX64-only v1.0 is not a valid cut. Windows
-  is out of scope, with no tracking issue, revisited post-v1 (§4).
+  three are required; a linuxX64-only v1.0 is not a valid cut.
+  `mingwX64` (windows-x64) ships as well. The linux-arm64 binary
+  builds JVM targets only (§4).
 - Yank policy: shipped tags are immutable and their tarballs stay
   reachable; yank status is declared in a `YANKED` manifest that
   `install.sh` consults (§5).
@@ -80,10 +82,16 @@ informal decision that currently lives only in conversation.
   issue is opened during an RC window, that RC is abandoned and no
   release is cut from it. The next publication is `rc.(N+1)` after
   the milestone is cleared again.
-- **RC → v1.0 promotion.** When an RC passes clean, a new `v1.0.0`
-  tag is created at the same SHA as the final RC. The RC tag stays in
-  place; no tag is moved. The release workflow treats the new tag as
-  a stable publication and marks it `latest`.
+- **RC → v1.0 promotion.** When an RC passes clean, branch from the
+  final RC's tag and add one commit that changes only the version
+  strings a release commit bumps and adds
+  `docs/release-notes/v1.0.0.md`. Tag `v1.0.0` on that commit, then
+  merge the branch into `main`. Nothing else from `main` enters it, so
+  `v1.0.0` ships the code the RC was observed with. The tag cannot sit
+  on the RC's own SHA because the release workflow requires the tag to
+  match the `kolt.toml` version. The RC tag stays in place; no tag is
+  moved. The release workflow treats the new tag as a stable
+  publication and marks it `latest`.
 - At least one RC is required; no upper bound.
 
 ### §2 Version scheme
@@ -170,7 +178,12 @@ informal decision that currently lives only in conversation.
   as 1.1.0" shortcut.
 - `macosX64` left the set before v1.0: Kotlin 2.5.0 rejects the target
   and ships no macos-x86_64 konanc (#559).
-- **Windows x64** is tracked in #518. Its release archive follows the same tag and checksum rules.
+- **Windows x64** shipped in `rc.1` (#518). Its release archive follows the same tag and checksum rules.
+- **The linux-arm64 binary builds JVM targets only.** JetBrains ships
+  no linux-aarch64 `konanc`, so a linux-arm64 host cannot compile any
+  native target. The `linuxArm64` target still cross-compiles from a
+  linux-x64 host. Native builds on linux-arm64 hosts return as a minor
+  once upstream publishes the compiler (#512).
 - Target addition post-v1.0 is a minor-release event. Removing a
   supported target is a major.
 
